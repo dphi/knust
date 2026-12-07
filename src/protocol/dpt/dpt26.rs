@@ -54,7 +54,7 @@ impl DPTSceneInfo {
     /// # Errors
     ///
     /// Returns an error if the scene number is outside 1..=64.
-    pub fn new(value: SceneInfo) -> Result<Self> {
+    pub fn try_new(value: SceneInfo) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
     #[must_use]
@@ -88,7 +88,7 @@ impl DptValue for DPTSceneInfo {
 }
 impl WriteValue<DPTSceneInfo> for SceneInfo {
     fn resolve(self, _: DptType) -> Result<DPTSceneInfo> {
-        DPTSceneInfo::new(self)
+        DPTSceneInfo::try_new(self)
     }
 }
 

@@ -14,7 +14,7 @@ impl SceneNumber {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `scene_number` is outside `1..=64`.
-    pub fn new(scene_number: u8) -> Result<Self> {
+    pub fn try_new(scene_number: u8) -> Result<Self> {
         if !(1..=64).contains(&scene_number) {
             return Err(ProtocolError::DptError {
                 dpt_type: "17.001".to_string(),
@@ -89,7 +89,7 @@ use super::DptInnerType;
 impl DptInnerType for SceneNumber {
     type InnerType = u8;
     fn try_new(value: u8) -> Result<Self> {
-        SceneNumber::new(value)
+        SceneNumber::try_new(value)
     }
     fn into_inner(self) -> u8 {
         self.scene_number

@@ -60,7 +60,7 @@ impl DPTDoubleNibble {
     /// # Errors
     ///
     /// Returns an error if either repetition count exceeds 3.
-    pub fn new(value: DoubleNibble) -> Result<Self> {
+    pub fn try_new(value: DoubleNibble) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
     #[must_use]
@@ -83,7 +83,7 @@ impl DptValue for DPTDoubleNibble {
             }
             .into());
         };
-        Self::new(DoubleNibble::decode(*raw)?)
+        Self::try_new(DoubleNibble::decode(*raw)?)
     }
     fn as_bytes(&self) -> &[u8] {
         &self.0
@@ -97,7 +97,7 @@ impl DptValue for DPTDoubleNibble {
 }
 impl WriteValue<DPTDoubleNibble> for DoubleNibble {
     fn resolve(self, _: DptType) -> Result<DPTDoubleNibble> {
-        DPTDoubleNibble::new(self)
+        DPTDoubleNibble::try_new(self)
     }
 }
 

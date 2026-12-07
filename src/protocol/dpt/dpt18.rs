@@ -24,7 +24,7 @@ impl SceneControl {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `scene_number` is outside `1..=64`.
-    pub fn new(scene_number: u8, command: SceneCommand) -> Result<Self> {
+    pub fn try_new(scene_number: u8, command: SceneCommand) -> Result<Self> {
         if !(1..=64).contains(&scene_number) {
             return Err(ProtocolError::DptError {
                 dpt_type: "18.001".to_string(),

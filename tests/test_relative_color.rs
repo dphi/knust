@@ -41,7 +41,7 @@ fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
     }
     let value = ColorTemperatureControl {
         color_temperature: Some(
-            ControlDimming::new(knust::protocol::dpt::DimmingDirection::Increase, 3).unwrap(),
+            ControlDimming::try_new(knust::protocol::dpt::DimmingDirection::Increase, 3).unwrap(),
         ),
         brightness: None,
     };

@@ -66,7 +66,7 @@ fn bounded_alias_writes_report_invalid_values() {
     assert!(DPTSwitch::from(true).value());
     for value in [0u8, 65, u8::MAX] {
         assert!(DPTSceneNumber::try_new(value).is_err());
-        assert!(DPTSceneNumber::new(value).is_err());
+        assert!(DPTSceneNumber::try_new(value).is_err());
         assert!(DPTSceneNumber::try_from(value).is_err());
         assert!(Telegram::group_write_value::<DPTSceneNumber>(address, value).is_err());
     }

@@ -34,7 +34,7 @@ impl ControlDimming {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `step_code > 7`.
-    pub fn new(direction: DimmingDirection, step_code: u8) -> Result<Self> {
+    pub fn try_new(direction: DimmingDirection, step_code: u8) -> Result<Self> {
         if step_code > 7 {
             return Err(ProtocolError::DptError {
                 dpt_type: "3.007".to_string(),
@@ -124,7 +124,7 @@ impl ControlBlinds {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `step_code > 7`.
-    pub fn new(direction: BlindsDirection, step_code: u8) -> Result<Self> {
+    pub fn try_new(direction: BlindsDirection, step_code: u8) -> Result<Self> {
         if step_code > 7 {
             return Err(ProtocolError::DptError {
                 dpt_type: "3.008".to_string(),

@@ -25,7 +25,7 @@ impl Component for ControlDimming {
         } else {
             DimmingDirection::Increase
         };
-        ControlDimming::new(direction, raw & 7)
+        ControlDimming::try_new(direction, raw & 7)
     }
     fn parse(value: u8) -> Result<Self> {
         let raw = char::from(value).to_digit(16).ok_or_else(bad)? as u8;

@@ -43,7 +43,7 @@ fn scene_info_handles_every_octet_and_writes_canonical_values() {
     }
     for number in [0, 65, 255] {
         assert!(
-            DPTSceneInfo::new(SceneInfo {
+            DPTSceneInfo::try_new(SceneInfo {
                 scene_number: number,
                 active: true
             })

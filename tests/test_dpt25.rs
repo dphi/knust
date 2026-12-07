@@ -53,7 +53,7 @@ fn repetitions_validate_all_octets_and_round_trip() {
             assert_eq!(telegram.payload, raw);
         }
     }
-    assert!(DPTDoubleNibble::new(DoubleNibble { busy: 4, nak: 0 }).is_err());
+    assert!(DPTDoubleNibble::try_new(DoubleNibble { busy: 4, nak: 0 }).is_err());
     assert!(DPTDoubleNibble::decode(&[]).is_err());
     assert!(DptType::DoubleNibble.parse("1,4").is_err());
 }

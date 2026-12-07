@@ -297,15 +297,15 @@ fn relative_control_directions_match_wire_bits() {
     use super::ControlBlinds;
 
     for step in 0..=7 {
-        let dim_down = ControlDimming::new(DimmingDirection::Decrease, step).unwrap();
-        let dim_up = ControlDimming::new(DimmingDirection::Increase, step).unwrap();
+        let dim_down = ControlDimming::try_new(DimmingDirection::Decrease, step).unwrap();
+        let dim_up = ControlDimming::try_new(DimmingDirection::Increase, step).unwrap();
         assert_eq!(dim_down.as_bytes(), &[step]);
         assert_eq!(dim_up.as_bytes(), &[step | 0x08]);
         assert_eq!(dim_down.direction(), DimmingDirection::Decrease);
         assert_eq!(dim_up.direction(), DimmingDirection::Increase);
 
-        let blinds_up = ControlBlinds::new(BlindsDirection::Up, step).unwrap();
-        let blinds_down = ControlBlinds::new(BlindsDirection::Down, step).unwrap();
+        let blinds_up = ControlBlinds::try_new(BlindsDirection::Up, step).unwrap();
+        let blinds_down = ControlBlinds::try_new(BlindsDirection::Down, step).unwrap();
         assert_eq!(blinds_up.as_bytes(), &[step]);
         assert_eq!(blinds_down.as_bytes(), &[step | 0x08]);
         assert_eq!(blinds_up.direction(), BlindsDirection::Up);
@@ -527,7 +527,7 @@ fn test_scaling_encode_decode() {
 
 #[test]
 fn test_control_dimming() {
-    let control = ControlDimming::new(DimmingDirection::Increase, 5).unwrap();
+    let control = ControlDimming::try_new(DimmingDirection::Increase, 5).unwrap();
     let bytes = control.as_bytes();
     assert_eq!(bytes, &[0x08 | 0x05]); // control bit + step code
 
@@ -537,25 +537,25 @@ fn test_control_dimming() {
 
 #[test]
 fn test_scene_number_python_parity() {
-    let scene = SceneNumber::new(1).unwrap();
+    let scene = SceneNumber::try_new(1).unwrap();
     assert_eq!(scene.as_bytes(), &[0]);
 
     let decoded = SceneNumber::from_bytes(&[0]).unwrap();
     assert_eq!(decoded.value(), 1);
 
-    let scene = SceneNumber::new(64).unwrap();
+    let scene = SceneNumber::try_new(64).unwrap();
     assert_eq!(scene.as_bytes(), &[63]);
 
-    assert!(SceneNumber::new(0).is_err());
-    assert!(SceneNumber::new(65).is_err());
+    assert!(SceneNumber::try_new(0).is_err());
+    assert!(SceneNumber::try_new(65).is_err());
 }
 
 #[test]
 fn test_scene_control_python_parity() {
-    let scene = SceneControl::new(1, SceneCommand::Activate).unwrap();
+    let scene = SceneControl::try_new(1, SceneCommand::Activate).unwrap();
     assert_eq!(scene.as_bytes(), &[0]);
 
-    let scene = SceneControl::new(64, SceneCommand::Learn).unwrap();
+    let scene = SceneControl::try_new(64, SceneCommand::Learn).unwrap();
     assert_eq!(scene.as_bytes(), &[0xBF]);
 
     let decoded = SceneControl::from_bytes(&[0x80]).unwrap();
@@ -564,7 +564,7 @@ fn test_scene_control_python_parity() {
 
     for number in 1..=64 {
         for (command, flag) in [(SceneCommand::Activate, 0), (SceneCommand::Learn, 0x80)] {
-            let scene = SceneControl::new(number, command).unwrap();
+            let scene = SceneControl::try_new(number, command).unwrap();
             assert_eq!(scene.as_bytes(), &[(number - 1) | flag]);
             let decoded = SceneControl::from_bytes(scene.as_bytes()).unwrap();
             assert_eq!(decoded.scene_number(), number);
@@ -572,8 +572,8 @@ fn test_scene_control_python_parity() {
         }
     }
 
-    assert!(SceneControl::new(0, SceneCommand::Activate).is_err());
-    assert!(SceneControl::new(65, SceneCommand::Activate).is_err());
+    assert!(SceneControl::try_new(0, SceneCommand::Activate).is_err());
+    assert!(SceneControl::try_new(65, SceneCommand::Activate).is_err());
 }
 
 #[test]
