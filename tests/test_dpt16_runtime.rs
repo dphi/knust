@@ -8,11 +8,11 @@ fn runtime_strings_match_typed_codecs() {
         for (dpt, expected) in [
             (
                 DptType::StringAscii,
-                StringAscii::new(input).unwrap().as_bytes().to_vec(),
+                StringAscii::try_new(input).unwrap().as_bytes().to_vec(),
             ),
             (
                 DptType::StringLatin1,
-                StringLatin1::new(input).unwrap().as_bytes().to_vec(),
+                StringLatin1::try_new(input).unwrap().as_bytes().to_vec(),
             ),
         ] {
             assert_eq!(

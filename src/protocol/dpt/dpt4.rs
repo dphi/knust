@@ -32,7 +32,7 @@ macro_rules! character_dpt {
             /// # Errors
             ///
             /// Returns an error if `value` contains more than one character.
-            pub fn new(value: impl AsRef<str>) -> Result<Self> {
+            pub fn try_new(value: impl AsRef<str>) -> Result<Self> {
                 Ok(Self(encode_character(value.as_ref(), $latin1)?))
             }
 

@@ -74,7 +74,7 @@ impl StringAscii {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is longer than 14 characters.
-    pub fn new(value: impl AsRef<str>) -> Result<Self> {
+    pub fn try_new(value: impl AsRef<str>) -> Result<Self> {
         let value = value.as_ref();
         let payload = encode_ascii_payload(value)?;
         Ok(Self {
@@ -141,7 +141,7 @@ impl StringLatin1 {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is longer than 14 characters.
-    pub fn new(value: impl AsRef<str>) -> Result<Self> {
+    pub fn try_new(value: impl AsRef<str>) -> Result<Self> {
         let value = value.as_ref();
         let payload = encode_latin1_payload(value)?;
         Ok(Self {

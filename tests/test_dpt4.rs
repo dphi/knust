@@ -20,8 +20,11 @@ fn character_encoding_matches_xknx_vectors() {
         ("€", b'?', b'?'),
         ("😀", b'?', b'?'),
     ] {
-        assert_eq!(DPTCharacter::new(input).unwrap().as_bytes(), [ascii]);
-        assert_eq!(DPTCharacterLatin1::new(input).unwrap().as_bytes(), [latin1]);
+        assert_eq!(DPTCharacter::try_new(input).unwrap().as_bytes(), [ascii]);
+        assert_eq!(
+            DPTCharacterLatin1::try_new(input).unwrap().as_bytes(),
+            [latin1]
+        );
         for (dpt, expected) in [
             (DptType::Character, ascii),
             (DptType::CharacterLatin1, latin1),
@@ -96,8 +99,8 @@ fn character_length_validation_and_registry() {
         for input in ["AB", "éé", "A ", "  ", "e\u{301}"] {
             assert!(dpt.parse(input).is_err());
             assert!(dpt.encode(&DptPayload::String(input.into())).is_err());
-            assert!(CharacterAscii::new(input).is_err());
-            assert!(CharacterLatin1::new(input).is_err());
+            assert!(CharacterAscii::try_new(input).is_err());
+            assert!(CharacterLatin1::try_new(input).is_err());
         }
         for raw in [&[][..], &[0, 1][..], &[0; 14][..]] {
             assert!(dpt.decode_ref(raw).is_err());
@@ -120,7 +123,7 @@ fn character_length_validation_and_registry() {
     );
     assert_eq!(
         registry
-            .encode("4.002", &CharacterLatin1::new("é").unwrap())
+            .encode("4.002", &CharacterLatin1::try_new("é").unwrap())
             .unwrap(),
         [0xe9]
     );

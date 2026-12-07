@@ -199,7 +199,7 @@ fn component_validity_flags_round_trip() {
 
 #[test]
 fn test_dpt16_ascii_padding() {
-    let value = StringAscii::new("Hi").unwrap();
+    let value = StringAscii::try_new("Hi").unwrap();
 
     assert_eq!(
         value.as_bytes(),
@@ -213,7 +213,7 @@ fn test_dpt16_ascii_padding() {
 
 #[test]
 fn test_dpt16_ascii_replacement() {
-    let value = StringAscii::new("hé🙂").unwrap();
+    let value = StringAscii::try_new("hé🙂").unwrap();
 
     assert_eq!(
         value.as_bytes(),
@@ -223,7 +223,7 @@ fn test_dpt16_ascii_replacement() {
 
 #[test]
 fn test_dpt16_latin1_byte_preservation() {
-    let value = StringLatin1::new("Grüße").unwrap();
+    let value = StringLatin1::try_new("Grüße").unwrap();
 
     assert_eq!(
         value.as_bytes(),
@@ -250,9 +250,9 @@ fn test_dpt16_rejects_too_long_strings() {
     let fourteen = "é".repeat(14);
     let fifteen = "é".repeat(15);
 
-    assert!(StringAscii::new(&fourteen).is_ok());
-    assert!(StringAscii::new(&fifteen).is_err());
-    assert!(StringLatin1::new(&fifteen).is_err());
+    assert!(StringAscii::try_new(&fourteen).is_ok());
+    assert!(StringAscii::try_new(&fifteen).is_err());
+    assert!(StringLatin1::try_new(&fifteen).is_err());
 }
 
 #[test]

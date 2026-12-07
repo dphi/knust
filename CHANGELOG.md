@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fallible character and string datapoint constructors now use `try_new`.
+
 - Fallible scene and control datapoint constructors now use `try_new`.
 
 - Fallible `TimeOfDay`, `Date`, and `DateTime` constructors use `try_new`
