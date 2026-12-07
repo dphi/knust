@@ -1,7 +1,7 @@
 //! DPT 29.xxx - Signed 64-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 29.010 - Active Energy (8-byte signed)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -72,8 +72,8 @@ use super::DptInnerType;
 
 impl DptInnerType for ActiveEnergy8Byte {
     type InnerType = i64;
-    fn new(value: i64) -> Self {
-        ActiveEnergy8Byte::new(value)
+    fn try_new(value: i64) -> Result<Self> {
+        Ok(ActiveEnergy8Byte::new(value))
     }
     fn into_inner(self) -> i64 {
         self.value

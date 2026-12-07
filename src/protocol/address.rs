@@ -594,6 +594,7 @@ impl From<IndividualAddress> for (u8, u8, u8) {
 
 /// Structured error type for address validation
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AddressError {
     /// Address component value is out of valid range
     InvalidRange {

@@ -1,6 +1,7 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{DPTHVACModeNext, DptPayload, DptRegistry, DptType, DptValue, ModeNext};
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {

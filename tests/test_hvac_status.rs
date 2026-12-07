@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTCombinedStatusHVA, DPTCombinedStatusRTC, DPTCombinedStatusRTSM, DptPayload, DptRegistry,
     DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn combined_hvac_statuses_preserve_known_bits_and_ignore_reserved_bits() {

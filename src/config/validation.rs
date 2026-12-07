@@ -9,6 +9,7 @@ use crate::config::{Configuration, KeyringConfig};
 
 /// Result of configuration validation.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ValidationResult {
     /// Whether validation passed
     pub is_valid: bool,
@@ -20,6 +21,7 @@ pub struct ValidationResult {
 
 /// Configuration validation error.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ValidationError {
     /// Error category
     pub category: ValidationCategory,
@@ -31,6 +33,7 @@ pub struct ValidationError {
 
 /// Configuration validation warning.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ValidationWarning {
     /// Warning category
     pub category: ValidationCategory,
@@ -42,6 +45,7 @@ pub struct ValidationWarning {
 
 /// Validation error/warning categories.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ValidationCategory {
     /// Address conflicts or invalid addresses
     Addressing,
@@ -178,15 +182,13 @@ impl ValidationResult {
         self.warnings.len()
     }
 
-    /// Get all error messages.
-    #[must_use]
-    pub fn error_messages(&self) -> Vec<String> {
-        self.errors.iter().map(|e| e.message.clone()).collect()
+    /// Iterates over error messages in validation order without copying them.
+    pub fn error_messages(&self) -> impl ExactSizeIterator<Item = &str> + '_ {
+        self.errors.iter().map(|error| error.message.as_str())
     }
 
-    /// Get all warning messages.
-    #[must_use]
-    pub fn warning_messages(&self) -> Vec<String> {
-        self.warnings.iter().map(|w| w.message.clone()).collect()
+    /// Iterates over warning messages in validation order without copying them.
+    pub fn warning_messages(&self) -> impl ExactSizeIterator<Item = &str> + '_ {
+        self.warnings.iter().map(|warning| warning.message.as_str())
     }
 }

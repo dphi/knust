@@ -9,10 +9,7 @@ use tokio::sync::RwLock;
 use zeroize::Zeroize;
 
 use super::ip_wrapper::SecureWrapper;
-use super::primitives::{
-    EcdhKeyPair, bytes_xor, calculate_mac_cbc, decrypt_ctr, derive_device_authentication_password,
-    derive_user_password, encrypt_ctr, sha256_hash,
-};
+use super::primitives::{self, EcdhKeyPair};
 use crate::error::{Result, SecurityError};
 
 /// Counter value used in handshake (`SessionResponse` and `SessionAuthenticate`)
@@ -62,6 +59,7 @@ impl Default for SessionConfig {
 
 /// State of a secure session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SecureSessionState {
     /// Session not initialized
     Uninitialized,
@@ -114,8 +112,8 @@ impl SecureSession {
         let device_auth_code = config
             .device_auth_password
             .as_ref()
-            .map(|p| derive_device_authentication_password(p));
-        let user_password = derive_user_password(&config.user_password);
+            .map(|p| primitives::derive_device_authentication_password(p));
+        let user_password = primitives::derive_user_password(&config.user_password);
 
         Self {
             session_id: 0,
@@ -177,7 +175,7 @@ impl SecureSession {
 
         // Verify server MAC if device authentication is configured
         if let Some(ref device_auth) = self.device_auth_code {
-            let pub_keys_xor = bytes_xor(&key_pair.public_key, server_public_key)?;
+            let pub_keys_xor = primitives::bytes_xor(&key_pair.public_key, server_public_key)?;
 
             // SessionResponse header: 06 10 09 52 00 38
             let response_header = [0x06, 0x10, 0x09, 0x52, 0x00, 0x38];
@@ -188,9 +186,11 @@ impl SecureSession {
             additional_data.extend_from_slice(&session_id_bytes);
             additional_data.extend_from_slice(&pub_keys_xor);
 
-            let mac_cbc = calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
+            let mac_cbc =
+                primitives::calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
 
-            let (_, mac_tr) = decrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, server_mac, &[])?;
+            let (_, mac_tr) =
+                primitives::decrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, server_mac, &[])?;
 
             if mac_cbc != mac_tr {
                 return Err(SecurityError::AuthenticationFailed {
@@ -204,7 +204,7 @@ impl SecureSession {
 
         // Calculate session key from ECDH shared secret
         let shared_secret = key_pair.exchange(server_public_key);
-        let session_key_full = sha256_hash(&shared_secret);
+        let session_key_full = primitives::sha256_hash(&shared_secret);
         let mut session_key = SessionKey::default();
         session_key.key.copy_from_slice(&session_key_full[..16]);
         session_key.initialized = true;
@@ -223,7 +223,7 @@ impl SecureSession {
                     details: "Session not initialized".to_string(),
                 })?;
 
-        let pub_keys_xor = bytes_xor(&key_pair.public_key, server_public_key)?;
+        let pub_keys_xor = primitives::bytes_xor(&key_pair.public_key, server_public_key)?;
 
         // SessionAuthenticate header: 06 10 09 53 00 18
         let auth_header = [0x06, 0x10, 0x09, 0x53, 0x00, 0x18];
@@ -234,9 +234,11 @@ impl SecureSession {
         additional_data.push(self.user_id);
         additional_data.extend_from_slice(&pub_keys_xor);
 
-        let mac_cbc = calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
+        let mac_cbc =
+            primitives::calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
 
-        let (_, mac) = encrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
+        let (_, mac) =
+            primitives::encrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
 
         Ok(mac)
     }
@@ -282,7 +284,7 @@ impl SecureSession {
         self.session_id = session_id;
 
         let shared_secret = key_pair.exchange(client_public_key);
-        let session_key_full = sha256_hash(&shared_secret);
+        let session_key_full = primitives::sha256_hash(&shared_secret);
         let mut session_key = SessionKey::default();
         session_key.key.copy_from_slice(&session_key_full[..16]);
         session_key.initialized = true;
@@ -292,7 +294,7 @@ impl SecureSession {
             return Ok(vec![0u8; 16]);
         };
 
-        let pub_keys_xor = bytes_xor(&key_pair.public_key, client_public_key)?;
+        let pub_keys_xor = primitives::bytes_xor(&key_pair.public_key, client_public_key)?;
 
         // SessionResponse header: 06 10 09 52 00 38
         let response_header = [0x06, 0x10, 0x09, 0x52, 0x00, 0x38];
@@ -301,8 +303,9 @@ impl SecureSession {
         additional_data.extend_from_slice(&session_id.to_be_bytes());
         additional_data.extend_from_slice(&pub_keys_xor);
 
-        let mac_cbc = calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
-        let (_, mac) = encrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
+        let mac_cbc =
+            primitives::calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
+        let (_, mac) = primitives::encrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
 
         Ok(mac)
     }
@@ -342,7 +345,7 @@ impl SecureSession {
                     details: "Session not initialized".to_string(),
                 })?;
 
-        let pub_keys_xor = bytes_xor(&key_pair.public_key, client_public_key)?;
+        let pub_keys_xor = primitives::bytes_xor(&key_pair.public_key, client_public_key)?;
 
         // SessionAuthenticate header: 06 10 09 53 00 18
         let auth_header = [0x06, 0x10, 0x09, 0x53, 0x00, 0x18];
@@ -352,9 +355,10 @@ impl SecureSession {
         additional_data.push(received_user_id);
         additional_data.extend_from_slice(&pub_keys_xor);
 
-        let mac_cbc = calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
+        let mac_cbc =
+            primitives::calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
         let (_, mac_tr) =
-            decrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, received_mac, &[])?;
+            primitives::decrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, received_mac, &[])?;
 
         if mac_cbc != mac_tr {
             return Ok(false);

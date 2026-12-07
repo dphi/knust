@@ -1,7 +1,7 @@
 //! DPT 242.xxx - XYY Color
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 242.600 - XYY Color
 #[derive(Debug, Clone, PartialEq)]
@@ -14,20 +14,33 @@ pub struct ColorXYY {
     data: [u8; 6],
 }
 
+/// Validity of the color coordinates and brightness components.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct ColorXYYValidity {
+    /// Whether the x and y coordinates are valid.
+    pub color: bool,
+    /// Whether the brightness component is valid.
+    pub brightness: bool,
+}
+
 impl ColorXYY {
     #[must_use]
     pub fn new(x: u16, y: u16, brightness: u8) -> Self {
-        Self::new_with_validity(x, y, brightness, true, true)
+        Self::new_with_validity(
+            x,
+            y,
+            brightness,
+            ColorXYYValidity {
+                color: true,
+                brightness: true,
+            },
+        )
     }
 
     #[must_use]
-    pub fn new_with_validity(
-        x: u16,
-        y: u16,
-        brightness: u8,
-        color_valid: bool,
-        brightness_valid: bool,
-    ) -> Self {
+    pub fn new_with_validity(x: u16, y: u16, brightness: u8, validity: ColorXYYValidity) -> Self {
+        let color_valid = validity.color;
+        let brightness_valid = validity.brightness;
         let x_bytes = if color_valid { x.to_be_bytes() } else { [0, 0] };
         let y_bytes = if color_valid { y.to_be_bytes() } else { [0, 0] };
         let encoded_brightness = if brightness_valid { brightness } else { 0 };
@@ -75,8 +88,10 @@ impl DptValue for ColorXYY {
             x,
             y,
             brightness,
-            ((bytes[5] >> 1) & 0x01) != 0,
-            (bytes[5] & 0x01) != 0,
+            ColorXYYValidity {
+                color: ((bytes[5] >> 1) & 0x01) != 0,
+                brightness: (bytes[5] & 0x01) != 0,
+            },
         ))
     }
 

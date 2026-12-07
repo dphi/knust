@@ -23,10 +23,12 @@ use super::{
 use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
+use std::fmt::Formatter;
 
 /// Runtime DPT type identity. Discriminant = main * `100_000` + sub.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::FromRepr)]
 #[repr(u32)]
+#[non_exhaustive]
 pub enum DptType {
     // DPT 1.xxx - Boolean
     Switch = 100_001,
@@ -580,7 +582,7 @@ impl DptType {
 }
 
 impl std::fmt::Display for DptType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}.{:03}", self.main(), self.sub())
     }
 }
@@ -664,7 +666,10 @@ impl DptType {
                 );
                 Ok(DptView::Control(ControlView(bytes)))
             }
-            4 => Ok(DptView::Character(CharacterView(bytes, self.sub() == 2))),
+            4 => Ok(DptView::Character(CharacterView {
+                data: bytes,
+                latin1: self.sub() == 2,
+            })),
             5 => {
                 log_protocol!(
                     LogLevel::Trace,
@@ -837,10 +842,10 @@ impl DptType {
                 super::dpt244::ConverterStatus::decode([bytes[0], bytes[1]])?;
                 Ok(DptView::ConverterStatus(ConverterStatusView(bytes)))
             }
-            250 | 252..=254 => Ok(DptView::RelativeColor(RelativeColorView(
-                bytes,
-                self.main(),
-            ))),
+            250 | 252..=254 => Ok(DptView::RelativeColor(RelativeColorView {
+                data: bytes,
+                main_type: self.main(),
+            })),
             243 => Ok(DptView::XYYColorTransition(XYYColorTransitionView(bytes))),
             249 => Ok(DptView::ColorTemperatureTransition(
                 ColorTemperatureTransitionView(bytes),
@@ -851,7 +856,10 @@ impl DptType {
             }
             207 => {
                 super::dpt207::decode_payload([bytes[0], bytes[1]], self.sub())?;
-                Ok(DptView::Actuator(ActuatorView(bytes, self.sub())))
+                Ok(DptView::Actuator(ActuatorView {
+                    data: bytes,
+                    subtype: self.sub(),
+                }))
             }
             229 => {
                 super::dpt229::MeteringValue::decode(bytes.try_into().expect("validated length"))?;
@@ -900,10 +908,16 @@ impl DptType {
             )),
             22 if self.sub() == 102 => Ok(DptView::StatusHVA(StatusHVAView(bytes))),
             22 => Ok(DptView::StatusRTC(StatusRTCView(bytes))),
-            225 => Ok(DptView::ScalingTime(ScalingTimeView(bytes, self.sub()))),
+            225 => Ok(DptView::ScalingTime(ScalingTimeView {
+                data: bytes,
+                subtype: self.sub(),
+            })),
             206 => {
                 super::dpt206::ModeNext::decode([bytes[0], bytes[1], bytes[2]], self.sub())?;
-                Ok(DptView::ModeNext(ModeNextView(bytes, self.sub())))
+                Ok(DptView::ModeNext(ModeNextView {
+                    data: bytes,
+                    subtype: self.sub(),
+                }))
             }
             240 => Ok(DptView::CombinedPosition(CombinedPositionView(bytes))),
             241 => Ok(DptView::StatusSAB(StatusSABView(bytes))),
@@ -913,17 +927,20 @@ impl DptType {
             }
             273 => {
                 super::dpt273::Forecast::decode(bytes, self.sub())?;
-                Ok(DptView::Forecast(ForecastView(bytes, self.sub())))
+                Ok(DptView::Forecast(ForecastView {
+                    data: bytes,
+                    subtype: self.sub(),
+                }))
             }
             222 => {
                 let shift = self.sub() == 101;
                 super::dpt_setpoints::RoomTemperatureSetpoints3::decode(bytes, shift)?;
-                Ok(DptView::Setpoints3(Setpoints3View(bytes, shift)))
+                Ok(DptView::Setpoints3(Setpoints3View { data: bytes, shift }))
             }
             275 => {
                 let shift = self.sub() == 101;
                 super::dpt_setpoints::RoomTemperatureSetpoints4::decode(bytes, shift)?;
-                Ok(DptView::Setpoints4(Setpoints4View(bytes, shift)))
+                Ok(DptView::Setpoints4(Setpoints4View { data: bytes, shift }))
             }
             255 => {
                 super::dpt255::GeographicalLocation::decode(
@@ -946,14 +963,20 @@ impl DptType {
             ))),
             234 => {
                 super::dpt234::decode_code(bytes, self.sub() == 2)?;
-                Ok(DptView::Code(CodeView(bytes, self.sub() == 2)))
+                Ok(DptView::Code(CodeView {
+                    data: bytes,
+                    uppercase: self.sub() == 2,
+                }))
             }
             25 => {
                 super::dpt25::DoubleNibble::decode(bytes[0])?;
                 Ok(DptView::DoubleNibble(DoubleNibbleView(bytes)))
             }
             16 => {
-                let view = StrView(bytes, self.sub() == 1);
+                let view = StrView {
+                    data: bytes,
+                    latin1: self.sub() == 1,
+                };
                 log_protocol!(
                     LogLevel::Trace,
                     "DPT {} decode: str={:?} len={}",

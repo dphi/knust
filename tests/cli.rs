@@ -63,7 +63,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
     use knust::protocol::{Address, Telegram, TelegramType};
     use knust::transport::TunnelServer;
     use std::time::Duration;
-    use tokio::time::timeout;
+    use tokio::time;
 
     let server = TunnelServer::bind("127.0.0.1:0".parse().unwrap(), "1.1.241".parse().unwrap())
         .await
@@ -83,7 +83,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
         })
     };
     let write = invoke(&["write", "1/2/3", "0x01"]);
-    let received = timeout(Duration::from_secs(3), traffic.recv())
+    let received = time::timeout(Duration::from_secs(3), traffic.recv())
         .await
         .unwrap()
         .unwrap();
@@ -91,7 +91,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
     assert_eq!(received.telegram_type, TelegramType::GroupValueWrite);
     assert_eq!(received.payload, [1]);
     assert!(!received.compact_payload);
-    let write = timeout(Duration::from_secs(5), write)
+    let write = time::timeout(Duration::from_secs(5), write)
         .await
         .unwrap()
         .unwrap();
@@ -102,7 +102,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
     );
 
     let read = invoke(&["read", "1/2/3", "--tcp"]);
-    let received = timeout(Duration::from_secs(3), traffic.recv())
+    let received = time::timeout(Duration::from_secs(3), traffic.recv())
         .await
         .unwrap()
         .unwrap();
@@ -112,7 +112,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
     response.telegram_type = TelegramType::GroupValueResponse;
     response.compact_payload = false;
     server.send(response).await.unwrap();
-    let read = timeout(Duration::from_secs(5), read)
+    let read = time::timeout(Duration::from_secs(5), read)
         .await
         .unwrap()
         .unwrap();
@@ -124,13 +124,13 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
     assert_eq!(String::from_utf8(read.stdout).unwrap().trim(), "0x01");
 
     let write = invoke(&["write", "1/2/3", "--type", "temperature", "-2.5", "--tcp"]);
-    let received = timeout(Duration::from_secs(3), traffic.recv())
+    let received = time::timeout(Duration::from_secs(3), traffic.recv())
         .await
         .unwrap()
         .unwrap();
     let dpt: knust::protocol::dpt::DptType = "9.001".parse().unwrap();
     assert_eq!(received.payload, dpt.parse("-2.5").unwrap());
-    let write = timeout(Duration::from_secs(5), write)
+    let write = time::timeout(Duration::from_secs(5), write)
         .await
         .unwrap()
         .unwrap();
@@ -150,7 +150,7 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
     use std::process::Stdio;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, BufReader};
-    use tokio::time::{sleep, timeout};
+    use tokio::time;
 
     let server = TunnelServer::bind("127.0.0.1:0".parse().unwrap(), "1.1.241".parse().unwrap())
         .await
@@ -169,9 +169,9 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
         .spawn()
         .unwrap();
     let mut output = BufReader::new(monitor.stdout.take().unwrap()).lines();
-    timeout(Duration::from_secs(2), async {
+    time::timeout(Duration::from_secs(2), async {
         while server.client_count().await != 1 {
-            sleep(Duration::from_millis(10)).await;
+            time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
@@ -185,7 +185,7 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
         .send(Telegram::group_write("1/2/3".parse().unwrap(), vec![1]))
         .await
         .unwrap();
-    let line = timeout(Duration::from_secs(2), output.next_line())
+    let line = time::timeout(Duration::from_secs(2), output.next_line())
         .await
         .unwrap()
         .unwrap()
@@ -198,7 +198,7 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
         .await
         .unwrap();
     assert!(signal.success());
-    let status = timeout(Duration::from_secs(5), monitor.wait())
+    let status = time::timeout(Duration::from_secs(5), monitor.wait())
         .await
         .unwrap()
         .unwrap();

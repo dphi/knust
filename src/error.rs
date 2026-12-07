@@ -4,6 +4,7 @@
 //! possible failure modes in KNX/IP communication, from transport-level
 //! network errors to application-level device operation failures.
 
+use crate::protocol::address::AddressError;
 use thiserror::Error;
 
 #[cfg(test)]
@@ -14,6 +15,7 @@ pub type Result<T> = std::result::Result<T, KnxError>;
 
 /// Root error type for all Knx operations
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum KnxError {
     /// Transport layer errors (network connectivity, socket operations)
     #[error("Transport error: {0}")]
@@ -41,11 +43,12 @@ pub enum KnxError {
 
     /// Address validation errors
     #[error("Address error: {0}")]
-    Address(#[from] crate::protocol::address::AddressError),
+    Address(#[from] AddressError),
 }
 
 /// Transport layer error types
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum TransportError {
     /// Network connection failed
     #[error("Connection failed to {address}: {source}")]
@@ -102,6 +105,7 @@ pub enum TransportError {
 
 /// Protocol layer error types
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum ProtocolError {
     /// Frame parsing failed
     #[error("Frame parsing failed at offset {offset}: {reason}")]
@@ -135,6 +139,7 @@ pub enum ProtocolError {
 /// Errors from communicating with a specific address on the bus (e.g. a
 /// timed-out `read_group_value`).
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum DeviceError {
     /// Communication timeout
     #[error("Communication timeout for {device} after {timeout_ms}ms")]
@@ -146,6 +151,7 @@ pub enum DeviceError {
 
 /// Security layer error types
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum SecurityError {
     /// Authentication failed
     #[error("Authentication failed: {reason}")]
@@ -170,6 +176,7 @@ pub enum SecurityError {
 
 /// Configuration error types
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum ConfigurationError {
     /// Missing required configuration parameter
     #[error("Missing required configuration parameter: {parameter}")]
@@ -194,6 +201,7 @@ pub enum ConfigurationError {
 
 /// Discovery error types
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum DiscoveryError {
     /// No gateways found during discovery
     #[error("No gateways found during discovery")]

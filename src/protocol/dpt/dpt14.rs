@@ -1,7 +1,7 @@
 //! DPT 14.xxx - 4-byte float values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 14.000 - 4-byte IEEE 754 float base type (m/s²)
 #[derive(Debug, Clone, PartialEq)]
@@ -81,10 +81,10 @@ use crate::dpt_alias;
 
 impl DptInnerType for Dpt14Float {
     type InnerType = f32;
-    fn new(value: f32) -> Self {
-        Self {
+    fn try_new(value: f32) -> Result<Self> {
+        Ok(Self {
             data: value.to_be_bytes(),
-        }
+        })
     }
     fn into_inner(self) -> f32 {
         self.value()

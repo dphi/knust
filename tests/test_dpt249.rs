@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     ColorTemperatureTransition, DPTColorTemperatureTransition, DptPayload, DptRegistry, DptType,
     DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn color_temperature_transition_tracks_validity_and_rounding() {

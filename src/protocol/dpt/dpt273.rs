@@ -201,18 +201,21 @@ forecast!(
 );
 
 #[derive(Debug, Clone, Copy)]
-pub struct ForecastView<'a>(pub(super) &'a [u8], pub(super) u16);
-impl<'a> ForecastView<'a> {
+pub struct ForecastView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) subtype: u16,
+}
+impl<'payload> ForecastView<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> Forecast {
-        Forecast::decode(self.0, self.1).expect("validated forecast")
+        Forecast::decode(self.data, self.subtype).expect("validated forecast")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

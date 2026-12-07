@@ -1,11 +1,19 @@
-use super::*;
+use super::super::{P2pAcknowledgement, P2pConnection};
+use super::{ConnectionControlEvent, ConnectionControlMessage, Knx};
+use crate::application::callbacks::{ConnectionState, TelegramCallbackFn};
+use crate::error::{KnxError, Result};
+use crate::protocol::address::IndividualAddress;
+use crate::protocol::cemi::MessageCode;
 use crate::protocol::{
-    CemiFrame, GroupValueService, address::IndividualAddress, cemi::MessageCode,
+    Address, CemiFrame, GroupValueService, RawGroupAddress, Telegram, TelegramType,
 };
-use crate::transport::{ConnectionStats, TransportState};
-use std::sync::atomic::AtomicUsize;
-use tokio::sync::Mutex;
-use tokio::time::{Duration, timeout};
+use crate::transport::{
+    Connection, ConnectionConfig, ConnectionStats, ConnectionType, TransportState,
+};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use tokio::sync::{Mutex, mpsc};
+use tokio::time::{self, Duration};
 
 struct Peer {
     incoming: Mutex<mpsc::Receiver<Vec<u8>>>,
@@ -104,7 +112,7 @@ async fn disconnect_invalidates_a_handshake_that_finishes_late() {
     let client = knx.clone();
     let connecting = tokio::spawn(async move { client.connect().await });
     let mut buf = [0; 1024];
-    let (received, peer) = timeout(Duration::from_secs(1), gateway.recv_from(&mut buf))
+    let (received, peer) = time::timeout(Duration::from_secs(1), gateway.recv_from(&mut buf))
         .await
         .unwrap()
         .unwrap();
@@ -137,10 +145,11 @@ async fn disconnect_invalidates_a_handshake_that_finishes_late() {
         )
         .await
         .unwrap();
-    let (received, cleanup_peer) = timeout(Duration::from_secs(1), gateway.recv_from(&mut buf))
-        .await
-        .unwrap()
-        .unwrap();
+    let (received, cleanup_peer) =
+        time::timeout(Duration::from_secs(1), gateway.recv_from(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
     assert_eq!(cleanup_peer, peer);
     assert_eq!(
         KnxIpFrame::parse(&buf[..received])
@@ -176,7 +185,7 @@ async fn dropping_a_pending_connect_restores_the_disconnected_state() {
         .unwrap();
     let client = knx.clone();
     let connecting = tokio::spawn(async move { client.connect().await });
-    timeout(Duration::from_secs(1), gateway.recv_from(&mut [0; 1024]))
+    time::timeout(Duration::from_secs(1), gateway.recv_from(&mut [0; 1024]))
         .await
         .unwrap()
         .unwrap();
@@ -195,7 +204,7 @@ async fn sender_uses_replacement_connection() {
     knx.sending_task.replace(knx.start_telegram_sending_task());
     let telegram = Telegram::group_write(RawGroupAddress::try_from_raw(1).unwrap(), vec![1]);
     knx.send_telegram(&telegram).await.unwrap();
-    let wire = timeout(Duration::from_secs(1), old_sent.recv())
+    let wire = time::timeout(Duration::from_secs(1), old_sent.recv())
         .await
         .unwrap()
         .unwrap();
@@ -210,7 +219,7 @@ async fn sender_uses_replacement_connection() {
     );
     knx.connection.send_replace(Some(new));
     knx.send_telegram(&telegram).await.unwrap();
-    timeout(Duration::from_secs(1), new_sent.recv())
+    time::timeout(Duration::from_secs(1), new_sent.recv())
         .await
         .expect("sender retained old connection")
         .unwrap();
@@ -294,7 +303,7 @@ async fn outgoing_telegrams_expire_during_an_outage_and_in_the_backlog() {
 
     for result in [first_result, second_result] {
         assert!(matches!(
-            timeout(Duration::from_secs(1), result)
+            time::timeout(Duration::from_secs(1), result)
                 .await
                 .unwrap()
                 .unwrap(),
@@ -343,7 +352,7 @@ async fn receiver_uses_replacement_and_keeps_queue_open_after_socket_failure() {
         cemi.serialize().unwrap(),
     );
     new_tx.send(frame.serialize()).await.unwrap();
-    let received = timeout(
+    let received = time::timeout(
         Duration::from_secs(1),
         knx.telegram_queue.dequeue_incoming(),
     )
@@ -504,13 +513,13 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
     .unwrap();
     let (values_tx, mut values_rx) = mpsc::channel(8);
     knx.register_telegram_callback(Received(values_tx)).await;
-    timeout(Duration::from_secs(2), knx.connect())
+    time::timeout(Duration::from_secs(2), knx.connect())
         .await
         .unwrap()
         .unwrap();
     knx.start().await.unwrap();
     for value in 1..=3 {
-        let mut peer = timeout(Duration::from_secs(2), connected_rx.recv())
+        let mut peer = time::timeout(Duration::from_secs(2), connected_rx.recv())
             .await
             .unwrap()
             .unwrap();
@@ -527,7 +536,7 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
                     crate::error::TransportError::Timeout { .. }
                 ))
             ));
-            peer = timeout(Duration::from_secs(2), connected_rx.recv())
+            peer = time::timeout(Duration::from_secs(2), connected_rx.recv())
                 .await
                 .unwrap()
                 .unwrap();
@@ -539,7 +548,7 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
         ))
         .await
         .unwrap();
-        let (sender, payload) = timeout(Duration::from_secs(5), written_rx.recv())
+        let (sender, payload) = time::timeout(Duration::from_secs(5), written_rx.recv())
             .await
             .unwrap()
             .unwrap();
@@ -557,7 +566,7 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
         );
         socket.send_to(&incoming.serialize(), peer).await.unwrap();
         assert_eq!(
-            timeout(Duration::from_secs(2), values_rx.recv())
+            time::timeout(Duration::from_secs(2), values_rx.recv())
                 .await
                 .unwrap()
                 .unwrap(),
@@ -596,7 +605,7 @@ async fn read_deadline_starts_after_transmission_not_enqueue() {
     let (connection, _incoming, mut sent) = peer();
     knx.connection.send_replace(Some(connection));
     knx.sending_task.replace(knx.start_telegram_sending_task());
-    timeout(Duration::from_secs(1), sent.recv())
+    time::timeout(Duration::from_secs(1), sent.recv())
         .await
         .unwrap()
         .unwrap();
@@ -627,7 +636,7 @@ async fn p2p_ack_deadline_starts_after_transmission() {
         closed: false,
     };
     let sending = tokio::spawn(async move {
-        let result = p2p.send_data(vec![3, 0], true).await;
+        let result = p2p.send_data(vec![3, 0], P2pAcknowledgement::Wait).await;
         p2p.closed = true;
         assert!(p2p.closed);
         result
@@ -642,7 +651,7 @@ async fn p2p_ack_deadline_starts_after_transmission() {
     let (connection, _incoming, mut sent) = peer();
     knx.connection.send_replace(Some(connection));
     knx.sending_task.replace(knx.start_telegram_sending_task());
-    timeout(Duration::from_secs(1), sent.recv())
+    time::timeout(Duration::from_secs(1), sent.recv())
         .await
         .unwrap()
         .unwrap();
@@ -652,7 +661,7 @@ async fn p2p_ack_deadline_starts_after_transmission() {
     events.send(ack).await.unwrap();
     sending.await.unwrap().unwrap();
     assert!(
-        timeout(Duration::from_millis(100), sent.recv())
+        time::timeout(Duration::from_millis(100), sent.recv())
             .await
             .is_err()
     );
@@ -674,7 +683,7 @@ async fn timed_out_p2p_send_is_not_transmitted_later() {
         closed: false,
     };
     let sending = tokio::spawn(async move {
-        let result = p2p.send_data(vec![3, 0], true).await;
+        let result = p2p.send_data(vec![3, 0], P2pAcknowledgement::Wait).await;
         p2p.closed = true;
         assert!(p2p.closed);
         result
@@ -691,7 +700,7 @@ async fn timed_out_p2p_send_is_not_transmitted_later() {
     knx.connection.send_replace(Some(connection));
     knx.sending_task.replace(knx.start_telegram_sending_task());
     assert!(
-        timeout(Duration::from_millis(100), sent.recv())
+        time::timeout(Duration::from_millis(100), sent.recv())
             .await
             .is_err()
     );
@@ -726,7 +735,7 @@ async fn unsent_or_cancelled_reads_do_not_transmit_later_or_leak_callbacks() {
     knx.connection.send_replace(Some(connection));
     knx.sending_task.replace(knx.start_telegram_sending_task());
     assert!(
-        timeout(Duration::from_millis(100), sent.recv())
+        time::timeout(Duration::from_millis(100), sent.recv())
             .await
             .is_err(),
         "expired read sent after its deadline"
@@ -749,7 +758,7 @@ async fn shutdown_fails_unsent_reads_promptly() {
     });
     tokio::task::yield_now().await;
     knx.stop().await;
-    let result = timeout(Duration::from_millis(100), reading)
+    let result = time::timeout(Duration::from_millis(100), reading)
         .await
         .unwrap()
         .unwrap();
@@ -778,13 +787,13 @@ async fn shutdown_cancels_reads_already_waiting_for_a_bus_response() {
             .await
         }
     });
-    timeout(Duration::from_secs(1), sent.recv())
+    time::timeout(Duration::from_secs(1), sent.recv())
         .await
         .unwrap()
         .unwrap();
     knx.stop().await;
     assert!(
-        timeout(Duration::from_millis(100), reading)
+        time::timeout(Duration::from_millis(100), reading)
             .await
             .unwrap()
             .unwrap()

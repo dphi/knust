@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     ConverterStatus, DPTConverterStatus, DptPayload, DptRegistry, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn converter_status_validates_enums_and_ignores_reserved_bits() {

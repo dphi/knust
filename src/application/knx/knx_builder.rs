@@ -1,7 +1,9 @@
 //! Builder for configuring a Knx client before connecting.
 
 use super::Knx;
-use crate::application::callbacks::{ConnectionCallbackFn, TelegramCallbackFn, TelegramFilter};
+use crate::application::callbacks::{
+    ConnectionCallbackFn, OutgoingTelegrams, TelegramCallbackFn, TelegramFilter,
+};
 use crate::error::{ConfigurationError, KnxError, Result};
 use crate::log_application;
 use crate::logging::LogLevel;
@@ -17,7 +19,7 @@ enum StoredCallback {
     Telegram {
         callback: Box<dyn TelegramCallbackFn + Send + Sync>,
         filter: TelegramFilter,
-        include_outgoing: bool,
+        include_outgoing: OutgoingTelegrams,
     },
     Connection {
         callback: Box<dyn ConnectionCallbackFn + Send + Sync>,
@@ -165,7 +167,7 @@ impl KnxBuilder {
         self.stored_callbacks.push(StoredCallback::Telegram {
             callback: Box::new(callback),
             filter: TelegramFilter::All,
-            include_outgoing: false,
+            include_outgoing: OutgoingTelegrams::Exclude,
         });
         Ok(self)
     }
@@ -186,7 +188,7 @@ impl KnxBuilder {
         mut self,
         callback: F,
         filter: TelegramFilter,
-        include_outgoing: bool,
+        include_outgoing: OutgoingTelegrams,
     ) -> Result<Self>
     where
         F: TelegramCallbackFn + Send + Sync + 'static,

@@ -5,7 +5,7 @@
 use std::env;
 use std::str::FromStr;
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 use knust::application::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
@@ -81,7 +81,7 @@ async fn monitor(
 
     // Keep running until interrupted; telegrams are printed by the callback.
     loop {
-        sleep(Duration::from_secs(1)).await;
+        time::sleep(Duration::from_secs(1)).await;
     }
 }
 

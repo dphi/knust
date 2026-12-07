@@ -1,6 +1,7 @@
 //! DPT 26.001 scene information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SceneInfo {
@@ -26,7 +27,7 @@ impl SceneInfo {
     }
 }
 impl std::fmt::Display for SceneInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.scene_number, self.active)
     }
 }
@@ -92,14 +93,14 @@ impl WriteValue<DPTSceneInfo> for SceneInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct SceneInfoView<'a>(pub(super) &'a [u8]);
-impl<'a> SceneInfoView<'a> {
+pub struct SceneInfoView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> SceneInfoView<'payload> {
     #[must_use]
     pub fn value(&self) -> SceneInfo {
         SceneInfo::decode(self.0[0])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -8,10 +8,8 @@
 //! - X25519 for ECDH key exchange
 
 use aes::Aes128;
-use aes::cipher::{BlockCipherEncrypt, KeyInit};
 use ctr::cipher::{KeyIvInit, StreamCipher};
-use pbkdf2::pbkdf2_hmac;
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroize;
 
@@ -63,6 +61,8 @@ pub fn bytes_xor(a: &[u8], b: &[u8]) -> Result<Vec<u8>> {
 /// Calculate SHA-256 hash of data.
 #[must_use]
 pub fn sha256_hash(data: &[u8]) -> Vec<u8> {
+    use sha2::Digest;
+
     let mut hasher = Sha256::new();
     hasher.update(data);
     hasher.finalize().to_vec()
@@ -88,6 +88,8 @@ pub fn calculate_mac_cbc(
     payload: &[u8],
     block_0: &[u8],
 ) -> Result<Vec<u8>> {
+    use aes::cipher::{BlockCipherEncrypt, KeyInit};
+
     if key.len() != KEY_LENGTH {
         return Err(SecurityError::InvalidCredentials {
             details: format!("Key must be {} bytes, got {}", KEY_LENGTH, key.len()),
@@ -253,7 +255,7 @@ pub fn encrypt_ctr(
 #[must_use]
 pub fn derive_device_authentication_password(password: &str) -> Vec<u8> {
     let mut key = vec![0u8; KEY_LENGTH];
-    pbkdf2_hmac::<Sha256>(
+    pbkdf2::pbkdf2_hmac::<Sha256>(
         password.as_bytes(),
         DEVICE_AUTH_SALT,
         PBKDF2_ITERATIONS,
@@ -266,7 +268,7 @@ pub fn derive_device_authentication_password(password: &str) -> Vec<u8> {
 #[must_use]
 pub fn derive_user_password(password: &str) -> Vec<u8> {
     let mut key = vec![0u8; KEY_LENGTH];
-    pbkdf2_hmac::<Sha256>(
+    pbkdf2::pbkdf2_hmac::<Sha256>(
         password.as_bytes(),
         USER_PASSWORD_SALT,
         PBKDF2_ITERATIONS,

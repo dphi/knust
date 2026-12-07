@@ -4,9 +4,9 @@
 //! system in Knx, including component-specific log levels, protocol event
 //! logging, and debugging features.
 
-use knust::{Component, ConnectionType, Knx, LogLevel, LoggingConfig, logging::init_logging};
+use knust::{Component, ConnectionType, Knx, LogLevel, LoggingConfig, logging};
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_max_hex_dump_size(64);
 
     // Initialize the logging system
-    init_logging(logging_config);
+    logging::init_logging(logging_config);
 
     println!("Logging configuration:");
     println!("- Default level: Info");
@@ -69,7 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             // Let it run for a bit to show any incoming telegrams
             println!("Running for 10 seconds to capture any telegrams...");
-            sleep(Duration::from_secs(10)).await;
+            time::sleep(Duration::from_secs(10)).await;
 
             // Shutdown gracefully
             println!("Shutting down...");

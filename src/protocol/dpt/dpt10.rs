@@ -1,7 +1,7 @@
 //! DPT 10.xxx - Time values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 10.001 - Time of Day
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

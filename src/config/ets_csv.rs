@@ -11,6 +11,7 @@ use crate::logging::LogLevel;
 
 /// Configuration for a group address loaded from ETS.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GroupAddressConfig {
     /// The DPT type for this group address
     pub dpt: DptType,
@@ -18,6 +19,26 @@ pub struct GroupAddressConfig {
     pub name: String,
     /// Optional description
     pub description: Option<String>,
+}
+
+impl GroupAddressConfig {
+    /// Create a group-address configuration with no description.
+    ///
+    /// ```
+    /// use knust::config::GroupAddressConfig;
+    /// use knust::protocol::dpt::DptType;
+    ///
+    /// let mut config = GroupAddressConfig::new(DptType::Switch, "Kitchen light");
+    /// config.description = Some("Main ceiling light".to_owned());
+    /// ```
+    #[must_use]
+    pub fn new(dpt: DptType, name: impl Into<String>) -> Self {
+        Self {
+            dpt,
+            name: name.into(),
+            description: None,
+        }
+    }
 }
 
 /// Parse an ETS CSV export into a group address map.

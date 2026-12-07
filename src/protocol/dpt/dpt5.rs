@@ -1,7 +1,7 @@
 //! DPT 5.xxx - Unsigned 8-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 5.001 - Scaling (0-100%)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -64,8 +64,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Scaling {
     type InnerType = u8;
-    fn new(value: u8) -> Self {
-        Self::new(value)
+    fn try_new(value: u8) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> u8 {
         self.value()

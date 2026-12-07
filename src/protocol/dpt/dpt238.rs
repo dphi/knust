@@ -149,27 +149,27 @@ datapoint!(
 );
 
 #[derive(Debug, Clone, Copy)]
-pub struct SceneConfigView<'a>(pub(super) &'a [u8]);
-impl<'a> SceneConfigView<'a> {
+pub struct SceneConfigView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> SceneConfigView<'payload> {
     #[must_use]
     pub fn value(&self) -> SceneConfig {
         SceneConfig::decode(self.0[0])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct DALIDiagnosticsView<'a>(pub(super) &'a [u8]);
-impl<'a> DALIDiagnosticsView<'a> {
+pub struct DALIDiagnosticsView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> DALIDiagnosticsView<'payload> {
     #[must_use]
     pub fn value(&self) -> DALIDiagnostics {
         DALIDiagnostics::decode(self.0[0])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

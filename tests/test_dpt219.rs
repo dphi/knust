@@ -1,6 +1,7 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{AlarmInfo, DPTAlarmInfo, DptPayload, DptRegistry, DptType, DptValue};
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {

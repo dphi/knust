@@ -6,14 +6,16 @@
 
 use log::{debug, error, info, trace, warn};
 use std::collections::HashMap;
-use std::fmt;
-use std::sync::{Arc, RwLock};
+use std::fmt::{self, Display, Formatter};
+use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Instant;
 
 /// Log levels for different components — re-exported from the `log` crate.
 pub use log::Level as LogLevel;
 
 /// Component categories for targeted logging
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Component {
     /// Transport layer (connections, sockets)
     Transport,
@@ -33,8 +35,8 @@ pub enum Component {
     Queue,
 }
 
-impl fmt::Display for Component {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for Component {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Component::Transport => write!(f, "transport"),
             Component::Protocol => write!(f, "protocol"),
@@ -143,7 +145,7 @@ impl LoggingConfig {
 }
 
 /// Global logging configuration instance
-static LOGGING_CONFIG: std::sync::OnceLock<LoggingConfig> = std::sync::OnceLock::new();
+static LOGGING_CONFIG: OnceLock<LoggingConfig> = OnceLock::new();
 
 /// Initialize the logging system
 pub fn init_logging(config: LoggingConfig) {
@@ -152,7 +154,6 @@ pub fn init_logging(config: LoggingConfig) {
 
 /// Get the global logging configuration
 fn get_config() -> &'static LoggingConfig {
-    use std::sync::OnceLock;
     static DEFAULT_CONFIG: OnceLock<LoggingConfig> = OnceLock::new();
 
     LOGGING_CONFIG
@@ -207,7 +208,7 @@ pub fn log_hex_dump(target: &str, description: &str, data: &[u8], max_size: usiz
 
 /// Performance timing helper
 pub struct Timer {
-    start: std::time::Instant,
+    start: Instant,
     component: Component,
     operation: String,
 }
@@ -217,7 +218,7 @@ impl Timer {
     #[must_use]
     pub fn start(component: Component, operation: &str) -> Self {
         Self {
-            start: std::time::Instant::now(),
+            start: Instant::now(),
             component,
             operation: operation.to_string(),
         }

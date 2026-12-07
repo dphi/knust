@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use tokio::net::UdpSocket;
-use tokio::time::timeout;
+use tokio::time;
 
 /// Gateway discovery scanner
 pub struct GatewayScanner {
@@ -104,7 +104,7 @@ impl GatewayScanner {
         response_timeout: Duration,
     ) -> Result<KnxIpFrame> {
         let frame = Self::build_discovery_request(local_addr, request);
-        timeout(response_timeout, async {
+        time::timeout(response_timeout, async {
             socket
                 .send(&frame)
                 .await
@@ -178,7 +178,7 @@ impl GatewayScanner {
         }
 
         // Collect responses with timeout
-        let result = timeout(discovery_timeout, async {
+        let result = time::timeout(discovery_timeout, async {
             let mut buf = vec![0u8; 1024];
             let mut last_error: Option<DiscoveryError> = None;
 
@@ -481,6 +481,7 @@ impl GatewayScanner {
 
 /// Information about a discovered KNX/IP gateway
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GatewayInfo {
     /// Gateway network address
     pub addr: SocketAddr,
@@ -515,6 +516,7 @@ pub struct GatewayInfo {
 
 /// Tunnel limits and availability reported by the gateway.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GatewayTunnelingInfo {
     /// Maximum APDU length supported by the gateway.
     pub max_apdu_length: u16,
@@ -525,13 +527,17 @@ pub struct GatewayTunnelingInfo {
 /// Status flags for an individual tunneling slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TunnelingSlotStatus {
+    /// The gateway reports that this address can be used for tunneling.
     pub usable: bool,
+    /// The gateway set the authorization status flag for this address.
     pub authorized: bool,
+    /// The gateway reports that the address is not currently occupied.
     pub free: bool,
 }
 
 /// Gateway capability information
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GatewayCapabilities {
     /// Supports KNX/IP tunneling
     pub supports_tunneling: bool,
@@ -560,6 +566,7 @@ pub struct GatewayCapabilities {
 
 /// KNXnet/IP service families advertised by gateways.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ServiceFamily {
     /// Core services
     Core,
@@ -830,7 +837,7 @@ mod tests {
                     .unwrap();
                 if core_version == 1 {
                     assert!(
-                        timeout(Duration::from_millis(100), peer.recv_from(&mut buf))
+                        time::timeout(Duration::from_millis(100), peer.recv_from(&mut buf))
                             .await
                             .is_err()
                     );

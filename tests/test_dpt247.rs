@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     ConverterTestInfo, DPTConverterTestInfo, DateTime, DptPayload, DptRegistry, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn converter_test_info_reuses_date_time_flags_and_encodes_updated_fields() {

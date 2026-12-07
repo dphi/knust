@@ -1,7 +1,7 @@
 //! DPT 251.xxx - RGBW Color
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 251.600 - RGBW Color
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

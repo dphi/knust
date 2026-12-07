@@ -1,6 +1,7 @@
 //! DPT 230.1000 M-Bus address.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MBusAddress {
@@ -34,7 +35,7 @@ impl MBusAddress {
     }
 }
 impl std::fmt::Display for MBusAddress {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{},{}",
@@ -103,8 +104,8 @@ impl WriteValue<DPTMBusAddress> for MBusAddress {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct MBusAddressView<'a>(pub(super) &'a [u8]);
-impl<'a> MBusAddressView<'a> {
+pub struct MBusAddressView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> MBusAddressView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -114,7 +115,7 @@ impl<'a> MBusAddressView<'a> {
         MBusAddress::decode(self.0.try_into().expect("validated length"))
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

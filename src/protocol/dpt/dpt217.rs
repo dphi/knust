@@ -1,7 +1,8 @@
 //! DPT 217.001 - KNX version information (U5U5U6).
 
-use super::{DptValue, Result, WriteValue};
-use crate::error::ProtocolError;
+use super::{DptValue, WriteValue};
+use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 /// KNX version components, displayed as magic.version.revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,7 +58,7 @@ impl KnxVersion {
 }
 
 impl std::fmt::Display for KnxVersion {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
             "{}.{}.{}",
@@ -147,16 +148,16 @@ pub type DPTVersion = Version;
 
 /// Borrowed DPT 217.001 version payload.
 #[derive(Debug, Clone, Copy)]
-pub struct VersionView<'a>(pub(super) &'a [u8]);
+pub struct VersionView<'payload>(pub(super) &'payload [u8]);
 
-impl<'a> VersionView<'a> {
+impl<'payload> VersionView<'payload> {
     #[must_use]
     pub fn value(&self) -> KnxVersion {
         KnxVersion::from_raw([self.0[0], self.0[1]])
     }
 
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

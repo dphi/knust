@@ -1,6 +1,6 @@
 //! Human-readable values accepted by the runtime DPT API.
 
-use super::view::{bool_label, control2_underlying, weekday_name};
+use super::view;
 use super::{DptPayload, DptType};
 use crate::error::{ProtocolError, Result};
 
@@ -39,7 +39,7 @@ impl DptType {
                 .map(DptPayload::Bool)
                 .ok_or_else(|| bad(format!("cannot parse {s:?} as a boolean"))),
             2 => {
-                let value = parse_bool(s, control2_underlying(self))
+                let value = parse_bool(s, view::control2_underlying(self))
                     .ok_or_else(|| bad(format!("cannot parse {s:?} as a boolean")))?;
                 Ok(DptPayload::BinaryControl {
                     control: true,
@@ -190,10 +190,10 @@ impl DptType {
 /// true/false, 1/0, on/off, yes/no synonyms.
 fn parse_bool(s: &str, dpt: DptType) -> Option<bool> {
     let lower = s.to_ascii_lowercase();
-    if lower == bool_label(true, dpt).to_ascii_lowercase() {
+    if lower == view::bool_label(true, dpt).to_ascii_lowercase() {
         return Some(true);
     }
-    if lower == bool_label(false, dpt).to_ascii_lowercase() {
+    if lower == view::bool_label(false, dpt).to_ascii_lowercase() {
         return Some(false);
     }
     match lower.as_str() {
@@ -270,7 +270,7 @@ fn split_weekday_suffix(s: &str) -> (&str, u8) {
 }
 
 fn weekday_number(name: &str) -> Option<u8> {
-    (1..=7).find(|&d| weekday_name(d) == Some(name))
+    (1..=7).find(|&d| view::weekday_name(d) == Some(name))
 }
 
 fn parse_time(s: &str) -> Option<DptPayload> {

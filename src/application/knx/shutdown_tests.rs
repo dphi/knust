@@ -1,8 +1,13 @@
-use super::*;
-use crate::transport::{ConnectionStats, TransportState};
-use std::sync::atomic::AtomicUsize;
-use tokio::sync::Semaphore;
-use tokio::time::{Duration, timeout};
+use super::Knx;
+use crate::error::Result;
+use crate::protocol::{RawGroupAddress, Telegram};
+use crate::transport::{
+    Connection, ConnectionConfig, ConnectionStats, ConnectionType, TransportState,
+};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::sync::{Notify, Semaphore};
+use tokio::time::{self, Duration};
 
 struct ActiveSend(Arc<AtomicUsize>);
 impl Drop for ActiveSend {
@@ -73,7 +78,7 @@ async fn sending(knx: &Knx) -> Arc<BlockingConnection> {
     ))
     .await
     .unwrap();
-    timeout(Duration::from_secs(1), connection.entered.notified())
+    time::timeout(Duration::from_secs(1), connection.entered.notified())
         .await
         .unwrap();
     connection
@@ -102,7 +107,9 @@ async fn stop_waits_for_in_flight_send_to_finish() {
 async fn stop_cancels_a_sender_that_exceeds_shutdown_deadline() {
     let knx = knx_without_cleanup().await;
     let connection = sending(&knx).await;
-    timeout(Duration::from_secs(30), knx.stop()).await.unwrap();
+    time::timeout(Duration::from_secs(30), knx.stop())
+        .await
+        .unwrap();
     assert_eq!(
         connection.active.load(Ordering::SeqCst),
         0,
@@ -138,7 +145,7 @@ async fn dropping_last_client_cancels_its_background_tasks() {
     drop(knx);
     assert!(!cleanup.is_finished());
     drop(clone);
-    timeout(Duration::from_secs(1), async {
+    time::timeout(Duration::from_secs(1), async {
         while !drain.is_finished() || !cleanup.is_finished() {
             tokio::task::yield_now().await;
         }
@@ -168,7 +175,9 @@ async fn stop_aborts_and_joins_tasks_instead_of_detaching_them() {
             std::future::pending::<()>().await;
         }));
     }
-    timeout(Duration::from_secs(30), knx.stop()).await.unwrap();
+    time::timeout(Duration::from_secs(30), knx.stop())
+        .await
+        .unwrap();
     assert_eq!(
         completed.load(Ordering::SeqCst),
         expected,
@@ -194,7 +203,7 @@ async fn stop_cancels_reconnect_before_waiting_for_sender_and_joins_receive_drai
         let knx = knx.clone();
         async move { knx.stop().await }
     });
-    timeout(Duration::from_secs(1), async {
+    time::timeout(Duration::from_secs(1), async {
         while completed.load(Ordering::SeqCst) == 0 {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }

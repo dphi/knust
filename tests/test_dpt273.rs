@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTForecastTemperature, DptPayload, DptRegistry, DptType, DptValue, Forecast,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn forecast_validity_sentinels_and_subtype_ranges() {

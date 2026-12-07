@@ -1,6 +1,7 @@
 //! DPT 272.600 DALI emergency converter information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterInfo {
@@ -47,7 +48,7 @@ impl ConverterInfo {
     }
 }
 impl std::fmt::Display for ConverterInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .emergency_level
             .map_or_else(|| "none".into(), |v| v.to_string());
@@ -135,8 +136,8 @@ impl WriteValue<DPTConverterInfo> for ConverterInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ConverterInfoView<'a>(pub(super) &'a [u8]);
-impl<'a> ConverterInfoView<'a> {
+pub struct ConverterInfoView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ConverterInfoView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -147,7 +148,7 @@ impl<'a> ConverterInfoView<'a> {
             .expect("validated information")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

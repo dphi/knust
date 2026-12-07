@@ -284,6 +284,7 @@ mod property_tests {
                             prop_assert_ne!(seq, expected);
                             prop_assert_ne!(seq, expected.wrapping_sub(1));
                         }
+                        other => prop_assert!(false, "unexpected sequence validation result: {:?}", other),
                     }
                 }
                 Ok(())

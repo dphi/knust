@@ -7,6 +7,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 mod group;
+#[path = "group/monitor.rs"]
+mod group_monitor;
 mod scan;
 
 #[derive(Parser)]

@@ -2,6 +2,66 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- `CharacterView::as_string` and `StrView::as_string` are now named
+  `to_text` to indicate that they decode and allocate an owned string.
+- `register_group_addresses_from_ets` accepts iterators over borrowed entries;
+  repeated addresses with different DPTs are rejected before registration.
+- `ColorXYY::new_with_validity` and `TariffActiveEnergy::new_with_validity`
+  take named validity records instead of adjacent boolean arguments.
+- `SceneControl::new` takes `SceneCommand::Activate` or `SceneCommand::Learn`;
+  use `scene_number()` and `command()` to inspect a value.
+- `ControlDimming::new` and `ControlBlinds::new` take a `DimmingDirection`
+  and `BlindsDirection` respectively instead of a boolean direction bit.
+- `BinaryControl` and DPT 2 aliases use `ControlBit::Active` or
+  `ControlBit::Inactive` for the control bit instead of a boolean. DPT 2
+  aliases use `BinaryControlValue` in place of a positional pair.
+- `GroupAddressConfig` is non-exhaustive; use `GroupAddressConfig::new` to
+  construct one, then set its optional description if needed.
+- `KeyringConfig::into_data_secure_keyring` and `into_data_secure_keyring_for`
+  are now named `to_data_secure_keyring` and `to_data_secure_keyring_for`;
+  both methods borrow the configuration and leave it available for reuse.
+- The transport submodules `backoff`, `health`, and `router` are now named
+  `jittered_backoff`, `connection_health`, and `frame_router`; their type
+  re-exports from `knust::transport` remain available.
+- `SecurityCredentials` is non-exhaustive; construct it with `new` and the
+  optional builder methods.
+- `DptMetadata` is non-exhaustive; use `DptMetadata::new` and set optional
+  metadata fields when constructing it.
+- `TelegramType` is non-exhaustive; downstream matches must include a
+  fallback for future telegram classifications.
+- Extensible public error, connection, configuration, logging and datapoint
+  enums are now `#[non_exhaustive]`. Downstream matches must include a fallback
+  arm. Returned statistics, validation, discovery and registry snapshots are
+  also non-exhaustive and can no longer be constructed using struct literals
+  outside the crate.
+- Decoded telegrams, heartbeat events, and validation error and warning
+  records are non-exhaustive; downstream code must not construct or
+  exhaustively destructure them.
+- Group-address registry operations now panic after a registry lock is poisoned
+  instead of using state that may have been left inconsistent by a panic.
+- Generated datapoint aliases offer `try_new` for checked construction. Typed
+  writes of invalid scene numbers, HVAC modes, or non-finite floating values now
+  return an error instead of panicking or accepting an invalid value.
+- `DPTSceneNumber`, `DPTHVACMode`, and `DPTHVACContrMode` now return a result
+  from `new` and implement `TryFrom<u8>` in place of `From<u8>`; callers must
+  handle invalid inputs.
+- `DptInnerType` implementors now provide `try_new` instead of `new`, so
+  callers can handle invalid representations without a panic.
+- Point-to-point management APIs use `P2pAcknowledgement`, `ProgrammingMode`,
+  and `WriteVerification` instead of boolean arguments for acknowledgement,
+  programming-mode state, and optional write verification.
+- Filtered telegram callback registration takes `OutgoingTelegrams::Include`
+  or `OutgoingTelegrams::Exclude` in place of the outgoing-telegram boolean.
+- Programming-mode address scans take `ProgrammingResponders` instead of a
+  boolean. APCI callers select `PayloadEncoding` with
+  `GroupValueService::encode_with_payload_encoding`.
+- `ValidationResult::error_messages` and `warning_messages` return iterators
+  of borrowed strings instead of allocating vectors of cloned messages.
+
 ## [0.3.0]
 
 ### Added

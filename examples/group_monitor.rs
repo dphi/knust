@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use knust::application::callbacks::{TelegramCallbackFn, TelegramFilter};
+use knust::application::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::{DPTOccupancy, DPTSwitch, DPTTemperature};
 use knust::protocol::telegram::{Telegram, TelegramType};
@@ -79,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             address: motion.address(),
         },
         TelegramFilter::GroupAddresses(vec![motion.address()]),
-        false, // don't also fire on our own outgoing telegrams
+        OutgoingTelegrams::Exclude,
     )
     .await;
 

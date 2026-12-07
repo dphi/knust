@@ -1,6 +1,6 @@
 //! Serving cEMI property requests on KNXnet/IP device-management channels.
 
-use super::{ACK_TIMEOUT, ClientLink, ClientSession, ClientSessionKind, TunnelServer};
+use super::server::{ACK_TIMEOUT, ClientLink, ClientSession, ClientSessionKind, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
@@ -107,7 +107,11 @@ impl TunnelServer {
                     &session.link,
                 )
                 .await?;
-                let cached = session.last_device_response.lock().unwrap().clone();
+                let cached = session
+                    .last_device_response
+                    .lock()
+                    .expect("device response lock poisoned")
+                    .clone();
                 if let Some((client_sequence, server_sequence, response)) = cached
                     && client_sequence == request.sequence_counter
                 {
@@ -157,7 +161,10 @@ impl TunnelServer {
         let _guard = session.send_lock.lock().await;
         let sequence = replay_sequence.unwrap_or_else(|| session.send_seq.load(Ordering::SeqCst));
         if replay_sequence.is_none() {
-            *session.last_device_response.lock().unwrap() =
+            *session
+                .last_device_response
+                .lock()
+                .expect("device response lock poisoned") =
                 Some((client_sequence, sequence, cemi.to_vec()));
         }
         let request = TunnellingRequest::new(session.channel_id, sequence, cemi.to_vec());
@@ -165,7 +172,10 @@ impl TunnelServer {
             .serialize();
         for attempt in 0..2u8 {
             let (tx, rx) = oneshot::channel();
-            *session.pending_ack.lock().unwrap() = Some((sequence, tx));
+            *session
+                .pending_ack
+                .lock()
+                .expect("pending acknowledgement lock poisoned") = Some((sequence, tx));
             self.send_session_frame(&frame, &session.link).await?;
             match tokio::time::timeout(ACK_TIMEOUT, rx).await {
                 Ok(Ok(ack)) if ack.status_code == TunnellingAck::STATUS_OK => {

@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTGeographicalLocation, DptPayload, DptRegistry, DptType, DptValue, GeographicalLocation,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn coordinates_validate_and_round_trip_wire_values() {

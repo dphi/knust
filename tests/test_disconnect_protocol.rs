@@ -6,7 +6,7 @@
 use knust::transport::BackoffConfig;
 use knust::{ConnectionConfig, ConnectionType, Knx};
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 #[tokio::test]
 async fn test_disconnect_protocol_handling() {
@@ -33,7 +33,7 @@ async fn test_disconnect_protocol_handling() {
     assert!(!knx.is_connected());
 
     // Wait a bit to see if reconnection happens (it won't for routing, but tests the logic)
-    sleep(Duration::from_millis(100)).await;
+    time::sleep(Duration::from_millis(100)).await;
 
     // Stop processing
     knx.stop().await;

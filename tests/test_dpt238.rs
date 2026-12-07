@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DALIDiagnostics, DPTDALIDiagnostics, DPTSceneConfig, DptPayload, DptRegistry, DptType,
     DptValue, SceneConfig,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn scene_configuration_and_dali_diagnostics_round_trip_all_octets() {

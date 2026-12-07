@@ -132,7 +132,8 @@ fn version_rejects_malformed_values_and_registers_typed_writes() {
     assert_eq!(telegram.payload, [0x08, 0x83]);
     assert!(!telegram.compact_payload);
     assert_eq!(
-        GroupValueService::Write(telegram.payload).encode_with_compact_payload(false),
+        GroupValueService::Write(telegram.payload)
+            .encode_with_payload_encoding(knust::protocol::PayloadEncoding::Separate),
         [0x80, 0x08, 0x83]
     );
 }

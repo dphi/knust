@@ -29,6 +29,7 @@ impl Default for ReceiveLimitConfig {
 
 /// Result of attempting to send a telegram through the limiter.
 #[derive(Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ReceiveResult {
     Sent,
     DroppedQueueFull,
@@ -50,10 +51,15 @@ struct AddressState {
 
 /// Stats for monitoring.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ReceiveStats {
+    /// Telegrams offered to the limiter.
     pub total_received: u64,
+    /// Telegrams forwarded to the receiver.
     pub total_sent: u64,
+    /// Telegrams dropped because the receiver queue was full.
     pub dropped_queue_full: u64,
+    /// Telegrams dropped by per-address throttling.
     pub dropped_throttled: u64,
 }
 
@@ -78,7 +84,7 @@ impl ReceiveRateLimiter {
     /// Panics if an internal lock is poisoned.
     pub fn try_send(&self, telegram: Telegram) -> ReceiveResult {
         {
-            let mut stats = self.stats.lock().unwrap();
+            let mut stats = self.stats.lock().expect("receive statistics lock poisoned");
             stats.total_received += 1;
         }
 
@@ -86,7 +92,7 @@ impl ReceiveRateLimiter {
         if let Address::Group(ga) = telegram.destination
             && self.is_throttled(ga)
         {
-            let mut stats = self.stats.lock().unwrap();
+            let mut stats = self.stats.lock().expect("receive statistics lock poisoned");
             stats.dropped_throttled += 1;
             log_transport!(
                 LogLevel::Trace,
@@ -100,12 +106,12 @@ impl ReceiveRateLimiter {
         // Bounded channel send
         match self.tx.try_send(telegram) {
             Ok(()) => {
-                let mut stats = self.stats.lock().unwrap();
+                let mut stats = self.stats.lock().expect("receive statistics lock poisoned");
                 stats.total_sent += 1;
                 ReceiveResult::Sent
             }
             Err(mpsc::error::TrySendError::Full(_)) => {
-                let mut stats = self.stats.lock().unwrap();
+                let mut stats = self.stats.lock().expect("receive statistics lock poisoned");
                 stats.dropped_queue_full += 1;
                 log_transport!(
                     LogLevel::Warn,
@@ -124,11 +130,17 @@ impl ReceiveRateLimiter {
     ///
     /// Panics if the internal lock is poisoned.
     pub fn stats(&self) -> ReceiveStats {
-        self.stats.lock().unwrap().clone()
+        self.stats
+            .lock()
+            .expect("receive statistics lock poisoned")
+            .clone()
     }
 
     fn is_throttled(&self, ga: RawGroupAddress) -> bool {
-        let mut map = self.per_address.lock().unwrap();
+        let mut map = self
+            .per_address
+            .lock()
+            .expect("receive throttle lock poisoned");
         let now = Instant::now();
 
         let state = map.entry(ga).or_insert(AddressState {

@@ -1,6 +1,7 @@
 //! DPT 237.600 DALI control gear diagnostics.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DALIControlGearDiagnostic {
@@ -44,7 +45,7 @@ impl DALIControlGearDiagnostic {
     }
 }
 impl std::fmt::Display for DALIControlGearDiagnostic {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{},{},{},{}",
@@ -122,8 +123,8 @@ impl WriteValue<DPTDALIControlGearDiagnostic> for DALIControlGearDiagnostic {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct DALIControlGearDiagnosticView<'a>(pub(super) &'a [u8]);
-impl<'a> DALIControlGearDiagnosticView<'a> {
+pub struct DALIControlGearDiagnosticView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> DALIControlGearDiagnosticView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -133,7 +134,7 @@ impl<'a> DALIControlGearDiagnosticView<'a> {
         DALIControlGearDiagnostic::decode([self.0[0], self.0[1]]).expect("validated address")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -171,35 +171,41 @@ datapoint!(
 );
 
 #[derive(Debug, Clone, Copy)]
-pub struct Setpoints3View<'a>(pub(super) &'a [u8], pub(super) bool);
-impl<'a> Setpoints3View<'a> {
+pub struct Setpoints3View<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) shift: bool,
+}
+impl<'payload> Setpoints3View<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> RoomTemperatureSetpoints3 {
-        RoomTemperatureSetpoints3::decode(self.0, self.1).expect("validated fields")
+        RoomTemperatureSetpoints3::decode(self.data, self.shift).expect("validated fields")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Setpoints4View<'a>(pub(super) &'a [u8], pub(super) bool);
-impl<'a> Setpoints4View<'a> {
+pub struct Setpoints4View<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) shift: bool,
+}
+impl<'payload> Setpoints4View<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> RoomTemperatureSetpoints4 {
-        RoomTemperatureSetpoints4::decode(self.0, self.1).expect("validated fields")
+        RoomTemperatureSetpoints4::decode(self.data, self.shift).expect("validated fields")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

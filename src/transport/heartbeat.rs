@@ -36,6 +36,7 @@ impl Default for HeartbeatConfig {
 
 /// Outcome of a single heartbeat cycle, reported by [`super::tunnel::HeartbeatHandle::recv_event`].
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct HeartbeatEvent {
     /// Whether the `ConnectionState_Response` was received and OK within the timeout.
     pub ok: bool,
@@ -87,7 +88,10 @@ impl HeartbeatMonitor {
     ///
     /// Panics if the internal lock is poisoned.
     pub fn last_success(&self) -> Option<Instant> {
-        *self.last_success.read().unwrap()
+        *self
+            .last_success
+            .read()
+            .expect("heartbeat timestamp lock poisoned")
     }
 
     /// Record a successful heartbeat response.
@@ -97,7 +101,10 @@ impl HeartbeatMonitor {
     /// Panics if the internal lock is poisoned.
     pub fn record_success(&self) {
         self.consecutive_failures.store(0, Ordering::SeqCst);
-        *self.last_success.write().unwrap() = Some(Instant::now());
+        *self
+            .last_success
+            .write()
+            .expect("heartbeat timestamp lock poisoned") = Some(Instant::now());
         log_transport!(
             LogLevel::Debug,
             "[{}] Heartbeat OK (channel {})",

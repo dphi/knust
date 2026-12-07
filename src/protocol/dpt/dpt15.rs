@@ -1,6 +1,7 @@
 //! DPT 15.000 access data.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessData {
@@ -12,7 +13,7 @@ pub struct AccessData {
     pub index: u8,
 }
 impl std::fmt::Debug for AccessData {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccessData")
             .field("access_code", &"[redacted]")
             .field("detection_error", &self.detection_error)
@@ -72,7 +73,7 @@ impl AccessData {
     }
 }
 impl std::fmt::Display for AccessData {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{},{},{},{}",
@@ -107,7 +108,7 @@ impl std::str::FromStr for AccessData {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct DPTAccessData([u8; 4]);
 impl std::fmt::Debug for DPTAccessData {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         self.value().fmt(f)
     }
 }
@@ -154,13 +155,13 @@ impl WriteValue<DPTAccessData> for AccessData {
 }
 
 #[derive(Clone, Copy)]
-pub struct AccessDataView<'a>(pub(super) &'a [u8]);
+pub struct AccessDataView<'payload>(pub(super) &'payload [u8]);
 impl std::fmt::Debug for AccessDataView<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         self.value().fmt(f)
     }
 }
-impl<'a> AccessDataView<'a> {
+impl<'payload> AccessDataView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -171,7 +172,7 @@ impl<'a> AccessDataView<'a> {
             .expect("validated access data")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

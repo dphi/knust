@@ -1,7 +1,7 @@
 //! DPT 20.xxx - HVAC values, including the legacy Eberle status octet.
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// KNX system error classes used by DPT 20.011.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -405,8 +405,8 @@ use super::DptInnerType;
 
 impl DptInnerType for HVACMode {
     type InnerType = u8;
-    fn new(value: u8) -> Self {
-        HVACMode::new(value).unwrap()
+    fn try_new(value: u8) -> Result<Self> {
+        HVACMode::new(value)
     }
     fn into_inner(self) -> u8 {
         self.value
@@ -415,8 +415,8 @@ impl DptInnerType for HVACMode {
 
 impl DptInnerType for HVACControllerMode {
     type InnerType = u8;
-    fn new(value: u8) -> Self {
-        HVACControllerMode::new(value).unwrap()
+    fn try_new(value: u8) -> Result<Self> {
+        HVACControllerMode::new(value)
     }
     fn into_inner(self) -> u8 {
         self.value
@@ -523,7 +523,16 @@ mod tests {
 // Python-style aliases
 use crate::dpt_alias;
 
-dpt_alias!(DPTHVACMode, 20, 102, HVACMode, "hvac_mode", None, None);
+dpt_alias!(
+    DPTHVACMode,
+    20,
+    102,
+    HVACMode,
+    "hvac_mode",
+    None,
+    None,
+    checked
+);
 dpt_alias!(
     DPTHVACContrMode,
     20,
@@ -531,5 +540,6 @@ dpt_alias!(
     HVACControllerMode,
     "hvac_controller_mode",
     None,
-    None
+    None,
+    checked
 );

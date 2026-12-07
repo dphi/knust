@@ -1,6 +1,7 @@
 //! DPT 244.600 DALI emergency converter status.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterStatus {
@@ -54,7 +55,7 @@ impl ConverterStatus {
     }
 }
 impl std::fmt::Display for ConverterStatus {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{},{},{},{},{}",
@@ -133,8 +134,8 @@ impl WriteValue<DPTConverterStatus> for ConverterStatus {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ConverterStatusView<'a>(pub(super) &'a [u8]);
-impl<'a> ConverterStatusView<'a> {
+pub struct ConverterStatusView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ConverterStatusView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -144,7 +145,7 @@ impl<'a> ConverterStatusView<'a> {
         ConverterStatus::decode([self.0[0], self.0[1]]).expect("validated status")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

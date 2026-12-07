@@ -1,7 +1,7 @@
 //! DPT 6.xxx - Signed 8-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 6.001 - Percent V8 (-128% to 127%)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -123,8 +123,8 @@ use super::DptInnerType;
 
 impl DptInnerType for PercentV8 {
     type InnerType = i8;
-    fn new(value: i8) -> Self {
-        Self::new(value)
+    fn try_new(value: i8) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> i8 {
         self.value()
@@ -133,8 +133,8 @@ impl DptInnerType for PercentV8 {
 
 impl DptInnerType for Value1Count {
     type InnerType = i8;
-    fn new(value: i8) -> Self {
-        Self::new(value)
+    fn try_new(value: i8) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> i8 {
         self.value()

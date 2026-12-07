@@ -1,6 +1,7 @@
 //! DPT 249.600 colour temperature transition.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorTemperatureTransition {
@@ -46,7 +47,7 @@ impl ColorTemperatureTransition {
     }
 }
 impl std::fmt::Display for ColorTemperatureTransition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         fn p<T: std::fmt::Display>(v: Option<T>) -> String {
             v.map_or_else(|| "none".into(), |v| v.to_string())
         }
@@ -121,8 +122,8 @@ impl WriteValue<DPTColorTemperatureTransition> for ColorTemperatureTransition {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ColorTemperatureTransitionView<'a>(pub(super) &'a [u8]);
-impl<'a> ColorTemperatureTransitionView<'a> {
+pub struct ColorTemperatureTransitionView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ColorTemperatureTransitionView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -132,7 +133,7 @@ impl<'a> ColorTemperatureTransitionView<'a> {
         ColorTemperatureTransition::decode(self.0.try_into().expect("validated length"))
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

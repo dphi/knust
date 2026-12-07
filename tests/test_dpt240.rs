@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     CombinedPosition, DPTCombinedPosition, DptPayload, DptRegistry, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn blind_positions_use_independent_validity_bits() {

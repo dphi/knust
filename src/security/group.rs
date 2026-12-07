@@ -9,7 +9,7 @@ use crate::protocol::address::Address;
 use crate::protocol::cemi::{AddressType, CemiFrame};
 
 use super::keys::KeyRing;
-use super::primitives::{calculate_mac_cbc, decrypt_ctr, encrypt_ctr};
+use super::primitives;
 
 /// MAC length in the secured payload (truncated).
 const MAC_LENGTH: usize = 4;
@@ -116,9 +116,9 @@ fn encrypt_group_payload(
     let block_0 = build_block_0(seq_bytes, frame, address_fields, payload.len())?;
     let counter_0 = build_counter_0(seq_bytes, address_fields);
 
-    let mac = calculate_mac_cbc(key.as_bytes(), &[0x10], payload, &block_0)?;
+    let mac = primitives::calculate_mac_cbc(key.as_bytes(), &[0x10], payload, &block_0)?;
     let (encrypted_payload, encrypted_mac) =
-        encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
+        primitives::encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
 
     let mut result = Vec::with_capacity(SEQ_LENGTH + encrypted_payload.len() + MAC_LENGTH);
     result.extend_from_slice(&seq_bytes);
@@ -185,10 +185,11 @@ fn decrypt_group_payload(
     ];
     let counter_0 = build_counter_0(seq_bytes, address_fields);
     let (decrypted_payload, decrypted_mac) =
-        decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
+        primitives::decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
 
     let block_0 = build_block_0(seq_bytes, frame, address_fields, decrypted_payload.len())?;
-    let expected_mac = calculate_mac_cbc(key.as_bytes(), &[0x10], &decrypted_payload, &block_0)?;
+    let expected_mac =
+        primitives::calculate_mac_cbc(key.as_bytes(), &[0x10], &decrypted_payload, &block_0)?;
 
     if expected_mac[..MAC_LENGTH] != decrypted_mac {
         return Err(SecurityError::CryptographicError {

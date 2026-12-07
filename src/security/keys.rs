@@ -66,6 +66,7 @@ impl std::fmt::Debug for SecurityKey {
 
 /// Security credentials for a KNX/IP connection.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct SecurityCredentials {
     /// User ID (1-127)
     pub user_id: u8,
@@ -78,7 +79,15 @@ pub struct SecurityCredentials {
 }
 
 impl SecurityCredentials {
-    /// Create new security credentials.
+    /// Create credentials with no optional device or backbone key.
+    ///
+    /// ```
+    /// use knust::security::{SecurityCredentials, SecurityKey};
+    ///
+    /// let password = SecurityKey::new(vec![0x42; 16]);
+    /// let credentials = SecurityCredentials::new(1, password);
+    /// assert_eq!(credentials.user_id, 1);
+    /// ```
     #[must_use]
     pub fn new(user_id: u8, user_password: SecurityKey) -> Self {
         Self {

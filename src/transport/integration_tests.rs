@@ -8,7 +8,7 @@ mod tests {
     use crate::test_config::{TestConfig, assert_no_timeout_if_reachable, skip_if_no_gateway};
     use crate::transport::{Connection, TransportState, Tunnel};
     use std::time::Duration;
-    use tokio::time::timeout;
+    use tokio::time;
 
     /// Test UDP tunneling connection with real gateway
     #[tokio::test]
@@ -28,7 +28,7 @@ mod tests {
         assert_eq!(conn.state(), TransportState::Disconnected);
 
         // Attempt to connect
-        let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+        let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
 
         // Use strict checking - if gateway is reachable, connection should succeed
         assert_no_timeout_if_reachable!(config, connect_result, "UDP connection");
@@ -79,7 +79,7 @@ mod tests {
         assert_eq!(conn.state(), TransportState::Disconnected);
 
         // Attempt to connect
-        let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+        let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
 
         // Use strict checking - if gateway is reachable, connection should succeed
         assert_no_timeout_if_reachable!(config, connect_result, "TCP connection");
@@ -125,7 +125,7 @@ mod tests {
         let udp_result = {
             let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, config.test_timeout());
 
-            let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+            let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
             if let Ok(Ok(())) = connect_result {
                 println!("✓ UDP connection successful");
                 conn.disconnect().await;
@@ -140,7 +140,7 @@ mod tests {
         let tcp_result = {
             let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
 
-            let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+            let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
             if let Ok(Ok(())) = connect_result {
                 println!("✓ TCP connection successful");
                 conn.disconnect().await;
@@ -180,7 +180,7 @@ mod tests {
 
             let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
 
-            let connect_result = timeout(
+            let connect_result = time::timeout(
                 Duration::from_millis(config.test_timeout_ms * 2), // Longer timeout for resilience test
                 conn.connect(),
             )
@@ -227,7 +227,7 @@ mod tests {
         let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
-        let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+        let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
 
         // Use strict checking for connection
         assert_no_timeout_if_reachable!(
@@ -247,14 +247,15 @@ mod tests {
                 println!("Sending test telegram ({} bytes)", test_telegram.len());
 
                 // Send the telegram
-                let send_result = timeout(Duration::from_secs(2), conn.send(&test_telegram)).await;
+                let send_result =
+                    time::timeout(Duration::from_secs(2), conn.send(&test_telegram)).await;
 
                 match send_result {
                     Ok(Ok(())) => {
                         println!("✓ Test telegram sent successfully");
 
                         // Try to receive a response (tunneling ACK or indication)
-                        let recv_result = timeout(Duration::from_secs(3), conn.recv()).await;
+                        let recv_result = time::timeout(Duration::from_secs(3), conn.recv()).await;
 
                         match recv_result {
                             Ok(Ok(response_data)) => {
@@ -319,7 +320,7 @@ mod tests {
         let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
-        let connect_result = timeout(config.test_timeout(), conn.connect()).await;
+        let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
 
         // Use strict checking for connection
         assert_no_timeout_if_reachable!(
@@ -338,14 +339,15 @@ mod tests {
                 println!("Sending test telegram ({} bytes)", test_telegram.len());
 
                 // Send the telegram
-                let send_result = timeout(Duration::from_secs(2), conn.send(&test_telegram)).await;
+                let send_result =
+                    time::timeout(Duration::from_secs(2), conn.send(&test_telegram)).await;
 
                 match send_result {
                     Ok(Ok(())) => {
                         println!("✓ Test telegram sent successfully");
 
                         // Try to receive a response (tunneling ACK or indication)
-                        let recv_result = timeout(Duration::from_secs(3), conn.recv()).await;
+                        let recv_result = time::timeout(Duration::from_secs(3), conn.recv()).await;
 
                         match recv_result {
                             Ok(Ok(response_data)) => {
@@ -442,7 +444,7 @@ mod tests {
         let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
-        if let Ok(Ok(())) = timeout(config.test_timeout(), conn.connect()).await {
+        if let Ok(Ok(())) = time::timeout(config.test_timeout(), conn.connect()).await {
             println!("✓ TCP connection established");
 
             // Create a tunneling request with proper channel ID and sequence
@@ -461,12 +463,14 @@ mod tests {
             );
 
             // Send the telegram
-            if let Ok(Ok(())) = timeout(Duration::from_secs(2), conn.send(&test_telegram)).await {
+            if let Ok(Ok(())) =
+                time::timeout(Duration::from_secs(2), conn.send(&test_telegram)).await
+            {
                 println!("✓ Tunneling request sent successfully");
 
                 // For UDP, we should receive a tunneling ACK
                 // For TCP, the gateway might send ACK or just accept the frame
-                match timeout(Duration::from_secs(2), conn.recv()).await {
+                match time::timeout(Duration::from_secs(2), conn.recv()).await {
                     Ok(Ok(response_data)) => {
                         println!("✓ Received response ({} bytes)", response_data.len());
 

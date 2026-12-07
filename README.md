@@ -66,8 +66,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let light = knx.group_address::<DPTSwitch>("1/2/3".parse()?)?;
 
     // `write` accepts a bool, `DPTSwitch` itself, or a string like "on" —
-    // all checked against the bound DPT; only the string can fail at
-    // runtime, the others can't resolve to the wrong DPT at all.
+    // all checked against the bound DPT. Invalid strings and transport
+    // errors are reported by the returned result.
     light.write(true).await?;
 
     knx.shutdown().await?;
@@ -252,12 +252,12 @@ is a cheap way to *pull* the current value on demand. To *push* instead —
 react the moment a new value arrives — register a filtered callback:
 
 ```rust
-use knust::application::callbacks::TelegramFilter;
+use knust::application::callbacks::{OutgoingTelegrams, TelegramFilter};
 
 knx.register_telegram_callback_filtered(
     my_callback,
     TelegramFilter::GroupAddresses(vec![address]),
-    false, // don't also fire on our own outgoing telegrams
+    OutgoingTelegrams::Exclude,
 ).await;
 ```
 
@@ -319,7 +319,7 @@ Data Secure telegrams and checks the sender's sequence automatically.
 use knust::config::keyring::KeyringParser;
 
 let keys = KeyringParser::parse_file_with_password("project.knxkeys", password).await?;
-let keyring = keys.into_data_secure_keyring_for("1.1.240".parse()?);
+let keyring = keys.to_data_secure_keyring_for("1.1.240".parse()?);
 knx.set_data_secure_keyring(keyring).await;
 ```
 

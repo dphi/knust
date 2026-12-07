@@ -1,23 +1,28 @@
 use knust::KnxBuilder;
-use knust::application::callbacks::{TelegramCallbackFn, TelegramFilter};
+use knust::application::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use std::ops::RangeInclusive;
 use std::process::ExitCode;
 use std::str::FromStr;
 use std::sync::Arc;
-use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
 pub(super) async fn run(
     builder: KnxBuilder,
     filters: Vec<GroupPattern>,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    use tokio::io::AsyncWriteExt;
+
     let (sender, mut receiver) = mpsc::channel(64);
     let matches_group = TelegramFilter::Custom(Arc::new(
         move |telegram| matches!(telegram.destination, Address::Group(address) if filters.is_empty() || filters.iter().any(|pattern| pattern.matches(address))),
     ));
     let client = builder
-        .telegram_callback_filtered(MonitorOutput(sender), matches_group, true)?
+        .telegram_callback_filtered(
+            MonitorOutput(sender),
+            matches_group,
+            OutgoingTelegrams::Include,
+        )?
         .connect()
         .await?;
     let output = async {
@@ -25,7 +30,7 @@ pub(super) async fn run(
         while let Some(telegram) = receiver.recv().await {
             let payload = match telegram.telegram_type {
                 TelegramType::GroupValueWrite | TelegramType::GroupValueResponse => {
-                    super::raw_value(&telegram)
+                    super::group::raw_value(&telegram)
                 }
                 TelegramType::GroupValueRead => "read".to_owned(),
                 _ => continue,

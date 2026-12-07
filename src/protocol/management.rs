@@ -139,10 +139,12 @@ impl IndividualAddressSerialResponse {
         .concat()
     }
 
+    /// Decode an individual-address serial response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 12 bytes
+    /// long or its service code is not `0x03DD`.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() != 12 || apci_bytes[..2] != APCI_INDIVIDUAL_ADDRESS_SERIAL_RESPONSE {
             return Err(ProtocolError::InvalidFrame {
@@ -259,7 +261,8 @@ impl FunctionPropertyService {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is unknown
+    /// or the selected function-property header is truncated.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         match apci_bytes.get(..2) {
             Some(code) if code == APCI_FUNCTION_PROPERTY_COMMAND => {
@@ -313,29 +316,43 @@ pub struct PropertyDescriptionRead {
 /// `A_PropertyValue_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyValueRead {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
 }
 
 /// `A_PropertyValue_Response` response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyValueResponse {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
+    /// Encoded property element data.
     pub data: Vec<u8>,
 }
 
 /// `A_PropertyValue_Write` request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyValueWrite {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
+    /// Encoded property element data.
     pub data: Vec<u8>,
 }
 
@@ -641,10 +658,12 @@ impl AuthorizeRequest {
         apdu
     }
 
+    /// Decode an authorization request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 7 bytes
+    /// long or its service code is not `0x03D1`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 7 || apdu[..2] != [0x03, 0xD1] {
             return Err(ProtocolError::InvalidFrame {
@@ -664,10 +683,12 @@ impl AuthorizeResponse {
         vec![0x03, 0xD2, self.level]
     }
 
+    /// Decode an authorization response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 3 bytes
+    /// long or its service code is not `0x03D2`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 3 || apdu[..2] != [0x03, 0xD2] {
             return Err(ProtocolError::InvalidFrame {
@@ -685,10 +706,12 @@ impl RestartMasterReset {
         vec![0x03, 0x81, self.erase_code, self.channel_number]
     }
 
+    /// Decode a master-reset request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 4 bytes
+    /// long or its service code is not `0x0381`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 4 || apdu[..2] != [0x03, 0x81] {
             return Err(ProtocolError::InvalidFrame {
@@ -715,10 +738,12 @@ impl RestartMasterResetResponse {
         ]
     }
 
+    /// Decode a master-reset response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 5 bytes
+    /// long or its service code is not `0x03A1`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 5 || apdu[..2] != [0x03, 0xA1] {
             return Err(ProtocolError::InvalidFrame {
@@ -734,18 +759,21 @@ impl RestartMasterResetResponse {
 }
 
 impl MemoryRead {
+    /// Encode this memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_READ, self.address, self.count, &[])
     }
 
+    /// Decode this memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is not exactly 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, _) = decode_memory(apdu, APCI_MEMORY_READ, true)?;
         Ok(Self { address, count })
@@ -753,18 +781,21 @@ impl MemoryRead {
 }
 
 impl MemoryResponse {
+    /// Encode this memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_RESPONSE, self.address, self.count, &self.data)
     }
 
+    /// Decode this memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, data) = decode_memory(apdu, APCI_MEMORY_RESPONSE, false)?;
         Ok(Self {
@@ -776,18 +807,21 @@ impl MemoryResponse {
 }
 
 impl MemoryWrite {
+    /// Encode this memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_WRITE, self.address, self.count, &self.data)
     }
 
+    /// Decode this memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, data) = decode_memory(apdu, APCI_MEMORY_WRITE, false)?;
         Ok(Self {
@@ -799,18 +833,21 @@ impl MemoryWrite {
 }
 
 impl UserMemoryRead {
+    /// Encode this user-memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits or the count exceeds 15.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_user_memory(APCI_USER_MEMORY_READ, self.address, self.count, &[])
     }
 
+    /// Decode this user-memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is not exactly 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, _) = decode_user_memory(apdu, APCI_USER_MEMORY_READ, true)?;
         Ok(Self { address, count })
@@ -818,10 +855,12 @@ impl UserMemoryRead {
 }
 
 impl UserMemoryResponse {
+    /// Encode a user-memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits
+    /// or the count exceeds 15.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_user_memory(
             APCI_USER_MEMORY_RESPONSE,
@@ -831,10 +870,12 @@ impl UserMemoryResponse {
         )
     }
 
+    /// Decode a user-memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than five bytes.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_RESPONSE, false)?;
         Ok(Self {
@@ -846,18 +887,21 @@ impl UserMemoryResponse {
 }
 
 impl UserMemoryWrite {
+    /// Encode this user-memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits or the count exceeds 15.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_user_memory(APCI_USER_MEMORY_WRITE, self.address, self.count, &self.data)
     }
 
+    /// Decode this user-memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_WRITE, false)?;
         Ok(Self {
@@ -924,7 +968,8 @@ impl PropertyValueRead {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_READ,
@@ -940,7 +985,8 @@ impl PropertyValueRead {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong,
+    /// the header is incomplete, or trailing data is present.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_READ)?;
@@ -964,7 +1010,8 @@ impl PropertyValueResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_RESPONSE,
@@ -980,7 +1027,8 @@ impl PropertyValueResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong or
+    /// the six-byte header is incomplete.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_RESPONSE)?;
@@ -999,7 +1047,8 @@ impl PropertyValueWrite {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_WRITE,
@@ -1015,7 +1064,8 @@ impl PropertyValueWrite {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong or
+    /// the six-byte header is incomplete.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_WRITE)?;
@@ -1038,10 +1088,12 @@ impl FunctionPropertyCommand {
         result
     }
 
+    /// Decode a function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_COMMAND {
             return Err(ProtocolError::InvalidFrame {
@@ -1069,10 +1121,12 @@ impl FunctionPropertyStateRead {
         result
     }
 
+    /// Decode a function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_STATE_READ {
             return Err(ProtocolError::InvalidFrame {
@@ -1092,10 +1146,12 @@ impl FunctionPropertyStateRead {
 }
 
 impl FunctionPropertyExtCommand {
+    /// Encode an extended function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1108,10 +1164,12 @@ impl FunctionPropertyExtCommand {
         Ok(result)
     }
 
+    /// Decode a extended function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 7 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 7 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_COMMAND {
             return Err(ProtocolError::InvalidFrame {
@@ -1134,10 +1192,12 @@ impl FunctionPropertyExtCommand {
 }
 
 impl FunctionPropertyExtStateRead {
+    /// Encode an extended function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1150,10 +1210,12 @@ impl FunctionPropertyExtStateRead {
         Ok(result)
     }
 
+    /// Decode a extended function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 7 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 7 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_STATE_READ {
             return Err(ProtocolError::InvalidFrame {
@@ -1180,7 +1242,8 @@ impl FunctionPropertyStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if data is present without a
+    /// return code.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let Some(return_code) = self.return_code else {
             if !self.data.is_empty() {
@@ -1211,7 +1274,8 @@ impl FunctionPropertyStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than four bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_STATE_RESPONSE {
             return Err(ProtocolError::InvalidFrame {
@@ -1241,7 +1305,8 @@ impl FunctionPropertyExtStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1259,7 +1324,8 @@ impl FunctionPropertyExtStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than eight bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 8 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_STATE_RESPONSE {
             return Err(ProtocolError::InvalidFrame {

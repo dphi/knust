@@ -1,6 +1,7 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{DPTStatusSAB, DptPayload, DptRegistry, DptType, DptValue};
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn shutter_status_bits_and_position_validity_round_trip() {

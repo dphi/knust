@@ -2,6 +2,7 @@
 
 use crate::log_application;
 use crate::logging::{Component, LogLevel, Timer};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -9,6 +10,7 @@ use tokio::sync::RwLock;
 
 /// Memory usage statistics and monitoring
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct MemoryStats {
     /// Current memory usage in bytes (estimated)
     pub current_usage: u64,
@@ -31,6 +33,7 @@ pub struct MemoryStats {
 
 /// Memory usage breakdown by component
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ComponentMemoryUsage {
     /// Transport layer memory usage
     pub transport: u64,
@@ -140,7 +143,7 @@ impl MemoryMonitor {
                 Component::Device => usage.device += size,
                 Component::Application => usage.application += size,
                 Component::Security => usage.security += size,
-                _ => {} // Other components don't track memory
+                Component::Configuration | Component::Discovery | Component::Queue => {}
             }
         }
 
@@ -173,7 +176,7 @@ impl MemoryMonitor {
                     usage.application = usage.application.saturating_sub(size);
                 }
                 Component::Security => usage.security = usage.security.saturating_sub(size),
-                _ => {} // Other components don't track memory
+                Component::Configuration | Component::Discovery | Component::Queue => {}
             }
         }
 
@@ -471,6 +474,7 @@ impl<T: ?Sized + Send + Sync + 'static> Drop for PooledConnection<T> {
 
 /// Pool statistics
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct PoolStats {
     /// Maximum pool size
     pub max_size: usize,
@@ -487,6 +491,7 @@ pub struct PoolStats {
 
 /// Memory-related errors
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum MemoryError {
     #[error("Memory limit exceeded: current {current} bytes, limit {limit} bytes")]
     LimitExceeded { current: u64, limit: u64 },
@@ -512,6 +517,7 @@ pub struct PerformanceOptimizer {
 
 impl PerformanceOptimizer {
     /// Create a new performance optimizer
+    #[must_use]
     pub fn new(memory_monitor: Arc<MemoryMonitor>) -> Self {
         Self {
             memory_monitor,
@@ -564,13 +570,15 @@ impl PerformanceOptimizer {
 
 /// Hot path execution statistics
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct HotPathStats {
     /// Statistics per path
-    pub paths: std::collections::HashMap<String, HotPathEntry>,
+    pub paths: HashMap<String, HotPathEntry>,
 }
 
 /// Statistics for a single hot path
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct HotPathEntry {
     /// Number of calls
     pub call_count: u64,
@@ -634,8 +642,8 @@ mod tests {
                 let monitor = MemoryMonitor::new(10); // 10MB limit
                 let initial_usage = monitor.get_stats().await.current_usage;
 
-                let mut allocated_sizes: std::collections::HashMap<Component, Vec<u64>> =
-                    std::collections::HashMap::new();
+                let mut allocated_sizes: HashMap<Component, Vec<u64>> =
+                    HashMap::new();
 
                 // Perform operations
                 for (component, size, should_allocate) in operations {
@@ -746,7 +754,7 @@ mod tests {
 
         // Drop a connection and try again
         drop(conn1);
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await; // Allow drop to complete
+        tokio::time::sleep(Duration::from_millis(10)).await; // Allow drop to complete
 
         let stats = pool.get_stats().await;
         assert_eq!(stats.max_size, 3);
@@ -759,13 +767,13 @@ mod tests {
 
         // Record some hot path executions
         optimizer
-            .record_hot_path("test_path", std::time::Duration::from_millis(5))
+            .record_hot_path("test_path", Duration::from_millis(5))
             .await;
         optimizer
-            .record_hot_path("test_path", std::time::Duration::from_millis(10))
+            .record_hot_path("test_path", Duration::from_millis(10))
             .await;
         optimizer
-            .record_hot_path("test_path", std::time::Duration::from_millis(15))
+            .record_hot_path("test_path", Duration::from_millis(15))
             .await;
 
         let stats = optimizer.get_hot_path_stats().await;
@@ -773,9 +781,9 @@ mod tests {
 
         let entry = &stats.paths["test_path"];
         assert_eq!(entry.call_count, 3);
-        assert_eq!(entry.avg_duration, std::time::Duration::from_millis(10));
-        assert_eq!(entry.min_duration, std::time::Duration::from_millis(5));
-        assert_eq!(entry.max_duration, std::time::Duration::from_millis(15));
+        assert_eq!(entry.avg_duration, Duration::from_millis(10));
+        assert_eq!(entry.min_duration, Duration::from_millis(5));
+        assert_eq!(entry.max_duration, Duration::from_millis(15));
     }
 
     #[tokio::test]

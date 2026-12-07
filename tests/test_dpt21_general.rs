@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTDeviceControl, DPTStatusGen, DeviceControl, DptPayload, DptRegistry, DptType, DptValue,
     GeneralStatus,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn general_and_device_status_preserve_known_bits() {

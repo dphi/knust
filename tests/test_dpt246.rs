@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
+use knust::protocol::dpt::dpt246::BatteryInfoView;
 use knust::protocol::dpt::{
     BatteryInfo, DPTBatteryInfo, DptPayload, DptRegistry, DptType, DptValue, DptView,
-    dpt246::BatteryInfoView,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn battery_info_view_borrows_the_input() {

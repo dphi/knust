@@ -74,6 +74,12 @@ impl ServiceType {
     }
 }
 
+impl From<ServiceType> for u16 {
+    fn from(value: ServiceType) -> Self {
+        value as Self
+    }
+}
+
 /// KNX/IP header structure
 #[derive(Debug, Clone)]
 pub struct KnxIpHeader {
@@ -175,7 +181,7 @@ impl KnxIpHeader {
         let mut data = Vec::with_capacity(Self::LENGTH);
         data.push(self.header_length);
         data.push(self.protocol_version);
-        data.extend_from_slice(&(self.service_type as u16).to_be_bytes());
+        data.extend_from_slice(&u16::from(self.service_type).to_be_bytes());
         data.extend_from_slice(&self.total_length.to_be_bytes());
         data
     }
@@ -1363,6 +1369,18 @@ impl TunnellingAck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn service_type_conversions_preserve_known_wire_codes() {
+        for raw in u16::MIN..=u16::MAX {
+            let known = matches!(raw, 0x0201..=0x020c | 0x0310..=0x0311 | 0x0420..=0x0421 | 0x0530..=0x0532 | 0x0950..=0x0955);
+            let service = ServiceType::from_u16(raw);
+            assert_eq!(service.is_some(), known, "service code {raw:#06x}");
+            if let Some(service) = service {
+                assert_eq!(u16::from(service), raw);
+            }
+        }
+    }
 
     /// Build a status-OK `ConnectResponse` body: `channel_id`, status, HPAI, then CRD.
     fn connect_response_body(crd: &[u8]) -> Vec<u8> {

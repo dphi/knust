@@ -1,8 +1,8 @@
 //! Tests for the security layer.
 
-use super::keys::*;
-use super::primitives::*;
-use super::session::*;
+use super::keys::{KeyRing, SecurityKey};
+use super::primitives::{self, EcdhKeyPair};
+use super::session::{SecureSession, SecureSessionState, SessionConfig};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 
 #[cfg(test)]
@@ -12,15 +12,15 @@ mod unit_tests {
     #[test]
     fn test_byte_pad() {
         // Empty data
-        assert_eq!(byte_pad(&[], 16), vec![0u8; 0]);
+        assert_eq!(primitives::byte_pad(&[], 16), vec![0u8; 0]);
 
         // Already aligned
         let data = vec![1u8; 16];
-        assert_eq!(byte_pad(&data, 16), data);
+        assert_eq!(primitives::byte_pad(&data, 16), data);
 
         // Needs padding
         let data = vec![1u8; 10];
-        let padded = byte_pad(&data, 16);
+        let padded = primitives::byte_pad(&data, 16);
         assert_eq!(padded.len(), 16);
         assert_eq!(&padded[..10], &data[..]);
         assert_eq!(&padded[10..], &[0u8; 6]);
@@ -30,7 +30,7 @@ mod unit_tests {
     fn test_bytes_xor() {
         let a = vec![0xFF, 0x00, 0xAA, 0x55];
         let b = vec![0x0F, 0xF0, 0x55, 0xAA];
-        let result = bytes_xor(&a, &b).unwrap();
+        let result = primitives::bytes_xor(&a, &b).unwrap();
         assert_eq!(result, vec![0xF0, 0xF0, 0xFF, 0xFF]);
     }
 
@@ -38,13 +38,13 @@ mod unit_tests {
     fn test_bytes_xor_length_mismatch() {
         let a = vec![0xFF, 0x00];
         let b = vec![0x0F];
-        assert!(bytes_xor(&a, &b).is_err());
+        assert!(primitives::bytes_xor(&a, &b).is_err());
     }
 
     #[test]
     fn test_sha256_hash() {
         // Test vector: SHA256("") = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-        let hash = sha256_hash(&[]);
+        let hash = primitives::sha256_hash(&[]);
         assert_eq!(hash.len(), 32);
         assert_eq!(
             hex::encode(&hash),
@@ -56,8 +56,8 @@ mod unit_tests {
     fn test_derive_device_authentication_password() {
         // Test that derivation produces consistent results
         let password = crate::security::generate_password();
-        let derived1 = derive_device_authentication_password(&password);
-        let derived2 = derive_device_authentication_password(&password);
+        let derived1 = primitives::derive_device_authentication_password(&password);
+        let derived2 = primitives::derive_device_authentication_password(&password);
         assert_eq!(derived1, derived2);
         assert_eq!(derived1.len(), 16);
     }
@@ -66,8 +66,8 @@ mod unit_tests {
     fn test_derive_user_password() {
         // Test that derivation produces consistent results
         let password = crate::security::generate_password();
-        let derived1 = derive_user_password(&password);
-        let derived2 = derive_user_password(&password);
+        let derived1 = primitives::derive_user_password(&password);
+        let derived2 = primitives::derive_user_password(&password);
         assert_eq!(derived1, derived2);
         assert_eq!(derived1.len(), 16);
     }
@@ -357,8 +357,8 @@ mod property_tests {
             let counter_0 = [0u8; 16];
             let mac_input = [0u8; 16];
 
-            let (encrypted, encrypted_mac) = encrypt_ctr(&key, &counter_0, &mac_input, &payload).unwrap();
-            let (decrypted, decrypted_mac) = decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).unwrap();
+            let (encrypted, encrypted_mac) = primitives::encrypt_ctr(&key, &counter_0, &mac_input, &payload).unwrap();
+            let (decrypted, decrypted_mac) = primitives::decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).unwrap();
 
             prop_assert_eq!(decrypted, payload, "Decrypted data should match original");
             prop_assert_eq!(decrypted_mac.as_slice(), &mac_input[..], "Decrypted MAC should match original");
@@ -367,7 +367,7 @@ mod property_tests {
         #[test]
         fn prop_xor_self_inverse(data in vec(any::<u8>(), 1..64)) {
             // XOR with same data twice should return original
-            let xored = bytes_xor(&data, &data).unwrap();
+            let xored = primitives::bytes_xor(&data, &data).unwrap();
             prop_assert!(xored.iter().all(|&b| b == 0), "XOR with self should be all zeros");
         }
 
@@ -376,8 +376,8 @@ mod property_tests {
             a in vec(any::<u8>(), 16..=16),
             b in vec(any::<u8>(), 16..=16),
         ) {
-            let ab = bytes_xor(&a, &b).unwrap();
-            let ba = bytes_xor(&b, &a).unwrap();
+            let ab = primitives::bytes_xor(&a, &b).unwrap();
+            let ba = primitives::bytes_xor(&b, &a).unwrap();
             prop_assert_eq!(ab, ba, "XOR should be commutative");
         }
 
@@ -386,7 +386,7 @@ mod property_tests {
             data in vec(any::<u8>(), 0..100),
             block_size in 1usize..32,
         ) {
-            let padded = byte_pad(&data, block_size);
+            let padded = primitives::byte_pad(&data, block_size);
             prop_assert_eq!(padded.len() % block_size, 0, "Padded length should be multiple of block size");
             prop_assert!(padded.len() >= data.len(), "Padded data should not be shorter");
             prop_assert_eq!(&padded[..data.len()], &data[..], "Original data should be preserved");
@@ -399,8 +399,8 @@ mod property_tests {
 
         #[test]
         fn prop_key_derivation_deterministic(password in "[a-zA-Z0-9]{1,32}") {
-            let derived1 = derive_user_password(&password);
-            let derived2 = derive_user_password(&password);
+            let derived1 = primitives::derive_user_password(&password);
+            let derived2 = primitives::derive_user_password(&password);
             prop_assert_eq!(derived1.clone(), derived2, "Key derivation should be deterministic");
             prop_assert_eq!(derived1.len(), 16, "Derived key should be 16 bytes");
         }

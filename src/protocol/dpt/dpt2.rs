@@ -1,7 +1,25 @@
 //! DPT 2.xxx - 2-bit control values (control bit + value bit)
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
+
+/// Whether the control bit in a two-bit DPT is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ControlBit {
+    /// The control bit is clear.
+    Inactive,
+    /// The control bit is set.
+    Active,
+}
+
+/// The control and value bits of a two-bit datapoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BinaryControlValue {
+    /// Whether the control bit is set.
+    pub control: ControlBit,
+    /// The datapoint's value bit.
+    pub value: bool,
+}
 
 /// DPT 2.001 - Switch Control (base type; other DPT 2.xxx numbers alias this)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -9,13 +27,18 @@ pub struct BinaryControl([u8; 1]);
 
 impl BinaryControl {
     #[must_use]
-    pub fn new(control: bool, value: bool) -> Self {
+    pub fn new(control: ControlBit, value: bool) -> Self {
+        let control = matches!(control, ControlBit::Active);
         Self([(u8::from(control) << 1) | u8::from(value)])
     }
 
     #[must_use]
-    pub fn control(&self) -> bool {
-        (self.0[0] & 0x02) != 0
+    pub fn control(&self) -> ControlBit {
+        if self.0[0] & 0x02 == 0 {
+            ControlBit::Inactive
+        } else {
+            ControlBit::Active
+        }
     }
 
     #[must_use]
@@ -72,12 +95,15 @@ impl DptValue for BinaryControl {
 use super::DptInnerType;
 
 impl DptInnerType for BinaryControl {
-    type InnerType = (bool, bool);
-    fn new(value: (bool, bool)) -> Self {
-        BinaryControl::new(value.0, value.1)
+    type InnerType = BinaryControlValue;
+    fn try_new(value: BinaryControlValue) -> Result<Self> {
+        Ok(BinaryControl::new(value.control, value.value))
     }
-    fn into_inner(self) -> (bool, bool) {
-        (self.control(), self.value())
+    fn into_inner(self) -> BinaryControlValue {
+        BinaryControlValue {
+            control: self.control(),
+            value: self.value(),
+        }
     }
 }
 

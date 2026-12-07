@@ -1,7 +1,7 @@
 //! Token-bucket rate limiter for outgoing KNX telegrams.
 
 use std::time::Instant;
-use tokio::time::{Duration, sleep};
+use tokio::time::{self, Duration};
 
 use crate::log_transport;
 use crate::logging::LogLevel;
@@ -96,7 +96,7 @@ impl RateLimiter {
                 "Rate limiter: waiting {}ms for token",
                 wait_ms.max(1)
             );
-            sleep(Duration::from_millis(wait_ms.max(1))).await;
+            time::sleep(Duration::from_millis(wait_ms.max(1))).await;
         }
     }
 

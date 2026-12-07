@@ -4,7 +4,7 @@
 
 use chrono::{Datelike, Timelike};
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::{ConnectionConfig, ConnectionType, Knx};
@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         time_bytes[0], time_bytes[1], time_bytes[2]
     );
 
-    sleep(Duration::from_millis(500)).await;
+    time::sleep(Duration::from_millis(500)).await;
 
     println!("Sending date to {date_address}...");
     // Format: DPT 11.001 - 3 bytes: Day, Month, Year (since 1900)

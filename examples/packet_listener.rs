@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 use tokio::signal;
-use tokio::time::{sleep, timeout};
+use tokio::time;
 
 use knust::application::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
@@ -323,7 +323,7 @@ async fn run_listener(
     println!("Starting telegram processing...");
 
     // Add a small delay to ensure connection is fully established
-    sleep(Duration::from_millis(200)).await;
+    time::sleep(Duration::from_millis(200)).await;
 
     // Check connection again before starting processing
     if !knx.is_connected() {
@@ -357,7 +357,7 @@ async fn run_listener(
     println!("----------------------------------------");
 
     // Listen for the specified duration or until Ctrl+C
-    let listen_result = timeout(config.duration, async {
+    let listen_result = time::timeout(config.duration, async {
         const MAX_RECONNECT_ATTEMPTS: u32 = 5;
         let mut reconnect_attempts = 0;
 
@@ -368,7 +368,7 @@ async fn run_listener(
                 break;
             }
 
-            sleep(Duration::from_millis(100)).await;
+            time::sleep(Duration::from_millis(100)).await;
 
             // Check if we're still connected
             if !knx.is_connected() {
@@ -396,7 +396,7 @@ async fn run_listener(
                     Err(e) => {
                         println!("Reconnection failed: {e}");
                         // Wait a bit before next attempt
-                        sleep(Duration::from_secs(2)).await;
+                        time::sleep(Duration::from_secs(2)).await;
                     }
                 }
             }

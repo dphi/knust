@@ -1,6 +1,7 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{DPTSceneInfo, DptPayload, DptRegistry, DptType, DptValue, SceneInfo};
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn scene_info_handles_every_octet_and_writes_canonical_values() {

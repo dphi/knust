@@ -50,27 +50,22 @@ use super::frame_transport::TransportKind;
 use super::frame_transport::{FrameTransport, TcpFrameTransport};
 use super::tunnel::SequenceValidationResult;
 
-mod device_management;
-mod discovery;
 #[cfg(feature = "secure")]
-mod secure;
+use super::server_secure::SecureSessionEntry;
 
-#[cfg(feature = "secure")]
-use secure::SecureSessionEntry;
-
-pub use device_management::DeviceManagementHandler;
+pub use super::server_device_management::DeviceManagementHandler;
 
 /// How long a connected client may go without a heartbeat before eviction.
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 /// How often the staleness sweep runs.
 const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 /// How long to wait for a `TunnellingAck` before retrying once.
-const ACK_TIMEOUT: Duration = Duration::from_secs(1);
+pub(super) const ACK_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// How to reach one connected client, abstracting over the shared UDP
 /// socket (`send_to` a specific peer) vs. a TCP connection's own stream.
 #[derive(Clone)]
-enum ClientLink {
+pub(super) enum ClientLink {
     Udp {
         socket: Weak<UdpSocket>,
         peer_addr: SocketAddr,
@@ -82,7 +77,7 @@ enum ClientLink {
 }
 
 impl ClientLink {
-    async fn send_frame(&self, frame: &[u8]) -> Result<()> {
+    pub(super) async fn send_frame(&self, frame: &[u8]) -> Result<()> {
         match self {
             ClientLink::Udp { socket, peer_addr } => {
                 let socket = socket.upgrade().ok_or(TransportError::ConnectionClosed)?;
@@ -98,7 +93,7 @@ impl ClientLink {
         }
     }
 
-    fn peer_addr(&self) -> SocketAddr {
+    pub(super) fn peer_addr(&self) -> SocketAddr {
         match self {
             ClientLink::Udp { peer_addr, .. } | ClientLink::Tcp { peer_addr, .. } => *peer_addr,
         }
@@ -113,7 +108,7 @@ impl ClientLink {
     }
 
     #[cfg(feature = "secure")]
-    fn session_peer(&self) -> (TransportKind, SocketAddr) {
+    pub(super) fn session_peer(&self) -> (TransportKind, SocketAddr) {
         let kind = match self {
             Self::Udp { .. } => TransportKind::Udp,
             Self::Tcp { .. } => TransportKind::Tcp,
@@ -123,22 +118,22 @@ impl ClientLink {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ClientSessionKind {
+pub(super) enum ClientSessionKind {
     Tunnel,
     DeviceManagement,
 }
 
-struct ClientSession {
-    channel_id: u8,
+pub(super) struct ClientSession {
+    pub(super) channel_id: u8,
     control_link: ClientLink,
-    link: ClientLink,
+    pub(super) link: ClientLink,
     kind: ClientSessionKind,
-    send_seq: AtomicU8,
+    pub(super) send_seq: AtomicU8,
     recv_seq: AtomicU8,
     last_heartbeat: std::sync::Mutex<Instant>,
-    send_lock: tokio::sync::Mutex<()>,
-    pending_ack: std::sync::Mutex<Option<(u8, oneshot::Sender<TunnellingAck>)>>,
-    last_device_response: std::sync::Mutex<Option<(u8, u8, Vec<u8>)>>,
+    pub(super) send_lock: tokio::sync::Mutex<()>,
+    pub(super) pending_ack: std::sync::Mutex<Option<(u8, oneshot::Sender<TunnellingAck>)>>,
+    pub(super) last_device_response: std::sync::Mutex<Option<(u8, u8, Vec<u8>)>>,
 }
 
 impl ClientSession {
@@ -162,7 +157,7 @@ impl ClientSession {
         }
     }
 
-    fn validate_recv_seq(&self, received: u8) -> SequenceValidationResult {
+    pub(super) fn validate_recv_seq(&self, received: u8) -> SequenceValidationResult {
         let expected = self.recv_seq.load(Ordering::SeqCst);
         if received == expected {
             self.recv_seq
@@ -175,39 +170,47 @@ impl ClientSession {
         }
     }
 
-    fn touch(&self) {
-        *self.last_heartbeat.lock().unwrap() = Instant::now();
+    pub(super) fn touch(&self) {
+        *self
+            .last_heartbeat
+            .lock()
+            .expect("client heartbeat lock poisoned") = Instant::now();
     }
 
     fn is_stale(&self) -> bool {
-        self.last_heartbeat.lock().unwrap().elapsed() > CLIENT_TIMEOUT
+        self.last_heartbeat
+            .lock()
+            .expect("client heartbeat lock poisoned")
+            .elapsed()
+            > CLIENT_TIMEOUT
     }
 }
 
 /// A KNXnet/IP tunneling server bound to one UDP socket and one TCP listener
 /// on the same address. Dropping the last handle stops the server.
 pub struct TunnelServer {
-    socket: Weak<UdpSocket>,
-    local_addr: SocketAddr,
-    individual_address: IndividualAddress,
+    pub(super) socket: Weak<UdpSocket>,
+    pub(super) local_addr: SocketAddr,
+    pub(super) individual_address: IndividualAddress,
     sessions: RwLock<HashMap<u8, Arc<ClientSession>>>,
-    device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
+    pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
     /// ConnectRequest/TunnellingRequest/etc. are rejected and clients must
     /// complete a SessionRequest/Response/Authenticate/Status handshake
     /// first, wrapping everything else in `SecureWrapper`.
     #[cfg(feature = "secure")]
-    secure_config: Option<SessionConfig>,
+    pub(super) secure_config: Option<SessionConfig>,
     /// Per-peer secure sessions, keyed by address regardless of transport —
     /// covers both in-progress handshakes (before a tunnel channel exists)
     /// and established sessions (used to decrypt/encrypt every frame after).
     #[cfg(feature = "secure")]
-    secure_sessions: RwLock<HashMap<(TransportKind, SocketAddr), Arc<SecureSessionEntry>>>,
+    pub(super) secure_sessions:
+        RwLock<HashMap<(TransportKind, SocketAddr), Arc<SecureSessionEntry>>>,
     #[cfg(feature = "secure")]
-    next_secure_session_id: AtomicU16,
+    pub(super) next_secure_session_id: AtomicU16,
     telegram_tx: broadcast::Sender<Telegram>,
-    shutdown: watch::Sender<bool>,
-    discovery_handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
+    pub(super) shutdown: watch::Sender<bool>,
+    pub(super) discovery_handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl TunnelServer {
@@ -232,7 +235,7 @@ impl TunnelServer {
         return Self::bind_with_security(addr, individual_address).await;
     }
 
-    async fn bind_with_security(
+    pub(super) async fn bind_with_security(
         addr: SocketAddr,
         individual_address: IndividualAddress,
         #[cfg(feature = "secure")] secure_config: Option<SessionConfig>,
@@ -464,7 +467,7 @@ impl TunnelServer {
 
     /// Dispatches plaintext frames and frames unwrapped from a `SecureWrapper`.
     /// Secure-only endpoints reject plaintext to avoid transport fallback.
-    async fn dispatch_plain_frame(
+    pub(super) async fn dispatch_plain_frame(
         self: &Arc<Self>,
         frame: KnxIpFrame,
         link: ClientLink,
@@ -516,7 +519,7 @@ impl TunnelServer {
     }
 
     #[cfg(not(feature = "secure"))]
-    async fn send_session_frame(&self, frame: &[u8], link: &ClientLink) -> Result<()> {
+    pub(super) async fn send_session_frame(&self, frame: &[u8], link: &ClientLink) -> Result<()> {
         link.send_frame(frame).await
     }
 
@@ -657,7 +660,7 @@ impl TunnelServer {
         Ok(())
     }
 
-    async fn data_session(
+    pub(super) async fn data_session(
         &self,
         channel_id: u8,
         link: &ClientLink,
@@ -798,7 +801,10 @@ impl TunnelServer {
             .data_session(ack.communication_channel_id, link, kind)
             .await;
         if let Some(session) = session {
-            let mut pending_ack = session.pending_ack.lock().unwrap();
+            let mut pending_ack = session
+                .pending_ack
+                .lock()
+                .expect("pending acknowledgement lock poisoned");
             if let Some((sequence, _)) = pending_ack.as_ref()
                 && *sequence == ack.sequence_counter
                 && let Some((_, tx)) = pending_ack.take()
@@ -875,7 +881,7 @@ impl TunnelServer {
         result
     }
 
-    async fn send_reply(
+    pub(super) async fn send_reply(
         &self,
         service_type: ServiceType,
         body: &[u8],
@@ -902,7 +908,10 @@ impl TunnelServer {
 
         for attempt in 0..2u8 {
             let (tx, rx) = oneshot::channel();
-            *session.pending_ack.lock().unwrap() = Some((seq, tx));
+            *session
+                .pending_ack
+                .lock()
+                .expect("pending acknowledgement lock poisoned") = Some((seq, tx));
             self.send_session_frame(&frame, &session.link).await?;
 
             match tokio::time::timeout(ACK_TIMEOUT, rx).await {
@@ -984,7 +993,12 @@ impl TunnelServer {
     /// Panics if the discovery handle lock was poisoned by another thread.
     pub fn shutdown(&self) {
         self.shutdown.send_replace(true);
-        if let Some(discovery) = self.discovery_handle.lock().unwrap().take() {
+        if let Some(discovery) = self
+            .discovery_handle
+            .lock()
+            .expect("discovery task lock poisoned")
+            .take()
+        {
             discovery.abort();
         }
         log_transport!(LogLevel::Info, "TunnelServer shutdown requested");
@@ -1034,7 +1048,7 @@ mod tests {
     use crate::protocol::address::{IndividualAddress as Ia, RawGroupAddress};
     use crate::transport::tunnel::Tunnel;
     use std::time::Duration;
-    use tokio::time::timeout;
+    use tokio::time;
 
     async fn bind_server() -> Arc<TunnelServer> {
         TunnelServer::bind("127.0.0.1:0".parse().unwrap(), Ia::new(1, 1, 240))
@@ -1075,12 +1089,12 @@ mod tests {
                 None
             };
             assert!(
-                timeout(Duration::from_secs(1), tcp.recv_frame())
+                time::timeout(Duration::from_secs(1), tcp.recv_frame())
                     .await
                     .unwrap()
                     .is_err()
             );
-            timeout(Duration::from_secs(2), async {
+            time::timeout(Duration::from_secs(2), async {
                 loop {
                     if let Ok(rebound) = TunnelServer::bind(addr, Ia::new(1, 1, 240)).await {
                         rebound.shutdown();
@@ -1111,7 +1125,7 @@ mod tests {
         let frame = KnxIpFrame::new(ServiceType::ConnectRequest, request.serialize()).serialize();
         control.send(&frame).await.unwrap();
         let mut buf = [0; 1024];
-        let len = timeout(Duration::from_secs(1), control.recv(&mut buf))
+        let len = time::timeout(Duration::from_secs(1), control.recv(&mut buf))
             .await
             .unwrap()
             .unwrap();
@@ -1151,7 +1165,7 @@ mod tests {
         let frame =
             KnxIpFrame::new(ServiceType::ConnectionstateRequest, request.serialize()).serialize();
         control.send(&frame).await.unwrap();
-        let len = timeout(Duration::from_secs(1), control.recv(&mut buf))
+        let len = time::timeout(Duration::from_secs(1), control.recv(&mut buf))
             .await
             .unwrap()
             .unwrap();
@@ -1208,7 +1222,7 @@ mod tests {
             .unwrap()
             .abort_handle();
         first.shutdown();
-        timeout(Duration::from_secs(1), async {
+        time::timeout(Duration::from_secs(1), async {
             while !listener.is_finished() {
                 tokio::task::yield_now().await;
             }
@@ -1304,7 +1318,7 @@ mod tests {
     /// The client acks the next `TunnellingRequest` it receives (mirrors what a
     /// real tunneling client does when the server sends it a telegram).
     async fn client_ack_next(tunnel: &Tunnel) {
-        let data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1340,14 +1354,14 @@ mod tests {
         .unwrap();
         tunnel.send_frame(&frame).await.unwrap();
 
-        let received = timeout(Duration::from_secs(1), rx.recv())
+        let received = time::timeout(Duration::from_secs(1), rx.recv())
             .await
             .unwrap()
             .unwrap();
         assert_eq!(received.payload, vec![1]);
 
         // Server should have replied with an ack.
-        let ack_data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let ack_data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1373,7 +1387,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(20)).await;
 
         let client = async {
-            let first = timeout(Duration::from_secs(1), tunnel.recv_frame())
+            let first = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
                 .await
                 .unwrap()
                 .unwrap();
@@ -1390,7 +1404,7 @@ mod tests {
                 .await
                 .unwrap();
 
-            let retry = timeout(Duration::from_secs(2), tunnel.recv_frame())
+            let retry = time::timeout(Duration::from_secs(2), tunnel.recv_frame())
                 .await
                 .unwrap()
                 .unwrap();
@@ -1425,7 +1439,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(20)).await;
 
         tunnel.send_connectionstate_request().await.unwrap();
-        let data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1492,13 +1506,13 @@ mod tests {
         .unwrap();
         tunnel.send_frame(&frame).await.unwrap();
 
-        let received = timeout(Duration::from_secs(1), rx.recv())
+        let received = time::timeout(Duration::from_secs(1), rx.recv())
             .await
             .unwrap()
             .unwrap();
         assert_eq!(received.payload, vec![2]);
 
-        let confirmation = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let confirmation = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1525,11 +1539,11 @@ mod tests {
         ));
         assert_eq!(server.client_count().await, 1);
 
-        timeout(Duration::from_millis(500), server.send(test_telegram(11)))
+        time::timeout(Duration::from_millis(500), server.send(test_telegram(11)))
             .await
             .unwrap()
             .unwrap();
-        let data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1549,7 +1563,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(20)).await;
 
         tunnel.send_connectionstate_request().await.unwrap();
-        let data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1633,7 +1647,7 @@ mod tests {
                 number_of_elements: 1,
                 start_index: 1,
             };
-            timeout(Duration::from_millis(500), server.send(test_telegram(11)))
+            time::timeout(Duration::from_millis(500), server.send(test_telegram(11)))
                 .await
                 .unwrap()
                 .unwrap();
@@ -1732,13 +1746,13 @@ mod tests {
         )
         .unwrap();
         tunnel.send_frame(&frame).await.unwrap();
-        let received = timeout(Duration::from_secs(1), rx.recv())
+        let received = time::timeout(Duration::from_secs(1), rx.recv())
             .await
             .unwrap()
             .unwrap();
         assert_eq!(received.payload, vec![5]);
         // Drain the server's (encrypted) ack.
-        let ack_data = timeout(Duration::from_secs(1), tunnel.recv_frame())
+        let ack_data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
             .await
             .unwrap()
             .unwrap();
@@ -1756,11 +1770,11 @@ mod tests {
 
         // A UDP retry keeps the tunnel sequence, with a fresh secure wrapper.
         let (retry_result, ()) = tokio::join!(server.send(test_telegram(7)), async {
-            let first = timeout(Duration::from_secs(2), tunnel.recv_frame())
+            let first = time::timeout(Duration::from_secs(2), tunnel.recv_frame())
                 .await
                 .unwrap()
                 .unwrap();
-            let retry = timeout(Duration::from_secs(2), tunnel.recv_frame())
+            let retry = time::timeout(Duration::from_secs(2), tunnel.recv_frame())
                 .await
                 .unwrap()
                 .unwrap();
@@ -1831,7 +1845,7 @@ mod tests {
         .unwrap();
 
         let mut tunnel = Tunnel::new_udp(server.local_addr());
-        let result = timeout(Duration::from_millis(500), tunnel.connect()).await;
+        let result = time::timeout(Duration::from_millis(500), tunnel.connect()).await;
         // Either a timeout (server silently drops the plaintext ConnectRequest)
         // or an explicit error is acceptable — what matters is it never succeeds.
         // Err(_) means it timed out waiting for a ConnectResponse that will never come.
@@ -1890,7 +1904,7 @@ mod tests {
         socket.send(&frame).await.unwrap();
 
         let mut buf = [0u8; 1024];
-        let n = timeout(Duration::from_secs(1), socket.recv(&mut buf))
+        let n = time::timeout(Duration::from_secs(1), socket.recv(&mut buf))
             .await
             .unwrap()
             .unwrap();
@@ -1916,7 +1930,7 @@ mod tests {
         let wrapped = attacker_session.encrypt_frame(&inner).await.unwrap();
         socket.send(&wrapped).await.unwrap();
 
-        let result = timeout(Duration::from_millis(300), socket.recv(&mut buf)).await;
+        let result = time::timeout(Duration::from_millis(300), socket.recv(&mut buf)).await;
         assert!(
             result.is_err(),
             "server must not process a SecureWrapper frame before authentication completes"

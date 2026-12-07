@@ -1,11 +1,12 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTChannelActivation8, DPTChannelActivation16, DPTForceSign, DPTForceSignCool, DPTFuelTypeSet,
     DPTLightActuatorErrorInfo, DPTMedia, DPTPhasesStatus, DPTRFFilterInfo, DPTRFModeInfo,
     DPTSecurityReport, DPTStatusAHU, DPTStatusDHWC, DPTStatusRCC, DPTStatusRHC, DPTStatusRHCC,
     DPTStatusSDHWC, DPTVirtualDryContact, DptPayload, DptRegistry, DptType, DptValue, RFModeInfo,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 macro_rules! check_typed_status {
     ($wrapper:ty, $number:literal, $mask:expr) => {{

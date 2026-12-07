@@ -43,22 +43,25 @@ use super::dpt255::GeographicalLocationView;
 use super::dpt272::ConverterInfoView;
 use super::dpt273::ForecastView;
 
+/// A borrowed view of the low-bit boolean used by DPT 1.
 #[derive(Debug, Clone, Copy)]
-pub struct BoolView<'a>(pub(crate) &'a [u8]);
-impl<'a> BoolView<'a> {
+pub struct BoolView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> BoolView<'payload> {
     #[must_use]
     pub fn value(&self) -> bool {
         (self.0[0] & 0x01) != 0
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a DPT 3 control bit and step code.
 #[derive(Debug, Clone, Copy)]
-pub struct ControlView<'a>(pub(crate) &'a [u8]);
-impl<'a> ControlView<'a> {
+pub struct ControlView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> ControlView<'payload> {
     #[must_use]
     pub fn step(&self) -> bool {
         (self.0[0] & 0x08) != 0
@@ -67,15 +70,17 @@ impl<'a> ControlView<'a> {
     pub fn step_code(&self) -> u8 {
         self.0[0] & 0x07
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of the control and value bits used by DPT 2.
 #[derive(Debug, Clone, Copy)]
-pub struct Control2View<'a>(pub(crate) &'a [u8]);
-impl<'a> Control2View<'a> {
+pub struct Control2View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> Control2View<'payload> {
     #[must_use]
     pub fn control(&self) -> bool {
         (self.0[0] & 0x02) != 0
@@ -84,15 +89,17 @@ impl<'a> Control2View<'a> {
     pub fn value(&self) -> bool {
         (self.0[0] & 0x01) != 0
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of an unsigned one-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct U8View<'a>(pub(crate) &'a [u8]);
-impl<'a> U8View<'a> {
+pub struct U8View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> U8View<'payload> {
     #[must_use]
     pub fn value(&self) -> u8 {
         self.0[0]
@@ -101,19 +108,22 @@ impl<'a> U8View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.0[0])
     }
+    /// Maps the raw range `0..=255` linearly to `0.0..=100.0` percent.
     #[must_use]
     pub fn scaled_percent(&self) -> f64 {
         f64::from(self.0[0]) * 100.0 / 255.0
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a signed one-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct I8View<'a>(pub(crate) &'a [u8]);
-impl<'a> I8View<'a> {
+pub struct I8View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> I8View<'payload> {
     #[must_use]
     pub fn value(&self) -> i8 {
         self.0[0] as i8
@@ -122,15 +132,17 @@ impl<'a> I8View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of an unsigned, big-endian two-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct U16View<'a>(pub(crate) &'a [u8]);
-impl<'a> U16View<'a> {
+pub struct U16View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> U16View<'payload> {
     #[must_use]
     pub fn value(&self) -> u16 {
         u16::from_be_bytes([self.0[0], self.0[1]])
@@ -139,15 +151,17 @@ impl<'a> U16View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a signed, big-endian two-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct I16View<'a>(pub(crate) &'a [u8]);
-impl<'a> I16View<'a> {
+pub struct I16View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> I16View<'payload> {
     #[must_use]
     pub fn value(&self) -> i16 {
         i16::from_be_bytes([self.0[0], self.0[1]])
@@ -156,15 +170,17 @@ impl<'a> I16View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a KNX two-byte floating-point value.
 #[derive(Debug, Clone, Copy)]
-pub struct Float2ByteView<'a>(pub(crate) &'a [u8]);
-impl<'a> Float2ByteView<'a> {
+pub struct Float2ByteView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> Float2ByteView<'payload> {
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         let b = self.0;
@@ -178,15 +194,17 @@ impl<'a> Float2ByteView<'a> {
         let e = u32::from((raw >> 11) & 0x0F);
         0.01 * f64::from(m) * f64::from(1u32 << e)
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of an unsigned, big-endian four-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct U32View<'a>(pub(crate) &'a [u8]);
-impl<'a> U32View<'a> {
+pub struct U32View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> U32View<'payload> {
     #[must_use]
     pub fn value(&self) -> u32 {
         u32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
@@ -195,15 +213,17 @@ impl<'a> U32View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a signed, big-endian four-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct I32View<'a>(pub(crate) &'a [u8]);
-impl<'a> I32View<'a> {
+pub struct I32View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> I32View<'payload> {
     #[must_use]
     pub fn value(&self) -> i32 {
         i32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
@@ -212,48 +232,56 @@ impl<'a> I32View<'a> {
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a big-endian IEEE 754 single-precision value.
 #[derive(Debug, Clone, Copy)]
-pub struct Float4ByteView<'a>(pub(crate) &'a [u8]);
-impl<'a> Float4ByteView<'a> {
+pub struct Float4ByteView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> Float4ByteView<'payload> {
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         let bytes = [self.0[0], self.0[1], self.0[2], self.0[3]];
         f64::from(f32::from_be_bytes(bytes))
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a signed, big-endian eight-byte value.
 #[derive(Debug, Clone, Copy)]
-pub struct I64View<'a>(pub(crate) &'a [u8]);
-impl<'a> I64View<'a> {
+pub struct I64View<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> I64View<'payload> {
     #[must_use]
     pub fn value(&self) -> i64 {
         i64::from_be_bytes([
             self.0[0], self.0[1], self.0[2], self.0[3], self.0[4], self.0[5], self.0[6], self.0[7],
         ])
     }
+    /// Converts the value to `f64`, which can lose precision for large integers.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         self.value() as f64
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a DPT 10 day-of-week and time value.
 #[derive(Debug, Clone, Copy)]
-pub struct TimeView<'a>(pub(crate) &'a [u8]);
-impl<'a> TimeView<'a> {
+pub struct TimeView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> TimeView<'payload> {
+    /// Returns 0 for no day, or 1–7 for Monday through Sunday.
     #[must_use]
     pub fn day(&self) -> u8 {
         (self.0[0] >> 5) & 0x07
@@ -270,15 +298,17 @@ impl<'a> TimeView<'a> {
     pub fn second(&self) -> u8 {
         self.0[2] & 0x3F
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a DPT 11 calendar date.
 #[derive(Debug, Clone, Copy)]
-pub struct DateView<'a>(pub(crate) &'a [u8]);
-impl<'a> DateView<'a> {
+pub struct DateView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> DateView<'payload> {
     #[must_use]
     pub fn day(&self) -> u8 {
         self.0[0] & 0x1F
@@ -287,20 +317,23 @@ impl<'a> DateView<'a> {
     pub fn month(&self) -> u8 {
         self.0[1] & 0x0F
     }
+    /// Expands years 90–99 to 1990–1999 and 0–89 to 2000–2089.
     #[must_use]
     pub fn year(&self) -> u16 {
         let y = u16::from(self.0[2] & 0x7F);
         if y >= 90 { 1900 + y } else { 2000 + y }
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of the date and time fields in a DPT 19 payload.
 #[derive(Debug, Clone, Copy)]
-pub struct DateTimeView<'a>(pub(crate) &'a [u8]);
-impl<'a> DateTimeView<'a> {
+pub struct DateTimeView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> DateTimeView<'payload> {
     #[must_use]
     pub fn year(&self) -> u16 {
         u16::from(self.0[0]) + 1900
@@ -329,45 +362,53 @@ impl<'a> DateTimeView<'a> {
     pub fn second(&self) -> u8 {
         self.0[5] & 0x3F
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a DPT scene number and its control bit.
 #[derive(Debug, Clone, Copy)]
-pub struct SceneView<'a>(pub(crate) &'a [u8]);
-impl<'a> SceneView<'a> {
+pub struct SceneView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> SceneView<'payload> {
+    /// Returns the one-based scene number, in the range 1–64.
     #[must_use]
     pub fn scene_number(&self) -> u8 {
         (self.0[0] & 0x3F) + 1
     }
+    /// Returns whether the scene control requests learning rather than recall.
     #[must_use]
     pub fn learn(&self) -> bool {
         (self.0[0] & 0x80) != 0
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of a one-byte enumeration value.
 #[derive(Debug, Clone, Copy)]
-pub struct EnumView<'a>(pub(crate) &'a [u8]);
-impl<'a> EnumView<'a> {
+pub struct EnumView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> EnumView<'payload> {
     #[must_use]
     pub fn value(&self) -> u8 {
         self.0[0]
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of red, green, and blue channel values.
 #[derive(Debug, Clone, Copy)]
-pub struct RgbView<'a>(pub(crate) &'a [u8]);
-impl<'a> RgbView<'a> {
+pub struct RgbView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> RgbView<'payload> {
     #[must_use]
     pub fn r(&self) -> u8 {
         self.0[0]
@@ -380,15 +421,17 @@ impl<'a> RgbView<'a> {
     pub fn b(&self) -> u8 {
         self.0[2]
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of red, green, blue, and white channel values.
 #[derive(Debug, Clone, Copy)]
-pub struct RgbwView<'a>(pub(crate) &'a [u8]);
-impl<'a> RgbwView<'a> {
+pub struct RgbwView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> RgbwView<'payload> {
     #[must_use]
     pub fn r(&self) -> u8 {
         self.0[0]
@@ -405,15 +448,17 @@ impl<'a> RgbwView<'a> {
     pub fn w(&self) -> u8 {
         self.0[3]
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
+/// A borrowed view of xy chromaticity coordinates and brightness.
 #[derive(Debug, Clone, Copy)]
-pub struct XyyView<'a>(pub(crate) &'a [u8]);
-impl<'a> XyyView<'a> {
+pub struct XyyView<'payload>(pub(crate) &'payload [u8]);
+impl<'payload> XyyView<'payload> {
     #[must_use]
     pub fn x(&self) -> f32 {
         f32::from(u16::from_be_bytes([self.0[0], self.0[1]])) / 65535.0
@@ -426,95 +471,113 @@ impl<'a> XyyView<'a> {
     pub fn brightness(&self) -> u8 {
         self.0[4]
     }
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }
 
 /// Zero-copy view into DPT-encoded bytes.
+///
+/// The view borrows the payload supplied to [`DptType::decode_ref`], so the
+/// bytes must outlive the view. Use [`Self::raw`] to access that same slice.
+///
+/// ```
+/// # fn main() -> Result<(), knust::KnxError> {
+/// use knust::protocol::dpt::DptType;
+///
+/// let payload = [1];
+/// let view = DptType::Switch.decode_ref(&payload)?;
+/// assert_eq!(view.as_bool(), Some(true));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, Copy)]
-pub enum DptView<'a> {
-    Bool(BoolView<'a>),
-    Control2(Control2View<'a>),
-    Control(ControlView<'a>),
-    U8(U8View<'a>),
-    I8(I8View<'a>),
-    U16(U16View<'a>),
-    I16(I16View<'a>),
-    Float2Byte(Float2ByteView<'a>),
-    U32(U32View<'a>),
-    I32(I32View<'a>),
-    Float4Byte(Float4ByteView<'a>),
-    I64(I64View<'a>),
-    Str(StrView<'a>),
-    Character(CharacterView<'a>),
-    Version(VersionView<'a>),
-    DoubleNibble(DoubleNibbleView<'a>),
-    SceneInfo(SceneInfoView<'a>),
-    CombinedInfoOnOff(CombinedInfoOnOffView<'a>),
-    ChannelActivation24(ChannelActivation24View<'a>),
-    MBusAddress(MBusAddressView<'a>),
-    PrioritisedModeControl(PrioritisedModeControlView<'a>),
-    SceneConfig(SceneConfigView<'a>),
-    DALIDiagnostics(DALIDiagnosticsView<'a>),
-    DALIControlGearDiagnostic(DALIControlGearDiagnosticView<'a>),
-    GeographicalLocation(GeographicalLocationView<'a>),
-    CombinedPosition(CombinedPositionView<'a>),
-    StatusSAB(StatusSABView<'a>),
-    AccessData(AccessDataView<'a>),
-    ModeNext(ModeNextView<'a>),
-    ScalingTime(ScalingTimeView<'a>),
-    Actuator(ActuatorView<'a>),
-    MeteringValue(MeteringValueView<'a>),
-    AlarmInfo(AlarmInfoView<'a>),
-    BatteryInfo(BatteryInfoView<'a>),
-    ConverterStatus(ConverterStatusView<'a>),
-    ConverterInfoFix(ConverterInfoFixView<'a>),
-    ConverterInfo(ConverterInfoView<'a>),
-    ConverterTestResult(ConverterTestResultView<'a>),
-    ConverterTestInfo(ConverterTestInfoView<'a>),
-    ColorTemperatureTransition(ColorTemperatureTransitionView<'a>),
-    RelativeColor(RelativeColorView<'a>),
-    XYYColorTransition(XYYColorTransitionView<'a>),
-    ForcingSignal(ForcingSignalView<'a>),
-    ForcingSignalCool(ForcingSignalCoolView<'a>),
-    RoomHeatingControllerStatus(RoomHeatingControllerStatusView<'a>),
-    SolarDHWControllerStatus(SolarDHWControllerStatusView<'a>),
-    FuelTypeSet(FuelTypeSetView<'a>),
-    RoomCoolingControllerStatus(RoomCoolingControllerStatusView<'a>),
-    VentilationControllerStatus(VentilationControllerStatusView<'a>),
-    LightActuatorErrorInfo(LightActuatorErrorInfoView<'a>),
-    RFFilterInfo(RFFilterInfoView<'a>),
-    SecurityReport(SecurityReportView<'a>),
-    ChannelActivation8(ChannelActivation8View<'a>),
-    VirtualDryContact(VirtualDryContactView<'a>),
-    PhasesStatus(PhasesStatusView<'a>),
-    RFModeInfo(RFModeInfoView<'a>),
-    StatusRTSM(StatusRTSMView<'a>),
-    GeneralStatus(GeneralStatusView<'a>),
-    DeviceControl(DeviceControlView<'a>),
-    DHWControllerStatus(DHWControllerStatusView<'a>),
-    SupportedMedia(SupportedMediaView<'a>),
-    ChannelActivation16(ChannelActivation16View<'a>),
-    RoomHeatingCoolingControllerStatus(RoomHeatingCoolingControllerStatusView<'a>),
-    StatusHVA(StatusHVAView<'a>),
-    StatusRTC(StatusRTCView<'a>),
-    Forecast(ForecastView<'a>),
-    Setpoints3(Setpoints3View<'a>),
-    Setpoints4(Setpoints4View<'a>),
-    Code(CodeView<'a>),
-    Time(TimeView<'a>),
-    Date(DateView<'a>),
-    DateTime(DateTimeView<'a>),
-    Scene(SceneView<'a>),
-    Enum(EnumView<'a>),
-    Rgb(RgbView<'a>),
-    Rgbw(RgbwView<'a>),
-    Xyy(XyyView<'a>),
+#[non_exhaustive]
+pub enum DptView<'payload> {
+    Bool(BoolView<'payload>),
+    Control2(Control2View<'payload>),
+    Control(ControlView<'payload>),
+    U8(U8View<'payload>),
+    I8(I8View<'payload>),
+    U16(U16View<'payload>),
+    I16(I16View<'payload>),
+    Float2Byte(Float2ByteView<'payload>),
+    U32(U32View<'payload>),
+    I32(I32View<'payload>),
+    Float4Byte(Float4ByteView<'payload>),
+    I64(I64View<'payload>),
+    Str(StrView<'payload>),
+    Character(CharacterView<'payload>),
+    Version(VersionView<'payload>),
+    DoubleNibble(DoubleNibbleView<'payload>),
+    SceneInfo(SceneInfoView<'payload>),
+    CombinedInfoOnOff(CombinedInfoOnOffView<'payload>),
+    ChannelActivation24(ChannelActivation24View<'payload>),
+    MBusAddress(MBusAddressView<'payload>),
+    PrioritisedModeControl(PrioritisedModeControlView<'payload>),
+    SceneConfig(SceneConfigView<'payload>),
+    DALIDiagnostics(DALIDiagnosticsView<'payload>),
+    DALIControlGearDiagnostic(DALIControlGearDiagnosticView<'payload>),
+    GeographicalLocation(GeographicalLocationView<'payload>),
+    CombinedPosition(CombinedPositionView<'payload>),
+    StatusSAB(StatusSABView<'payload>),
+    AccessData(AccessDataView<'payload>),
+    ModeNext(ModeNextView<'payload>),
+    ScalingTime(ScalingTimeView<'payload>),
+    Actuator(ActuatorView<'payload>),
+    MeteringValue(MeteringValueView<'payload>),
+    AlarmInfo(AlarmInfoView<'payload>),
+    BatteryInfo(BatteryInfoView<'payload>),
+    ConverterStatus(ConverterStatusView<'payload>),
+    ConverterInfoFix(ConverterInfoFixView<'payload>),
+    ConverterInfo(ConverterInfoView<'payload>),
+    ConverterTestResult(ConverterTestResultView<'payload>),
+    ConverterTestInfo(ConverterTestInfoView<'payload>),
+    ColorTemperatureTransition(ColorTemperatureTransitionView<'payload>),
+    RelativeColor(RelativeColorView<'payload>),
+    XYYColorTransition(XYYColorTransitionView<'payload>),
+    ForcingSignal(ForcingSignalView<'payload>),
+    ForcingSignalCool(ForcingSignalCoolView<'payload>),
+    RoomHeatingControllerStatus(RoomHeatingControllerStatusView<'payload>),
+    SolarDHWControllerStatus(SolarDHWControllerStatusView<'payload>),
+    FuelTypeSet(FuelTypeSetView<'payload>),
+    RoomCoolingControllerStatus(RoomCoolingControllerStatusView<'payload>),
+    VentilationControllerStatus(VentilationControllerStatusView<'payload>),
+    LightActuatorErrorInfo(LightActuatorErrorInfoView<'payload>),
+    RFFilterInfo(RFFilterInfoView<'payload>),
+    SecurityReport(SecurityReportView<'payload>),
+    ChannelActivation8(ChannelActivation8View<'payload>),
+    VirtualDryContact(VirtualDryContactView<'payload>),
+    PhasesStatus(PhasesStatusView<'payload>),
+    RFModeInfo(RFModeInfoView<'payload>),
+    StatusRTSM(StatusRTSMView<'payload>),
+    GeneralStatus(GeneralStatusView<'payload>),
+    DeviceControl(DeviceControlView<'payload>),
+    DHWControllerStatus(DHWControllerStatusView<'payload>),
+    SupportedMedia(SupportedMediaView<'payload>),
+    ChannelActivation16(ChannelActivation16View<'payload>),
+    RoomHeatingCoolingControllerStatus(RoomHeatingCoolingControllerStatusView<'payload>),
+    StatusHVA(StatusHVAView<'payload>),
+    StatusRTC(StatusRTCView<'payload>),
+    Forecast(ForecastView<'payload>),
+    Setpoints3(Setpoints3View<'payload>),
+    Setpoints4(Setpoints4View<'payload>),
+    Code(CodeView<'payload>),
+    Time(TimeView<'payload>),
+    Date(DateView<'payload>),
+    DateTime(DateTimeView<'payload>),
+    Scene(SceneView<'payload>),
+    Enum(EnumView<'payload>),
+    Rgb(RgbView<'payload>),
+    Rgbw(RgbwView<'payload>),
+    Xyy(XyyView<'payload>),
 }
 
-impl<'a> DptView<'a> {
+impl<'payload> DptView<'payload> {
+    /// Returns a numeric representation when this variant supports one.
+    /// Large signed 64-bit values can lose precision when converted to `f64`.
     #[must_use]
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -598,16 +661,19 @@ impl<'a> DptView<'a> {
         }
     }
 
+    /// Returns the value for a boolean view, or `None` for other variants.
     #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
-        match self {
-            Self::Bool(v) => Some(v.value()),
-            _ => None,
+        if let Self::Bool(value) = self {
+            Some(value.value())
+        } else {
+            None
         }
     }
 
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         match self {
             Self::Bool(v) => v.raw(),
             Self::Control2(v) => v.raw(),
@@ -717,8 +783,8 @@ impl DptView<'_> {
             Self::I32(v) => format_numeric(v.as_f64(), dpt),
             Self::Float4Byte(v) => format_numeric(v.as_f64(), dpt),
             Self::I64(v) => format_numeric(v.as_f64(), dpt),
-            Self::Str(v) => v.as_string(),
-            Self::Character(v) => v.as_string(),
+            Self::Str(v) => v.to_text(),
+            Self::Character(v) => v.to_text(),
             Self::Version(v) => v.value().to_string(),
             Self::DoubleNibble(v) => v.value().to_string(),
             Self::SceneInfo(v) => v.value().to_string(),
@@ -797,14 +863,17 @@ impl DptView<'_> {
                     None => base,
                 }
             }
-            Self::Scene(v) => match dpt {
-                DptType::SceneControl => format!(
-                    "Scene {} ({})",
-                    v.scene_number(),
-                    if v.learn() { "learn" } else { "activate" }
-                ),
-                _ => format!("Scene {}", v.scene_number()),
-            },
+            Self::Scene(v) => {
+                if dpt == DptType::SceneControl {
+                    format!(
+                        "Scene {} ({})",
+                        v.scene_number(),
+                        if v.learn() { "learn" } else { "activate" }
+                    )
+                } else {
+                    format!("Scene {}", v.scene_number())
+                }
+            }
             Self::Enum(v) => format_enum(v.value(), dpt),
             Self::Rgb(v) => format!("RGB({}, {}, {})", v.r(), v.g(), v.b()),
             Self::Rgbw(v) => format!("RGBW({}, {}, {}, {})", v.r(), v.g(), v.b(), v.w()),

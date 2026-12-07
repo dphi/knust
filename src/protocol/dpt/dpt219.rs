@@ -1,6 +1,7 @@
 //! DPT 219.001 alarm information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AlarmInfo {
@@ -67,7 +68,7 @@ impl AlarmInfo {
     }
 }
 impl std::fmt::Display for AlarmInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let p = self
             .alarm_priority
             .map_or_else(|| "none".into(), |v| v.to_string());
@@ -164,8 +165,8 @@ impl WriteValue<DPTAlarmInfo> for AlarmInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct AlarmInfoView<'a>(pub(super) &'a [u8]);
-impl<'a> AlarmInfoView<'a> {
+pub struct AlarmInfoView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> AlarmInfoView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -175,7 +176,7 @@ impl<'a> AlarmInfoView<'a> {
         AlarmInfo::decode(self.0.try_into().expect("validated length")).expect("validated alarm")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

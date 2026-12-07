@@ -1,7 +1,7 @@
 //! DPT 1.xxx - Boolean values (true zero-copy)
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 1.001 - Switch (Boolean) - stores raw byte
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -66,8 +66,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Switch {
     type InnerType = bool;
-    fn new(value: bool) -> Self {
-        Switch::new(value)
+    fn try_new(value: bool) -> Result<Self> {
+        Ok(Switch::new(value))
     }
     fn into_inner(self) -> bool {
         self.value()

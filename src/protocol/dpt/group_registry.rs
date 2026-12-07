@@ -17,21 +17,12 @@ use crate::protocol::address::RawGroupAddress;
 #[cfg(test)]
 use crate::protocol::address::{MainGroup, MiddleGroup};
 
-/// A `Binding`/entry-map is plain bookkeeping data with no invariant that a
-/// panic mid-write could leave broken beyond the one field being written —
-/// unlike, say, a connection handle. So on a poisoned lock (some unrelated
-/// panic occurred while it was held) we recover the last-written state
-/// instead of propagating the panic: one bad access shouldn't turn every
-/// future registry lookup — including the telegram receive hot path — into
-/// a permanent crash.
 fn read_lock<T>(lock: &RwLock<T>) -> RwLockReadGuard<'_, T> {
-    lock.read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    lock.read().expect("group address registry lock poisoned")
 }
 
 fn write_lock<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
-    lock.write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    lock.write().expect("group address registry lock poisoned")
 }
 
 /// Per-address state: the DPT binding plus everything needed to drive an
@@ -78,11 +69,17 @@ impl Binding {
 /// Snapshot of a registered group address's DPT binding, refresh TTL, and
 /// last known value.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GroupAddressState {
+    /// Datapoint type bound to the address.
     pub dpt: DptType,
+    /// Maximum age of a value before a refresh is due, if configured.
     pub ttl: Option<Duration>,
+    /// Time of the most recently received value, if any.
     pub last_seen: Option<Instant>,
+    /// Raw payload of the most recently received value, if any.
     pub last_seen_value: Option<Vec<u8>>,
+    /// Time of the most recent refresh attempt, if any.
     pub last_tried: Option<Instant>,
 }
 
@@ -104,6 +101,10 @@ impl From<&Binding> for GroupAddressState {
 /// one address (e.g. [`Self::record_seen`] on every incoming
 /// `GroupValueWrite`) only ever takes the outer map lock for a read and
 /// contends with other addresses' updates, not with lookups on them.
+///
+/// Operations that access the registry panic if a registry or binding lock
+/// was poisoned by an earlier panic; they do not use potentially inconsistent
+/// state.
 #[derive(Default)]
 pub struct GroupAddressRegistry {
     entries: RwLock<HashMap<RawGroupAddress, RwLock<Binding>>>,
@@ -176,6 +177,9 @@ impl GroupAddressRegistry {
     ///
     /// # Errors
     /// Returns a DPT error while a typed write for the binding is pending.
+    ///
+    /// # Panics
+    /// Panics if a registry or binding lock was poisoned by another panic.
     pub fn unregister(&self, address: RawGroupAddress) -> Result<Option<DptType>> {
         let mut entries = write_lock(&self.entries);
         if let Some(binding) = entries.get(&address) {
@@ -192,7 +196,7 @@ impl GroupAddressRegistry {
         }
         Ok(entries.remove(&address).map(|b| {
             b.into_inner()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .expect("group address binding lock poisoned")
                 .dpt
         }))
     }
@@ -363,6 +367,35 @@ mod tests {
         registry.register(ga, DptType::Switch).unwrap();
         assert_eq!(registry.get(ga), Some(DptType::Switch));
         assert_eq!(registry.len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "group address registry lock poisoned")]
+    fn poisoned_registry_lock_is_not_read() {
+        let registry = GroupAddressRegistry::new();
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                let _guard = registry.entries.write().expect("lock starts unpoisoned");
+                panic!("poison the lock");
+            });
+            assert!(handle.join().is_err());
+        });
+        let _ = registry.len();
+    }
+
+    #[test]
+    #[should_panic(expected = "group address registry lock poisoned")]
+    fn poisoned_registry_lock_is_not_written() {
+        let registry = GroupAddressRegistry::new();
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                let _guard = registry.entries.write().expect("lock starts unpoisoned");
+                panic!("poison the lock");
+            });
+            assert!(handle.join().is_err());
+        });
+        let address = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+        let _ = registry.register(address, DptType::Switch);
     }
 
     #[test]

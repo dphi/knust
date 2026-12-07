@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTMeteringValue, DptPayload, DptRegistry, DptType, DptValue, MeteringValue, MeteringValueUnit,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn metering_values_validate_unit_codes_and_status_flags() {

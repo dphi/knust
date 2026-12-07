@@ -1,7 +1,7 @@
 //! DPT 4.xxx - single ASCII or Latin-1 characters.
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 pub(super) fn encode_character(value: &str, latin1: bool) -> Result<[u8; 1]> {
     let mut characters = value.chars();
@@ -39,7 +39,11 @@ macro_rules! character_dpt {
             /// Decode the character, omitting NUL and replacing invalid ASCII.
             #[must_use]
             pub fn value(&self) -> String {
-                CharacterView(&self.0, $latin1).as_string()
+                CharacterView {
+                    data: &self.0,
+                    latin1: $latin1,
+                }
+                .to_text()
             }
         }
 
@@ -81,21 +85,24 @@ pub type DPTCharacterLatin1 = CharacterLatin1;
 
 /// Zero-copy view of a DPT 4 ASCII or Latin-1 character.
 #[derive(Debug, Clone, Copy)]
-pub struct CharacterView<'a>(pub(super) &'a [u8], pub(super) bool);
+pub struct CharacterView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) latin1: bool,
+}
 
-impl<'a> CharacterView<'a> {
-    /// Decode the character; NUL yields an empty string.
+impl<'payload> CharacterView<'payload> {
+    /// Decode the character into an owned string; NUL yields an empty string.
     #[must_use]
-    pub fn as_string(&self) -> String {
-        match self.0[0] {
+    pub fn to_text(&self) -> String {
+        match self.data[0] {
             0 => String::new(),
-            byte if self.1 || byte.is_ascii() => char::from(byte).to_string(),
+            byte if self.latin1 || byte.is_ascii() => char::from(byte).to_string(),
             _ => "�".to_string(),
         }
     }
 
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

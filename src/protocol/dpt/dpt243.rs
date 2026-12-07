@@ -1,6 +1,7 @@
 //! DPT 243.600 xyY colour transition.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct XYYColorTransition {
@@ -56,7 +57,7 @@ impl XYYColorTransition {
     }
 }
 impl std::fmt::Display for XYYColorTransition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let (x, y) = self.color.map_or_else(
             || ("none".to_string(), "none".to_string()),
             |(x, y)| (x.to_string(), y.to_string()),
@@ -143,8 +144,8 @@ impl WriteValue<DPTColorXYYTransition> for XYYColorTransition {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct XYYColorTransitionView<'a>(pub(super) &'a [u8]);
-impl<'a> XYYColorTransitionView<'a> {
+pub struct XYYColorTransitionView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> XYYColorTransitionView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -154,7 +155,7 @@ impl<'a> XYYColorTransitionView<'a> {
         XYYColorTransition::decode(self.0.try_into().expect("validated length"))
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

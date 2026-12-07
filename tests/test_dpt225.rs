@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTScalingSpeed, DPTScalingStepTime, DptPayload, DptRegistry, DptType, DptValue, ScalingTime,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn scaling_times_validate_writes_but_decode_zero_wire_values() {

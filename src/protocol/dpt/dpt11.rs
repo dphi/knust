@@ -1,7 +1,7 @@
 //! DPT 11.xxx - Date values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 11.001 - Date
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

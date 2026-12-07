@@ -6,13 +6,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
-use crate::application::callbacks::{ConnectionState, EventHandler, TelegramFilter};
-use crate::protocol::{
-    address::{Address, IndividualAddress, MainGroup, MiddleGroup, RawGroupAddress},
-    telegram::{Direction, Priority, Telegram, TelegramType},
+use crate::application::callbacks::{
+    ConnectionState, EventHandler, OutgoingTelegrams, TelegramFilter,
 };
+use crate::protocol::address::{
+    Address, IndividualAddress, MainGroup, MiddleGroup, RawGroupAddress,
+};
+use crate::protocol::telegram::{Direction, Priority, Telegram, TelegramType};
 
 #[tokio::test]
 async fn test_concurrent_callback_registration() {
@@ -120,7 +122,7 @@ async fn test_concurrent_registration_and_unregistration() {
         let handle = tokio::spawn(async move {
             let _callback_handle = handler_clone.register_telegram_callback_sync(|_| {}).await;
             // Let the callback exist for a bit
-            sleep(Duration::from_millis(10)).await;
+            time::sleep(Duration::from_millis(10)).await;
         });
         task_handles.push(handle);
     }
@@ -129,7 +131,7 @@ async fn test_concurrent_registration_and_unregistration() {
     for callback_handle in callback_handles.into_iter().take(3) {
         let handler_clone = handler.clone();
         let handle = tokio::spawn(async move {
-            sleep(Duration::from_millis(5)).await; // Small delay
+            time::sleep(Duration::from_millis(5)).await; // Small delay
             handler_clone
                 .unregister_telegram_callback(callback_handle)
                 .await;
@@ -197,7 +199,7 @@ async fn test_concurrent_mixed_operations() {
                 .await;
 
             // Small delay to let other tasks register
-            sleep(Duration::from_millis(i * 2)).await;
+            time::sleep(Duration::from_millis(i * 2)).await;
         });
 
         task_handles.push(handle);
@@ -209,7 +211,7 @@ async fn test_concurrent_mixed_operations() {
         let telegram_clone = telegram.clone();
 
         let handle = tokio::spawn(async move {
-            sleep(Duration::from_millis(i * 5 + 10)).await; // Stagger notifications
+            time::sleep(Duration::from_millis(i * 5 + 10)).await; // Stagger notifications
 
             // Trigger notifications
             handler_clone
@@ -229,7 +231,7 @@ async fn test_concurrent_mixed_operations() {
     }
 
     // Give callbacks time to execute
-    sleep(Duration::from_millis(100)).await;
+    time::sleep(Duration::from_millis(100)).await;
 
     // Verify callbacks were executed
     // Each notification should trigger all registered callbacks at that time
@@ -280,7 +282,7 @@ async fn test_concurrent_filter_operations() {
                             MiddleGroup::new(1),
                             1,
                         )]),
-                        false,
+                        OutgoingTelegrams::Exclude,
                     )
                     .await;
             } else {
@@ -295,7 +297,7 @@ async fn test_concurrent_filter_operations() {
                             MiddleGroup::new(2),
                             2,
                         )]),
-                        false,
+                        OutgoingTelegrams::Exclude,
                     )
                     .await;
             }

@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DALIControlGearDiagnostic, DPTDALIControlGearDiagnostic, DptPayload, DptRegistry, DptType,
     DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {

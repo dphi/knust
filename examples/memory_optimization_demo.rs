@@ -5,7 +5,7 @@
 
 use knust::{Component, ConnectionType, Knx, LogLevel, LoggingConfig};
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 // Linear connect -> demonstrate -> report walkthrough; splitting it up would
 // add indirection without making the flow clearer.
@@ -57,7 +57,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             // Let it run for a bit to collect performance data
-            sleep(Duration::from_secs(2)).await;
+            time::sleep(Duration::from_secs(2)).await;
         }
         Err(e) => {
             println!("⚠️  Connection failed (expected without real gateway): {e}");

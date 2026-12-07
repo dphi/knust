@@ -1,6 +1,7 @@
 //! DPT 236.001 prioritised mode control.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrioritisedModeControl {
@@ -32,7 +33,7 @@ impl PrioritisedModeControl {
     }
 }
 impl std::fmt::Display for PrioritisedModeControl {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{}",
@@ -106,14 +107,14 @@ impl WriteValue<DPTPrioritisedModeControl> for PrioritisedModeControl {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct PrioritisedModeControlView<'a>(pub(super) &'a [u8]);
-impl<'a> PrioritisedModeControlView<'a> {
+pub struct PrioritisedModeControlView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> PrioritisedModeControlView<'payload> {
     #[must_use]
     pub fn value(&self) -> PrioritisedModeControl {
         PrioritisedModeControl::decode(self.0[0])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

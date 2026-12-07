@@ -1,10 +1,11 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTRoomTemperatureSetpointShifts3, DPTRoomTemperatureSetpointShifts4,
     DPTRoomTemperatureSetpoints3, DPTRoomTemperatureSetpoints4, DptPayload, DptRegistry, DptType,
     DptValue, RoomTemperatureSetpoints3, RoomTemperatureSetpoints4,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn optional_temperature_fields_and_subtype_bounds() {

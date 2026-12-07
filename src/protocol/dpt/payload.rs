@@ -1,8 +1,10 @@
 use super::unit::Unit;
 use super::view::DptView;
+use std::fmt::Formatter;
 
 /// Owned decoded DPT value — for storage, serialization, or sending across threads.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum DptPayload {
     Bool(bool),
     BinaryControl {
@@ -138,9 +140,10 @@ impl DptPayload {
 
     #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
-        match self {
-            Self::Bool(v) => Some(*v),
-            _ => None,
+        if let Self::Bool(value) = self {
+            Some(*value)
+        } else {
+            None
         }
     }
 
@@ -295,8 +298,8 @@ impl<'a> From<DptView<'a>> for DptPayload {
             DptView::I32(v) => Self::SignedInt(i64::from(v.value())),
             DptView::Float4Byte(v) => Self::Float(v.as_f64()),
             DptView::I64(v) => Self::SignedInt(v.value()),
-            DptView::Str(v) => Self::String(v.as_string()),
-            DptView::Character(v) => Self::String(v.as_string()),
+            DptView::Str(v) => Self::String(v.to_text()),
+            DptView::Character(v) => Self::String(v.to_text()),
             DptView::Version(v) => Self::Version(v.value()),
             DptView::DoubleNibble(v) => Self::DoubleNibble(v.value()),
             DptView::SceneInfo(v) => Self::SceneInfo(v.value()),
@@ -397,7 +400,7 @@ impl<'a> From<DptView<'a>> for DptPayload {
 }
 
 impl std::fmt::Display for DptPayload {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.formatted(None))
     }
 }

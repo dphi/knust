@@ -53,6 +53,7 @@
 //   protocol state machines or replacing config bools would churn the API
 //   without making it clearer.
 // Async signatures match lifecycle traits and APIs even when their current bodies are synchronous.
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 // Owned parameters preserve the DPT constructor and callback interfaces.
 #![allow(clippy::needless_pass_by_value)]
@@ -80,7 +81,9 @@ pub mod test_config;
 
 // Re-export commonly used types
 pub use application::{
-    ConnectionState, Knx, KnxBuilder, P2pConnection, P2pConnectionless, ScannedInterfaceObject,
+    ConnectionState, Knx, KnxBuilder, OutgoingTelegrams, P2pAcknowledgement, P2pConnection,
+    P2pConnectionless, ProgrammingMode, ProgrammingResponders, ScannedInterfaceObject,
+    WriteVerification,
 };
 #[cfg(feature = "dpt")]
 pub use application::{GroupAddress, GroupSubscription};

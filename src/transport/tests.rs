@@ -7,8 +7,10 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use crate::protocol::address::IndividualAddress;
 use crate::transport::connection::{Connection, TransportState};
-use crate::transport::{BackoffConfig, ConnectionConfig, ConnectionType};
-use crate::transport::{GatewayScanner, RoutingConnection, ServiceFamily, Tunnel};
+use crate::transport::{
+    BackoffConfig, ConnectionConfig, ConnectionType, GatewayScanner, RoutingConnection,
+    ServiceFamily, Tunnel,
+};
 
 #[cfg(test)]
 use crate::test_config::TestConfig;

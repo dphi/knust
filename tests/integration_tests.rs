@@ -11,7 +11,7 @@ use knust::protocol::{IndividualAddress, RawGroupAddress};
 use knust::transport::BackoffConfig;
 use knust::{ConnectionConfig, ConnectionType, Knx, KnxError};
 use std::time::Duration;
-use tokio::time::timeout;
+use tokio::time;
 
 #[tokio::test]
 async fn builder_validates_the_selected_connection_mode() {
@@ -177,7 +177,7 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
     #[cfg(not(feature = "dpt"))]
     knx.send_telegram(&Telegram::group_write(address, vec![1]))
         .await?;
-    let received = timeout(Duration::from_secs(1), incoming.recv())
+    let received = time::timeout(Duration::from_secs(1), incoming.recv())
         .await
         .unwrap()
         .unwrap();
@@ -191,7 +191,7 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
         let switch = knx.group_address::<knust::protocol::dpt::DPTSwitch>(address)?;
         let mut updates = switch.subscribe()?;
         server.send(Telegram::group_write(address, vec![1])).await?;
-        let update = timeout(Duration::from_secs(1), updates.recv())
+        let update = time::timeout(Duration::from_secs(1), updates.recv())
             .await
             .unwrap()
             .unwrap()?;
@@ -237,7 +237,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     let knx = Knx::new(config).await?;
 
     // 1. Switch on the living room light's group address
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 2, 1)?,
@@ -252,7 +252,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     }
 
     // 2. Set brightness
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 2, 2)?,
@@ -269,7 +269,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     }
 
     // 3. Switch on the kitchen light's group address
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 3, 1)?,
@@ -325,7 +325,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         let knx_clone = knx.clone();
         let addr = *addr;
         tasks.push(tokio::spawn(async move {
-            timeout(
+            time::timeout(
                 Duration::from_secs(5),
                 knx_clone.send_telegram(&write_telegram(addr, vec![0x01])),
             )
@@ -349,7 +349,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         let knx_clone = knx.clone();
         let addr = *addr;
         brightness_tasks.push(tokio::spawn(async move {
-            timeout(
+            time::timeout(
                 Duration::from_secs(5),
                 knx_clone.send_telegram(&write_telegram(addr, vec![brightness])),
             )
@@ -411,7 +411,7 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     let mut updates = switch.subscribe()?;
 
     switch.write(true).await?;
-    let received = timeout(Duration::from_secs(1), incoming.recv())
+    let received = time::timeout(Duration::from_secs(1), incoming.recv())
         .await
         .unwrap()
         .unwrap();
@@ -422,7 +422,7 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     assert_eq!(received.payload, vec![1]);
 
     server.send(Telegram::group_write(address, vec![0])).await?;
-    let received = timeout(Duration::from_secs(1), updates.recv())
+    let received = time::timeout(Duration::from_secs(1), updates.recv())
         .await
         .unwrap()
         .unwrap()?;
@@ -446,7 +446,7 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
     };
 
     // This should fail to connect
-    let result = timeout(Duration::from_secs(5), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(5), Knx::new(config)).await;
 
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with invalid gateway"),
@@ -476,7 +476,7 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
     let knx = Knx::new(config).await?;
     let addr = RawGroupAddress::from_parts(1, 1, 1)?;
 
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(2),
         knx.send_telegram(&write_telegram(addr, vec![0x01])),
     )
@@ -514,7 +514,7 @@ async fn test_configuration_validation() {
     };
 
     // This should be handled gracefully
-    let result = timeout(Duration::from_secs(2), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(2), Knx::new(config)).await;
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with incomplete config"),
         Ok(Err(e)) => println!("✓ Expected error with incomplete config: {e}"),
@@ -542,7 +542,7 @@ async fn test_resource_cleanup() -> Result<(), KnxError> {
         let addr = RawGroupAddress::from_parts(1, 1, i + 1)?;
 
         // Simulate some operations
-        let _ = timeout(
+        let _ = time::timeout(
             Duration::from_millis(100),
             knx.send_telegram(&write_telegram(addr, vec![0x01])),
         )

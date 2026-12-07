@@ -1,7 +1,7 @@
 //! DPT 8.xxx - Signed 16-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 8.001 - Value 2 Byte Signed
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -67,8 +67,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Value2ByteSigned {
     type InnerType = i16;
-    fn new(value: i16) -> Self {
-        Self::new(value)
+    fn try_new(value: i16) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> i16 {
         self.value()

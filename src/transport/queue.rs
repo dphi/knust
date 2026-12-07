@@ -152,6 +152,7 @@ impl Default for QueueConfig {
 
 /// Queue statistics
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct QueueStats {
     /// Total telegrams enqueued
     pub total_enqueued: u64,

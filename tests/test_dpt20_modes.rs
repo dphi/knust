@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
 
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTChangeoverMode, DPTEnableHCStage, DptPayload, DptRegistry, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn modes_validate_and_round_trip_all_wire_values() {

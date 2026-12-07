@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use std::fmt;
 use std::time::Instant;
 
-use super::health::ConnectionHealth;
+use super::connection_health::ConnectionHealth;
 
 /// Trait for KNX/IP connections
 #[async_trait]
@@ -20,12 +20,15 @@ pub trait Connection: Send + Sync {
     async fn close(&self) -> Result<()>;
 
     /// Get current connection state
+    #[must_use]
     fn state(&self) -> TransportState;
 
     /// Get connection statistics
+    #[must_use]
     fn stats(&self) -> ConnectionStats;
 
     /// Capture health for this connection only.
+    #[must_use]
     fn health(&self) -> ConnectionHealth {
         ConnectionHealth::from_state_and_stats(self.state(), self.stats())
     }
@@ -39,11 +42,13 @@ pub trait Connection: Send + Sync {
     }
 
     /// Get reference to underlying concrete type (for downcasting)
+    #[must_use]
     fn as_any(&self) -> &dyn std::any::Any;
 }
 
 /// Connection state enumeration
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TransportState {
     /// Connection is being established
     Connecting,
@@ -75,6 +80,7 @@ impl fmt::Display for TransportState {
 
 /// Connection statistics
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct ConnectionStats {
     /// Number of frames sent
     pub frames_sent: u64,

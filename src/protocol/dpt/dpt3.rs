@@ -1,7 +1,25 @@
 //! DPT 3.xxx - Control values (4-bit)
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
+
+/// Direction of a relative brightness change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DimmingDirection {
+    /// Decrease brightness.
+    Decrease,
+    /// Increase brightness.
+    Increase,
+}
+
+/// Direction of a relative blinds movement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BlindsDirection {
+    /// Move the blinds up.
+    Up,
+    /// Move the blinds down.
+    Down,
+}
 
 /// DPT 3.007 - Control Dimming
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -10,10 +28,13 @@ pub struct ControlDimming {
 }
 
 impl ControlDimming {
+    /// Create a relative control value. A step code of zero stops movement;
+    /// codes 1 through 7 select progressively finer relative steps.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `step_code > 7`.
-    pub fn new(control: bool, step_code: u8) -> Result<Self> {
+    pub fn new(direction: DimmingDirection, step_code: u8) -> Result<Self> {
         if step_code > 7 {
             return Err(ProtocolError::DptError {
                 dpt_type: "3.007".to_string(),
@@ -21,7 +42,11 @@ impl ControlDimming {
             }
             .into());
         }
-        let control_bit = if control { 0x08 } else { 0x00 };
+        let control_bit = if direction == DimmingDirection::Increase {
+            0x08
+        } else {
+            0x00
+        };
         let step_code = step_code & 0x07;
         Ok(Self {
             data: [control_bit | step_code],
@@ -31,6 +56,16 @@ impl ControlDimming {
     #[must_use]
     pub fn control(&self) -> bool {
         (self.data[0] & 0x08) != 0
+    }
+
+    /// Return the direction represented by the control bit.
+    #[must_use]
+    pub fn direction(&self) -> DimmingDirection {
+        if self.control() {
+            DimmingDirection::Increase
+        } else {
+            DimmingDirection::Decrease
+        }
     }
 
     #[must_use]
@@ -83,10 +118,13 @@ pub struct ControlBlinds {
 }
 
 impl ControlBlinds {
+    /// Create a relative control value. A step code of zero stops movement;
+    /// codes 1 through 7 select progressively finer relative steps.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `step_code > 7`.
-    pub fn new(control: bool, step_code: u8) -> Result<Self> {
+    pub fn new(direction: BlindsDirection, step_code: u8) -> Result<Self> {
         if step_code > 7 {
             return Err(ProtocolError::DptError {
                 dpt_type: "3.008".to_string(),
@@ -94,7 +132,11 @@ impl ControlBlinds {
             }
             .into());
         }
-        let control_bit = if control { 0x08 } else { 0x00 };
+        let control_bit = if direction == BlindsDirection::Down {
+            0x08
+        } else {
+            0x00
+        };
         let step_code = step_code & 0x07;
         Ok(Self {
             data: [control_bit | step_code],
@@ -104,6 +146,16 @@ impl ControlBlinds {
     #[must_use]
     pub fn control(&self) -> bool {
         (self.data[0] & 0x08) != 0
+    }
+
+    /// Return the direction represented by the control bit.
+    #[must_use]
+    pub fn direction(&self) -> BlindsDirection {
+        if self.control() {
+            BlindsDirection::Down
+        } else {
+            BlindsDirection::Up
+        }
     }
 
     #[must_use]

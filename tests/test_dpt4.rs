@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
 
+use knust::protocol::dpt::dpt4::CharacterView;
 use knust::protocol::dpt::{
     CharacterAscii, CharacterLatin1, DPTCharacter, DPTCharacterLatin1, DptPayload, DptRegistry,
-    DptType, DptValue, DptView, WriteValue, dpt4::CharacterView,
+    DptType, DptValue, DptView, WriteValue,
 };
 
 #[test]
@@ -63,7 +64,7 @@ fn all_character_octets_decode_consistently() {
                 panic!("expected a character view");
             };
             let character: CharacterView<'_> = character;
-            assert_eq!(character.as_string(), expected);
+            assert_eq!(character.to_text(), expected);
             assert_eq!(view.raw().as_ptr(), raw.as_ptr());
             assert_eq!(view.formatted(dpt), expected);
             assert_eq!(DptPayload::from(view), DptPayload::String(expected.clone()));

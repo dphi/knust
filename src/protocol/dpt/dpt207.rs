@@ -158,18 +158,21 @@ actuator!(ActuatorPositionStatus,DPTStatusAct,105,"207.105","actuator_position_s
 actuator!(LightingActuatorStatus,DPTStatusLightingActuator,600,"207.600","lighting_actuator_status",lighting_level:Option<u8>,true,true,locked:1,forced:2,night_mode_active:3,staircase_lighting_function:4,dimming:5,local_override:6,failure:7);
 
 #[derive(Debug, Clone, Copy)]
-pub struct ActuatorView<'a>(pub(super) &'a [u8], pub(super) u16);
-impl<'a> ActuatorView<'a> {
+pub struct ActuatorView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) subtype: u16,
+}
+impl<'payload> ActuatorView<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> super::DptPayload {
-        decode_payload([self.0[0], self.0[1]], self.1).expect("validated actuator")
+        decode_payload([self.data[0], self.data[1]], self.subtype).expect("validated actuator")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

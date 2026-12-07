@@ -10,7 +10,7 @@ use std::env;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
-use tokio::time::{sleep, timeout};
+use tokio::time;
 
 use knust::application::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
@@ -195,10 +195,10 @@ async fn listen_for_packets(config: TestConfig) -> Result<(), Box<dyn std::error
     println!("----------------------------------------");
 
     // Listen for the specified duration
-    let listen_result = timeout(config.duration, async {
+    let listen_result = time::timeout(config.duration, async {
         // Keep the connection alive and process telegrams
         loop {
-            sleep(Duration::from_millis(100)).await;
+            time::sleep(Duration::from_millis(100)).await;
 
             // Check if we're still connected
             if !knx.is_connected() {
@@ -317,7 +317,7 @@ async fn test_gateway_packet_listener_mock() -> Result<(), Box<dyn std::error::E
     callback.call(&mock_telegram).await;
 
     // Give the callback time to execute
-    sleep(Duration::from_millis(50)).await;
+    time::sleep(Duration::from_millis(50)).await;
 
     // Verify the callback was invoked
     assert_eq!(packet_counter.load(Ordering::SeqCst), 1);

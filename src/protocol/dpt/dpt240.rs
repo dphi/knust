@@ -1,6 +1,7 @@
 //! DPT 240.800 combined blind position.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CombinedPosition {
@@ -38,7 +39,7 @@ impl CombinedPosition {
     }
 }
 impl std::fmt::Display for CombinedPosition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let p = |v: Option<u8>| v.map_or_else(|| "none".into(), |x| x.to_string());
         write!(f, "{},{}", p(self.height_position), p(self.slats_position))
     }
@@ -101,14 +102,14 @@ impl WriteValue<DPTCombinedPosition> for CombinedPosition {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct CombinedPositionView<'a>(pub(super) &'a [u8]);
-impl<'a> CombinedPositionView<'a> {
+pub struct CombinedPositionView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> CombinedPositionView<'payload> {
     #[must_use]
     pub fn value(&self) -> CombinedPosition {
         CombinedPosition::decode([self.0[0], self.0[1], self.0[2]])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

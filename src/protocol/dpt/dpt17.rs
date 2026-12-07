@@ -1,7 +1,7 @@
 //! DPT 17.xxx - Scene Number
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 17.001 - Scene Number
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -88,8 +88,8 @@ use super::DptInnerType;
 
 impl DptInnerType for SceneNumber {
     type InnerType = u8;
-    fn new(value: u8) -> Self {
-        SceneNumber::new(value).unwrap()
+    fn try_new(value: u8) -> Result<Self> {
+        SceneNumber::new(value)
     }
     fn into_inner(self) -> u8 {
         self.scene_number
@@ -106,5 +106,6 @@ dpt_alias!(
     SceneNumber,
     "scene_number",
     None,
-    None
+    None,
+    checked
 );

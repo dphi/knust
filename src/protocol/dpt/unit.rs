@@ -2,6 +2,7 @@ use std::fmt;
 
 /// All distinct unit types used in KNX datapoint types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Unit {
     // Electrical
     Ampere,

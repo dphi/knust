@@ -1,15 +1,18 @@
 //! APCI helpers for KNX application-layer group communication.
 //!
-// TODO: Only A_GroupValue_* services are implemented. Management APCI
-// services (individual address read/write, device descriptor read,
-// property/memory read-write, restart, etc.) don't exist — this crate
-// cannot act as an ETS-style commissioning/management client, only a
-// group-communication one.
 
 use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
 
+/// Selects how a group-value payload is encoded in the APCI data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PayloadEncoding {
+    /// Pack the low six bits of a one-byte payload into the APCI; longer payloads stay separate.
+    Compact,
+    /// Keep the payload in separate octets after the APCI.
+    Separate,
+}
 /// KNX group value APCI service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupValueService {
@@ -25,20 +28,20 @@ impl GroupValueService {
     /// Encode this group service into CEMI APCI/data bytes.
     ///
     /// Single-byte payloads use compact encoding. For octet DPTs, call
-    /// [`Self::encode_with_compact_payload`] with `false`.
+    /// [`Self::encode_with_payload_encoding`] with [`PayloadEncoding::Separate`].
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
-        self.encode_with_compact_payload(true)
+        self.encode_with_payload_encoding(PayloadEncoding::Compact)
     }
 
-    /// Encode with a separate payload octet when `compact` is false.
+    /// Encode with the selected payload layout.
     /// Compact encoding is only appropriate for DPT 1–3.
     #[must_use]
-    pub fn encode_with_compact_payload(&self, compact: bool) -> Vec<u8> {
+    pub fn encode_with_payload_encoding(&self, encoding: PayloadEncoding) -> Vec<u8> {
         let result = match self {
             Self::Read => vec![0x00],
-            Self::Response(payload) => encode_payload(0x40, payload, compact),
-            Self::Write(payload) => encode_payload(0x80, payload, compact),
+            Self::Response(payload) => encode_payload(0x40, payload, encoding),
+            Self::Write(payload) => encode_payload(0x80, payload, encoding),
         };
         log_protocol!(
             LogLevel::Trace,
@@ -113,8 +116,8 @@ impl GroupValueService {
     }
 }
 
-fn encode_payload(service_bits: u8, payload: &[u8], compact: bool) -> Vec<u8> {
-    if compact && payload.len() <= 1 {
+fn encode_payload(service_bits: u8, payload: &[u8], encoding: PayloadEncoding) -> Vec<u8> {
+    if encoding == PayloadEncoding::Compact && payload.len() <= 1 {
         vec![service_bits | (payload.first().copied().unwrap_or(0) & 0x3F)]
     } else {
         let mut apci_data = Vec::with_capacity(payload.len() + 1);
@@ -134,7 +137,7 @@ fn decode_payload(first_apci: u8, apci_data: &[u8]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::GroupValueService;
+    use super::{GroupValueService, PayloadEncoding};
 
     #[test]
     fn group_value_read_encodes_to_single_zero_apci() {
@@ -148,6 +151,29 @@ mod tests {
         assert_eq!(
             GroupValueService::decode(0x00, &encoded).unwrap(),
             GroupValueService::Write(vec![1])
+        );
+    }
+
+    #[test]
+    fn payload_encoding_selects_compact_or_separate_octets() {
+        let service = GroupValueService::Write(vec![0x21]);
+        assert_eq!(
+            service.encode_with_payload_encoding(PayloadEncoding::Compact),
+            [0xa1]
+        );
+        assert_eq!(
+            service.encode_with_payload_encoding(PayloadEncoding::Separate),
+            [0x80, 0x21]
+        );
+
+        let multi_byte = GroupValueService::Write(vec![0x21, 0x42]);
+        assert_eq!(
+            multi_byte.encode_with_payload_encoding(PayloadEncoding::Compact),
+            [0x80, 0x21, 0x42]
+        );
+        assert_eq!(
+            multi_byte.encode_with_payload_encoding(PayloadEncoding::Separate),
+            [0x80, 0x21, 0x42]
         );
     }
 

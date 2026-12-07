@@ -1,6 +1,7 @@
 //! DPT 25.1000 busy and NAK repetitions.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DoubleNibble {
@@ -30,7 +31,7 @@ impl DoubleNibble {
 }
 
 impl std::fmt::Display for DoubleNibble {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.busy, self.nak)
     }
 }
@@ -101,8 +102,8 @@ impl WriteValue<DPTDoubleNibble> for DoubleNibble {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct DoubleNibbleView<'a>(pub(super) &'a [u8]);
-impl<'a> DoubleNibbleView<'a> {
+pub struct DoubleNibbleView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> DoubleNibbleView<'payload> {
     #[must_use]
     pub fn value(&self) -> DoubleNibble {
         DoubleNibble {
@@ -111,7 +112,7 @@ impl<'a> DoubleNibbleView<'a> {
         }
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

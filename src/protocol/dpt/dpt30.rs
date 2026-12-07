@@ -1,6 +1,7 @@
 //! DPT 30.1010 channel activation.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ChannelActivation24 {
@@ -25,7 +26,7 @@ impl ChannelActivation24 {
     }
 }
 impl std::fmt::Display for ChannelActivation24 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         for value in self.channels {
             write!(f, "{}", u8::from(value))?;
         }
@@ -94,14 +95,14 @@ impl WriteValue<DPTChannelActivation24> for ChannelActivation24 {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ChannelActivation24View<'a>(pub(super) &'a [u8]);
-impl<'a> ChannelActivation24View<'a> {
+pub struct ChannelActivation24View<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ChannelActivation24View<'payload> {
     #[must_use]
     pub fn value(&self) -> ChannelActivation24 {
         ChannelActivation24::decode([self.0[0], self.0[1], self.0[2]])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -1,6 +1,7 @@
 //! DPT 245.600 DALI emergency converter test result.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterTestResult {
@@ -61,7 +62,7 @@ impl ConverterTestResult {
     }
 }
 impl std::fmt::Display for ConverterTestResult {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .partial_duration_test_charge_level
             .map_or_else(|| "none".into(), |v| v.to_string());
@@ -159,8 +160,8 @@ impl WriteValue<DPTConverterTestResult> for ConverterTestResult {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ConverterTestResultView<'a>(pub(super) &'a [u8]);
-impl<'a> ConverterTestResultView<'a> {
+pub struct ConverterTestResultView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ConverterTestResultView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -171,7 +172,7 @@ impl<'a> ConverterTestResultView<'a> {
             .expect("validated result")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use tokio::time::timeout;
+use tokio::time;
 
 use crate::protocol::address::IndividualAddress;
 use crate::transport::{BackoffConfig, ConnectionConfig, ConnectionType};
@@ -109,7 +109,7 @@ proptest! {
             let cancel_duration = Duration::from_millis(cancel_after_ms);
 
             // Test 1: Cancel during connect operation
-            let _connect_result = timeout(cancel_duration, knx.connect()).await;
+            let _connect_result = time::timeout(cancel_duration, knx.connect()).await;
 
             // Whether it completed or timed out, state should be consistent
             let state_after_connect = knx.state();
@@ -124,7 +124,7 @@ proptest! {
 
             // Test 2: Cancel during disconnect operation
             if state_after_connect == ConnectionState::Connected {
-                let _disconnect_result = timeout(cancel_duration, knx.disconnect()).await;
+                let _disconnect_result = time::timeout(cancel_duration, knx.disconnect()).await;
 
                 // State should be consistent after disconnect attempt
                 let state_after_disconnect = knx.state();
@@ -246,7 +246,7 @@ mod unit_tests {
         let knx = Knx::new(config).await.unwrap();
 
         // Cancel connect after very short time
-        let _result = timeout(Duration::from_millis(1), knx.connect()).await;
+        let _result = time::timeout(Duration::from_millis(1), knx.connect()).await;
 
         // Whether it completed or timed out, Knx should be in a valid state
         let state = knx.state();
@@ -357,8 +357,7 @@ mod unit_tests {
         switch.enqueue_write(DPTSwitch::new(false)).await.unwrap();
         assert_eq!(knx.telegram_queue_size().await, 2);
 
-        // String, checked against the bound DPT at runtime instead of at
-        // compile time — the only shape that can fail on bad input.
+        // Strings are parsed against the bound DPT at runtime.
         switch.enqueue_write("off").await.unwrap();
         assert_eq!(knx.telegram_queue_size().await, 3);
         assert!(switch.enqueue_write("banana").await.is_err());
@@ -449,7 +448,7 @@ mod unit_tests {
     #[cfg(feature = "ets")]
     #[tokio::test]
     async fn test_register_group_addresses_from_ets() {
-        use crate::config::parse_ets_csv;
+        use crate::config;
         use crate::protocol::address::RawGroupAddress;
         use crate::protocol::dpt::DptType;
 
@@ -468,7 +467,7 @@ mod unit_tests {
         let csv = "\"Group name\";\"Address\";\"DatapointType\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"DPST-9-1\"\n\
                    \"Hall Light\";\"1/2/4\";\"DPST-1-1\"\n";
-        let parsed = parse_ets_csv(csv).unwrap();
+        let parsed = config::parse_ets_csv(csv).unwrap();
         let temperature: RawGroupAddress = "1/2/3".parse().unwrap();
         let light: RawGroupAddress = "1/2/4".parse().unwrap();
         knx.register_group_address_dyn(temperature, DptType::Temperature)
@@ -482,6 +481,19 @@ mod unit_tests {
         );
         assert_eq!(knx.group_address_dpt(light), None);
 
+        // Conflicting duplicate addresses in an iterator leave the batch unchanged.
+        assert!(
+            knx.register_group_addresses_from_ets(parsed.iter().chain(conflicting.iter()))
+                .is_err()
+        );
+        assert_eq!(knx.group_address_dpt(light), None);
+
+        // Filtered iterators can register only part of an export.
+        knx.register_group_addresses_from_ets(
+            parsed.iter().filter(|(address, _)| **address == light),
+        )
+        .unwrap();
+        assert_eq!(knx.group_address_dpt(light), Some(DptType::Switch));
         knx.register_group_addresses_from_ets(&parsed).unwrap();
 
         assert_eq!(

@@ -1,9 +1,10 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     ColorTemperatureControl, ControlDimming, DPTColorTemperatureControl, DptPayload, DptRegistry,
     DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
@@ -39,7 +40,9 @@ fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
         assert!(registry.decode(number, &vec![0; len]).is_ok());
     }
     let value = ColorTemperatureControl {
-        color_temperature: Some(ControlDimming::new(true, 3).unwrap()),
+        color_temperature: Some(
+            ControlDimming::new(knust::protocol::dpt::DimmingDirection::Increase, 3).unwrap(),
+        ),
         brightness: None,
     };
     let typed = DPTColorTemperatureControl::new(value.clone());

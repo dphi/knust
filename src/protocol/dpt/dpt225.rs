@@ -2,12 +2,17 @@
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 
+/// Time period and percentage used by DPT 225 scaling values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ScalingTime {
+    /// Time period; encoding resolution depends on the DPT subtype.
     pub time_period: u32,
+    /// Scaling percentage; writes accept values from 1 through 100.
     pub percent: u8,
 }
+/// Value carried by the scaling-speed subtype, DPT 225.001.
 pub type ScalingSpeed = ScalingTime;
+/// Value carried by the scaling-step-time subtype, DPT 225.002.
 pub type ScalingStepTime = ScalingTime;
 fn bad() -> crate::error::KnxError {
     ProtocolError::DptError {
@@ -95,14 +100,17 @@ scaling_time!(DPTScalingSpeed, 1, "225.001", "scaling_speed");
 scaling_time!(DPTScalingStepTime, 2, "225.002", "scaling_step_time");
 
 #[derive(Debug, Clone, Copy)]
-pub struct ScalingTimeView<'a>(pub(super) &'a [u8], pub(super) u16);
-impl<'a> ScalingTimeView<'a> {
+pub struct ScalingTimeView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) subtype: u16,
+}
+impl<'payload> ScalingTimeView<'payload> {
     #[must_use]
     pub fn value(&self) -> ScalingTime {
-        ScalingTime::decode([self.0[0], self.0[1], self.0[2]], self.1)
+        ScalingTime::decode([self.data[0], self.data[1], self.data[2]], self.subtype)
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

@@ -10,6 +10,7 @@ use super::connection::{ConnectionStats, TransportState};
 /// produced it. Creating a snapshot never consults or combines other
 /// connections.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ConnectionHealth {
     /// Lifecycle state observed for the connection.
     pub state: TransportState,

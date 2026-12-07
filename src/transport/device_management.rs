@@ -10,12 +10,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::net::UdpSocket;
+#[cfg(feature = "secure")]
+use tokio::sync::{Mutex, RwLock};
+use tokio::time::Instant;
 
 #[cfg(feature = "secure")]
 use super::SecurityConfig;
 use super::frame_transport::{FrameTransport, TcpFrameTransport};
 use crate::error::{ProtocolError, Result, TransportError};
-use crate::protocol::cemi::{CemiPropertyInfoIndication, MessageCode};
+use crate::protocol::cemi::{CemiPropertyInfo, CemiPropertyInfoIndication, MessageCode};
 use crate::protocol::knxip::{
     ConnectRequest, ConnectResponse, ConnectionRequestInfo, ConnectionstateRequest,
     ConnectionstateResponse, DisconnectRequest, DisconnectResponse, Hpai, KnxIpFrame, ServiceType,
@@ -79,9 +82,9 @@ impl PlainManagementTransport {
 #[cfg(feature = "secure")]
 struct SecureManagementTransport {
     transport: Arc<PlainManagementTransport>,
-    session: Arc<tokio::sync::RwLock<SecureSession>>,
-    send_lock: Arc<tokio::sync::Mutex<()>>,
-    last_activity: Arc<tokio::sync::Mutex<tokio::time::Instant>>,
+    session: Arc<RwLock<SecureSession>>,
+    send_lock: Arc<Mutex<()>>,
+    last_activity: Arc<Mutex<Instant>>,
     activity_changed: Arc<tokio::sync::Notify>,
     keepalive_cancel: Option<tokio::sync::oneshot::Sender<()>>,
 }
@@ -95,9 +98,9 @@ impl SecureManagementTransport {
         interval: Duration,
     ) -> Self {
         let transport = Arc::new(transport);
-        let session = Arc::new(tokio::sync::RwLock::new(session));
-        let send_lock = Arc::new(tokio::sync::Mutex::new(()));
-        let last_activity = Arc::new(tokio::sync::Mutex::new(tokio::time::Instant::now()));
+        let session = Arc::new(RwLock::new(session));
+        let send_lock = Arc::new(Mutex::new(()));
+        let last_activity = Arc::new(Mutex::new(Instant::now()));
         let activity_changed = Arc::new(tokio::sync::Notify::new());
         let (cancel, mut cancelled) = tokio::sync::oneshot::channel();
         let task_transport = transport.clone();
@@ -113,7 +116,7 @@ impl SecureManagementTransport {
                 tokio::select! {
                     () = tokio::time::sleep_until(deadline) => {
                         let _guard = task_send_lock.lock().await;
-                        if tokio::time::Instant::now() < *task_activity.lock().await + interval {
+                        if Instant::now() < *task_activity.lock().await + interval {
                             continue;
                         }
                         let keepalive = KnxIpFrame::new(
@@ -127,7 +130,7 @@ impl SecureManagementTransport {
                         if task_transport.send(task_destination, &encrypted).await.is_err() {
                             break;
                         }
-                        *task_activity.lock().await = tokio::time::Instant::now();
+                        *task_activity.lock().await = Instant::now();
                         task_changed.notify_one();
                     }
                     () = task_changed.notified() => {}
@@ -149,7 +152,7 @@ impl SecureManagementTransport {
         let _guard = self.send_lock.lock().await;
         let encrypted = self.session.read().await.encrypt_frame(frame).await?;
         self.transport.send(destination, &encrypted).await?;
-        *self.last_activity.lock().await = tokio::time::Instant::now();
+        *self.last_activity.lock().await = Instant::now();
         self.activity_changed.notify_one();
         Ok(())
     }
@@ -167,7 +170,7 @@ impl SecureManagementTransport {
                 .decrypt_frame(&frame.serialize())
                 .await?;
             let frame = KnxIpFrame::parse(&plain)?;
-            *self.last_activity.lock().await = tokio::time::Instant::now();
+            *self.last_activity.lock().await = Instant::now();
             self.activity_changed.notify_one();
             return Ok((frame, source));
         }
@@ -291,7 +294,9 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a socket error if binding or communication fails, a timeout if
+    /// no connection response arrives, or a protocol/connection error if the
+    /// gateway returns a malformed or rejected response.
     pub async fn connect(
         gateway: SocketAddr,
         local: SocketAddr,
@@ -331,7 +336,8 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a socket, timeout, protocol, or connection error if setup fails,
+    /// or a security error if session authentication fails.
     pub async fn connect_secure(
         gateway: SocketAddr,
         local: SocketAddr,
@@ -379,7 +385,9 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a connection or socket error if TCP setup or communication
+    /// fails, a timeout if no response arrives, or a protocol/connection error
+    /// for a malformed or rejected response.
     pub async fn connect_tcp(gateway: SocketAddr, timeout: Duration) -> Result<Self> {
         let (transport, _) = TcpFrameTransport::connect(gateway, timeout).await?;
         let hpai = Hpai::new_tcp_route_back();
@@ -399,7 +407,8 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a connection, socket, timeout, or protocol error if setup fails,
+    /// or a security error if session authentication fails.
     pub async fn connect_tcp_secure(
         gateway: SocketAddr,
         security: &SecurityConfig,
@@ -498,7 +507,10 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an empty request,
+    /// [`TransportError::ConnectionClosed`] for a closed channel, or
+    /// [`TransportError::Timeout`] if acknowledgement or response waits expire.
+    /// Transport and protocol errors from sending or receiving are propagated.
     pub async fn request_cemi(
         &mut self,
         cemi: &[u8],
@@ -518,10 +530,12 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a property-header validation error, a channel, transport, or
+    /// timeout error, or [`TransportError::InvalidConfiguration`] when the
+    /// device returns a cEMI property error.
     pub async fn read_property(
         &mut self,
-        property: crate::protocol::cemi::CemiPropertyInfo,
+        property: CemiPropertyInfo,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
         use crate::protocol::cemi::{CemiPropertyReadRequest, CemiPropertyReadResponse};
@@ -552,10 +566,12 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a property-request validation error, a channel, transport, or
+    /// timeout error, or [`TransportError::InvalidConfiguration`] when the
+    /// device returns a cEMI property error.
     pub async fn write_property(
         &mut self,
-        property: crate::protocol::cemi::CemiPropertyInfo,
+        property: CemiPropertyInfo,
         data: &[u8],
         timeout: Duration,
     ) -> Result<()> {
@@ -616,7 +632,7 @@ impl DeviceManagementConnection {
 
         for _ in 0..=3 {
             self.transport.send(self.data_endpoint, &frame).await?;
-            let deadline = tokio::time::Instant::now() + timeout;
+            let deadline = Instant::now() + timeout;
             loop {
                 let event =
                     match tokio::time::timeout_at(deadline, self.next_event(expected_response))
@@ -656,7 +672,7 @@ impl DeviceManagementConnection {
             return Ok(response);
         }
 
-        let deadline = tokio::time::Instant::now() + timeout;
+        let deadline = Instant::now() + timeout;
         loop {
             match tokio::time::timeout_at(deadline, self.next_event(expected_response)).await {
                 Ok(Ok(DeviceManagementEvent::Response(raw_cemi))) if matches(&raw_cemi) => {
@@ -688,7 +704,9 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`TransportError::ConnectionClosed`] for a closed channel or
+    /// [`TransportError::Timeout`] if no indication arrives before the deadline.
+    /// Transport and protocol errors from receiving are propagated.
     pub async fn receive_property_info_indication(
         &mut self,
         timeout: Duration,
@@ -699,7 +717,7 @@ impl DeviceManagementConnection {
         if self.closed {
             return Err(TransportError::ConnectionClosed.into());
         }
-        let deadline = tokio::time::Instant::now() + timeout;
+        let deadline = Instant::now() + timeout;
         loop {
             match tokio::time::timeout_at(deadline, self.next_event(MessageCode::MPropInfoInd))
                 .await
@@ -725,7 +743,9 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`TransportError::ConnectionClosed`] for a closed or rejected
+    /// channel, [`TransportError::Timeout`] if no response arrives, or a
+    /// transport or protocol error if communication or parsing fails.
     pub async fn heartbeat(&mut self, timeout: Duration) -> Result<()> {
         if self.closed {
             return Err(TransportError::ConnectionClosed.into());
@@ -738,7 +758,7 @@ impl DeviceManagementConnection {
                     .serialize(),
             )
             .await?;
-        let deadline = tokio::time::Instant::now() + timeout;
+        let deadline = Instant::now() + timeout;
         loop {
             let (frame, source) = tokio::time::timeout_at(deadline, self.transport.receive())
                 .await
@@ -765,7 +785,9 @@ impl DeviceManagementConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`TransportError::ConnectionClosed`] if the gateway rejects
+    /// the disconnect, [`TransportError::Timeout`] if no response arrives, or
+    /// a transport or protocol error if communication or parsing fails.
     pub async fn disconnect(&mut self, timeout: Duration) -> Result<()> {
         if self.closed {
             return Ok(());
@@ -777,7 +799,7 @@ impl DeviceManagementConnection {
                 &KnxIpFrame::new(ServiceType::DisconnectRequest, request.serialize()).serialize(),
             )
             .await?;
-        let deadline = tokio::time::Instant::now() + timeout;
+        let deadline = Instant::now() + timeout;
         loop {
             let (frame, source) = tokio::time::timeout_at(deadline, self.transport.receive())
                 .await
@@ -874,10 +896,7 @@ enum DeviceManagementEvent {
     Ignored,
 }
 
-fn same_property(
-    left: crate::protocol::cemi::CemiPropertyInfo,
-    right: crate::protocol::cemi::CemiPropertyInfo,
-) -> bool {
+fn same_property(left: CemiPropertyInfo, right: CemiPropertyInfo) -> bool {
     left.object_type == right.object_type
         && left.object_instance == right.object_instance
         && left.property_id == right.property_id
@@ -913,7 +932,7 @@ async fn receive_udp_frame(socket: &UdpSocket) -> Result<(KnxIpFrame, SocketAddr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::time::timeout;
+    use tokio::time;
 
     #[tokio::test]
     async fn udp_receive_keeps_the_full_datagram_with_a_small_future() {
@@ -928,7 +947,7 @@ mod tests {
 
         let receive = receive_udp_frame(&socket);
         assert!(std::mem::size_of_val(&receive) < 4096);
-        let (received, source) = timeout(Duration::from_secs(1), receive)
+        let (received, source) = time::timeout(Duration::from_secs(1), receive)
             .await
             .unwrap()
             .unwrap();
@@ -947,10 +966,11 @@ mod tests {
         let gateway = server.local_addr().unwrap();
         let server_task = tokio::spawn(async move {
             let mut buffer = [0; 2048];
-            let (length, client) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
-                .await
-                .unwrap()
-                .unwrap();
+            let (length, client) =
+                time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+                    .await
+                    .unwrap()
+                    .unwrap();
             let frame = KnxIpFrame::parse(&buffer[..length]).unwrap();
             assert_eq!(frame.header.service_type, ServiceType::ConnectRequest);
             let request = ConnectRequest::parse(&frame.body).unwrap();
@@ -978,10 +998,11 @@ mod tests {
                 number_of_elements: 1,
                 start_index: 1,
             };
-            let (length, client) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
-                .await
-                .unwrap()
-                .unwrap();
+            let (length, client) =
+                time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+                    .await
+                    .unwrap()
+                    .unwrap();
             let frame = KnxIpFrame::parse(&buffer[..length]).unwrap();
             assert_eq!(
                 frame.header.service_type,
@@ -1008,10 +1029,11 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let (length, client) = timeout(Duration::from_secs(4), server.recv_from(&mut buffer))
-                .await
-                .unwrap()
-                .unwrap();
+            let (length, client) =
+                time::timeout(Duration::from_secs(4), server.recv_from(&mut buffer))
+                    .await
+                    .unwrap()
+                    .unwrap();
             let frame = KnxIpFrame::parse(&buffer[..length]).unwrap();
             assert_eq!(
                 frame.header.service_type,
@@ -1053,7 +1075,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let (length, _) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            let (length, _) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
                 .await
                 .unwrap()
                 .unwrap();
@@ -1082,7 +1104,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let (length, _) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            let (length, _) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
                 .await
                 .unwrap()
                 .unwrap();
@@ -1098,10 +1120,11 @@ mod tests {
                 1
             );
 
-            let (length, client) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
-                .await
-                .unwrap()
-                .unwrap();
+            let (length, client) =
+                time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+                    .await
+                    .unwrap()
+                    .unwrap();
             let frame = KnxIpFrame::parse(&buffer[..length]).unwrap();
             assert_eq!(
                 frame.header.service_type,
@@ -1141,7 +1164,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let (length, _) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            let (length, _) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
                 .await
                 .unwrap()
                 .unwrap();
@@ -1157,10 +1180,11 @@ mod tests {
                 2
             );
 
-            let (length, client) = timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
-                .await
-                .unwrap()
-                .unwrap();
+            let (length, client) =
+                time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+                    .await
+                    .unwrap()
+                    .unwrap();
             let frame = KnxIpFrame::parse(&buffer[..length]).unwrap();
             assert_eq!(frame.header.service_type, ServiceType::DisconnectRequest);
             let request = DisconnectRequest::parse(&frame.body).unwrap();
@@ -1224,13 +1248,13 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let gateway = listener.local_addr().unwrap();
         let server_task = tokio::spawn(async move {
-            let (stream, _) = timeout(Duration::from_secs(2), listener.accept())
+            let (stream, _) = time::timeout(Duration::from_secs(2), listener.accept())
                 .await
                 .unwrap()
                 .unwrap();
             let transport = TcpFrameTransport::from_accepted_stream(stream);
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1267,7 +1291,7 @@ mod tests {
                 start_index: 1,
             };
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1315,7 +1339,7 @@ mod tests {
                 .unwrap();
 
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1331,7 +1355,7 @@ mod tests {
             );
 
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1369,7 +1393,7 @@ mod tests {
                 .await
                 .unwrap();
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1381,7 +1405,7 @@ mod tests {
             );
 
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1403,7 +1427,7 @@ mod tests {
                 .unwrap();
 
             let frame = KnxIpFrame::parse(
-                &timeout(Duration::from_secs(2), transport.recv_frame())
+                &time::timeout(Duration::from_secs(2), transport.recv_frame())
                     .await
                     .unwrap()
                     .unwrap(),
@@ -1462,7 +1486,7 @@ mod tests {
                 transport: &PlainManagementTransport,
                 session: &SecureSession,
             ) -> (KnxIpFrame, Option<SocketAddr>) {
-                let (wrapper, source) = timeout(Duration::from_secs(3), transport.receive())
+                let (wrapper, source) = time::timeout(Duration::from_secs(3), transport.receive())
                     .await
                     .unwrap()
                     .unwrap();
@@ -1483,7 +1507,7 @@ mod tests {
                 transport.send(peer, &encrypted).await.unwrap();
             }
 
-            let (frame, source) = timeout(Duration::from_secs(3), transport.receive())
+            let (frame, source) = time::timeout(Duration::from_secs(3), transport.receive())
                 .await
                 .unwrap()
                 .unwrap();
@@ -1653,7 +1677,7 @@ mod tests {
                 let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let gateway = listener.local_addr().unwrap();
                 let task = tokio::spawn(async move {
-                    let (stream, _) = timeout(Duration::from_secs(3), listener.accept())
+                    let (stream, _) = time::timeout(Duration::from_secs(3), listener.accept())
                         .await
                         .unwrap()
                         .unwrap();

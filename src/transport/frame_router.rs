@@ -69,7 +69,10 @@ impl FrameRouter {
         sequence: Option<u8>,
     ) -> oneshot::Receiver<KnxIpFrame> {
         let (tx, rx) = oneshot::channel();
-        let mut waiters = self.waiters.lock().unwrap();
+        let mut waiters = self
+            .waiters
+            .lock()
+            .expect("frame router waiters lock poisoned");
         let queue = waiters.entry(service as u16).or_default();
         queue.retain(|waiter| !waiter.tx.is_closed());
         queue.push(Waiter {
@@ -87,7 +90,7 @@ impl FrameRouter {
     ///
     /// Panics if the internal lock is poisoned.
     pub fn dispatch(&self, mut frame: KnxIpFrame) -> Option<KnxIpFrame> {
-        let key = frame.header.service_type as u16;
+        let key = u16::from(frame.header.service_type);
         let (channel, sequence) = match frame.header.service_type {
             ServiceType::TunnellingAck | ServiceType::DeviceConfigurationAck
                 if frame.body.len() == 4 && frame.body[0] == 4 =>
@@ -101,7 +104,10 @@ impl FrameRouter {
             }
             _ => (None, None),
         };
-        let mut waiters = self.waiters.lock().unwrap();
+        let mut waiters = self
+            .waiters
+            .lock()
+            .expect("frame router waiters lock poisoned");
         if let Some(queue) = waiters.get_mut(&key) {
             queue.retain(|waiter| !waiter.tx.is_closed());
             while let Some(index) = queue.iter().position(|waiter| {
@@ -216,7 +222,12 @@ mod tests {
         drop(router.register_channel_response(ServiceType::ConnectionstateResponse, 7));
         let mut rx = router.register_channel_response(ServiceType::ConnectionstateResponse, 7);
         assert_eq!(
-            router.waiters.lock().unwrap()[&(ServiceType::ConnectionstateResponse as u16)].len(),
+            router
+                .waiters
+                .lock()
+                .expect("frame router waiters lock poisoned")
+                [&(u16::from(ServiceType::ConnectionstateResponse))]
+                .len(),
             1
         );
         assert!(

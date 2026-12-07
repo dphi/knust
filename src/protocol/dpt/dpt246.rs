@@ -1,6 +1,7 @@
 //! DPT 246.600 DALI emergency battery information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BatteryInfo {
@@ -38,7 +39,7 @@ impl BatteryInfo {
     }
 }
 impl std::fmt::Display for BatteryInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .charge_level
             .map_or_else(|| "none".into(), |v| v.to_string());
@@ -115,10 +116,10 @@ impl WriteValue<DPTBatteryInfo> for BatteryInfo {
 
 /// Borrowed DPT 246.600 battery information.
 #[derive(Debug, Clone, Copy)]
-pub struct BatteryInfoView<'a>(&'a [u8; 2]);
+pub struct BatteryInfoView<'payload>(&'payload [u8; 2]);
 
-impl<'a> BatteryInfoView<'a> {
-    pub(super) fn from_bytes(bytes: &'a [u8]) -> Result<Self> {
+impl<'payload> BatteryInfoView<'payload> {
+    pub(super) fn from_bytes(bytes: &'payload [u8]) -> Result<Self> {
         Ok(Self(bytes.try_into().map_err(|_| bad())?))
     }
 
@@ -128,7 +129,7 @@ impl<'a> BatteryInfoView<'a> {
     }
 
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

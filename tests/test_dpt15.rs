@@ -1,6 +1,7 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{AccessData, DPTAccessData, DptPayload, DptRegistry, DptType, DptValue};
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn access_data_encodes_decimal_digits_and_validates() {

@@ -7,9 +7,9 @@
 #[cfg(test)]
 use std::net::{IpAddr, SocketAddr};
 #[cfg(test)]
-use std::str::FromStr;
-#[cfg(test)]
 use std::sync::Once;
+#[cfg(test)]
+use std::time::Duration;
 #[cfg(test)]
 use tokio::process::Command;
 
@@ -53,6 +53,8 @@ impl Default for TestConfig {
 impl TestConfig {
     /// Load test configuration from .env.test file
     pub fn load() -> Self {
+        use std::str::FromStr;
+
         INIT.call_once(|| {
             // Try to load .env.test file, ignore if it doesn't exist
             let _ = dotenvy::from_filename(".env.test");
@@ -134,8 +136,8 @@ impl TestConfig {
 
     /// Get test timeout duration
     #[must_use]
-    pub fn test_timeout(&self) -> std::time::Duration {
-        std::time::Duration::from_millis(self.test_timeout_ms)
+    pub fn test_timeout(&self) -> Duration {
+        Duration::from_millis(self.test_timeout_ms)
     }
 
     /// Check if the gateway is reachable via ping

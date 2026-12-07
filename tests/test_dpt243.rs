@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTColorXYYTransition, DptPayload, DptRegistry, DptType, DptValue, XYYColorTransition,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn xyy_transition_validity_rounding_and_bounds() {

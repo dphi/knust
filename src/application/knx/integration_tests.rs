@@ -1,15 +1,28 @@
-use super::*;
-use crate::application::callbacks::{ConnectionState, TelegramFilter};
-use crate::protocol::{
-    GroupValueService,
-    address::{Address, IndividualAddress, MainGroup, MiddleGroup, RawGroupAddress},
-    cemi::{CemiFrame, MessageCode},
-    telegram::{Direction, Priority, Telegram, TelegramType},
+use super::Knx;
+#[cfg(feature = "dpt")]
+use crate::application::callbacks::TelegramCallbackFn;
+use crate::application::callbacks::{ConnectionState, OutgoingTelegrams, TelegramFilter};
+#[cfg(feature = "server")]
+use crate::application::{
+    P2pAcknowledgement, ProgrammingMode, ProgrammingResponders, WriteVerification,
 };
+#[cfg(feature = "server")]
+use crate::error::KnxError;
+use crate::protocol::GroupValueService;
+use crate::protocol::address::{
+    Address, IndividualAddress, MainGroup, MiddleGroup, RawGroupAddress,
+};
+use crate::protocol::cemi::{CemiFrame, MessageCode};
+use crate::protocol::telegram::{Direction, Priority, Telegram, TelegramType};
 use crate::transport::ConnectionType;
+#[cfg(feature = "secure")]
+use crate::transport::RoutingConnection;
+use crate::transport::{Connection, Tunnel};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use tokio::time::{Duration, sleep};
+#[cfg(feature = "secure")]
+use tokio::sync::{RwLock, mpsc};
+use tokio::time::{self, Duration};
 
 /// Telegram callback that sleeps past the callback timeout, used to test
 /// error handling in `test_knx_callback_error_handling_integration`.
@@ -26,8 +39,10 @@ impl crate::application::callbacks::TelegramCallbackFn for SlowCallback {
     }
 }
 
+#[cfg(any(feature = "server", feature = "secure"))]
 struct LoopbackCallback(tokio::sync::mpsc::Sender<Telegram>);
 
+#[cfg(any(feature = "server", feature = "secure"))]
 #[async_trait::async_trait]
 impl crate::application::callbacks::TelegramCallbackFn for LoopbackCallback {
     async fn call(&self, telegram: &Telegram) {
@@ -126,7 +141,11 @@ async fn tunnel_server_loopback_round_trips_group_telegrams() {
 
     let (tx, mut rx) = tokio::sync::mpsc::channel(1);
     let callback = knx
-        .register_telegram_callback_filtered(LoopbackCallback(tx), TelegramFilter::default(), false)
+        .register_telegram_callback_filtered(
+            LoopbackCallback(tx),
+            TelegramFilter::default(),
+            OutgoingTelegrams::Exclude,
+        )
         .await;
     let mut received = Telegram::group_write(group, vec![9]);
     received.source = device_address;
@@ -207,7 +226,7 @@ async fn individual_request_matches_device_and_response_service() {
 async fn connectionless_p2p_collects_replies_alongside_a_connected_session() {
     use crate::protocol::TpciFrame;
     use crate::transport::TunnelServer;
-    use tokio::time::{Instant, timeout};
+    use tokio::time::Instant;
 
     let client_address = IndividualAddress::new(1, 1, 10);
     let device_address = IndividualAddress::new(1, 1, 11);
@@ -226,7 +245,7 @@ async fn connectionless_p2p_collects_replies_alongside_a_connected_session() {
     let mut traffic = server.subscribe();
 
     let mut connected = knx.connect_p2p(device_address).await.unwrap();
-    let connect = timeout(Duration::from_secs(2), traffic.recv())
+    let connect = time::timeout(Duration::from_secs(2), traffic.recv())
         .await
         .unwrap()
         .unwrap();
@@ -244,7 +263,7 @@ async fn connectionless_p2p_collects_replies_alongside_a_connected_session() {
     knx.test_notify_telegram_received(&reply(vec![0x03, 0x40, 0, 0]))
         .await;
     session.send(vec![0x03, 0x00]).await.unwrap();
-    let request = timeout(Duration::from_secs(2), traffic.recv())
+    let request = time::timeout(Duration::from_secs(2), traffic.recv())
         .await
         .unwrap()
         .unwrap();
@@ -277,7 +296,7 @@ async fn connectionless_p2p_collects_replies_alongside_a_connected_session() {
             .unwrap(),
         [0x03, 0x40, 0x03, 0x00],
     );
-    let ack = timeout(Duration::from_secs(2), traffic.recv())
+    let ack = time::timeout(Duration::from_secs(2), traffic.recv())
         .await
         .unwrap()
         .unwrap();
@@ -525,7 +544,10 @@ async fn programming_mode_address_scan_collects_broadcast_responses() {
     let knx_for_scan = knx.clone();
     let scan = tokio::spawn(async move {
         knx_for_scan
-            .read_individual_addresses_in_programming_mode(Duration::from_secs(2), false)
+            .read_individual_addresses_in_programming_mode(
+                Duration::from_secs(2),
+                ProgrammingResponders::All,
+            )
             .await
     });
     let request = tokio::time::timeout(Duration::from_secs(2), traffic.recv())
@@ -624,7 +646,10 @@ async fn programming_mode_address_scan_collects_broadcast_responses() {
     let knx_for_scan = knx.clone();
     let strict_scan = tokio::spawn(async move {
         knx_for_scan
-            .read_individual_addresses_in_programming_mode(Duration::from_secs(10), true)
+            .read_individual_addresses_in_programming_mode(
+                Duration::from_secs(10),
+                ProgrammingResponders::RequireUnique,
+            )
             .await
     });
     let _request = tokio::time::timeout(Duration::from_secs(2), traffic.recv())
@@ -808,11 +833,18 @@ async fn programming_mode_property_switch_verifies_over_knust_loopback() {
     let mut p2p = connect.await.unwrap().unwrap();
 
     let switching = tokio::spawn(async move {
-        for (verify, expected_success) in
-            [(true, true), (true, false), (false, true), (false, false)]
-        {
+        for (verify, expected_success) in [
+            (WriteVerification::Verify, true),
+            (WriteVerification::Verify, false),
+            (WriteVerification::Skip, true),
+            (WriteVerification::Skip, false),
+        ] {
             let result = p2p
-                .switch_programming_mode_property(true, verify, Duration::from_secs(2))
+                .switch_programming_mode_property(
+                    ProgrammingMode::Enabled,
+                    verify,
+                    Duration::from_secs(2),
+                )
                 .await;
             assert_eq!(result.is_ok(), expected_success);
         }
@@ -880,12 +912,10 @@ async fn programming_mode_property_switch_verifies_over_knust_loopback() {
 #[cfg(feature = "server")]
 #[tokio::test]
 async fn programming_mode_selects_mask_and_rejects_unknown_over_loopback() {
-    use crate::protocol::{
-        TpciFrame,
-        management::{
-            DeviceDescriptorResponse, MemoryRead, MemoryResponse, PropertyValueResponse,
-            PropertyValueWrite,
-        },
+    use crate::protocol::TpciFrame;
+    use crate::protocol::management::{
+        DeviceDescriptorResponse, MemoryRead, MemoryResponse, PropertyValueResponse,
+        PropertyValueWrite,
     };
     use crate::transport::TunnelServer;
     let client_address = IndividualAddress::new(1, 1, 34);
@@ -908,7 +938,12 @@ async fn programming_mode_selects_mask_and_rejects_unknown_over_loopback() {
         let client = knx.clone();
         let task = tokio::spawn(async move {
             client
-                .switch_programming_mode(device_address, true, false, Duration::from_secs(2))
+                .switch_programming_mode(
+                    device_address,
+                    ProgrammingMode::Enabled,
+                    WriteVerification::Skip,
+                    Duration::from_secs(2),
+                )
                 .await
         });
         let connect = tokio::time::timeout(Duration::from_secs(2), traffic.recv())
@@ -1073,10 +1108,8 @@ async fn basic_restart_is_sent_without_waiting_for_device_ack() {
 #[cfg(feature = "server")]
 #[tokio::test]
 async fn programming_mode_memory_switch_verifies_over_knust_loopback() {
-    use crate::protocol::{
-        TpciFrame,
-        management::{MemoryRead, MemoryResponse, MemoryWrite},
-    };
+    use crate::protocol::TpciFrame;
+    use crate::protocol::management::{MemoryRead, MemoryResponse, MemoryWrite};
     use crate::transport::TunnelServer;
 
     let client_address = IndividualAddress::new(1, 1, 30);
@@ -1104,12 +1137,24 @@ async fn programming_mode_memory_switch_verifies_over_knust_loopback() {
     let mut p2p = connect.await.unwrap().unwrap();
 
     let switching = tokio::spawn(async move {
-        p2p.switch_programming_mode_memory(true, true, Duration::from_secs(2))
-            .await?;
-        p2p.switch_programming_mode_memory(true, true, Duration::from_secs(2))
-            .await?;
-        p2p.switch_programming_mode_memory(false, true, Duration::from_secs(2))
-            .await?;
+        p2p.switch_programming_mode_memory(
+            ProgrammingMode::Enabled,
+            WriteVerification::Verify,
+            Duration::from_secs(2),
+        )
+        .await?;
+        p2p.switch_programming_mode_memory(
+            ProgrammingMode::Enabled,
+            WriteVerification::Verify,
+            Duration::from_secs(2),
+        )
+        .await?;
+        p2p.switch_programming_mode_memory(
+            ProgrammingMode::Disabled,
+            WriteVerification::Verify,
+            Duration::from_secs(2),
+        )
+        .await?;
         Ok::<_, KnxError>(p2p)
     });
     let mut value = 0x2a;
@@ -1304,7 +1349,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     assert_eq!(duplicate_ack.tpci, TpciFrame::Ack { sequence: 0 }.encode());
 
     let send_next = tokio::spawn(async move {
-        p2p.send_data(vec![0x02, 0xC8, 0x20], true).await?;
+        p2p.send_data(vec![0x02, 0xC8, 0x20], P2pAcknowledgement::Wait)
+            .await?;
         Ok::<_, KnxError>(p2p)
     });
     let next_data = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
@@ -2150,14 +2196,26 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     assert!(
-        p2p.write_memory_range(0xFFFF, &[1, 2], 15, false, Duration::from_secs(2),)
-            .await
-            .is_err()
+        p2p.write_memory_range(
+            0xFFFF,
+            &[1, 2],
+            15,
+            WriteVerification::Skip,
+            Duration::from_secs(2),
+        )
+        .await
+        .is_err()
     );
     assert!(
-        p2p.write_user_memory_range(0x0F_FFFF, &[1, 2], 15, false, Duration::from_secs(2),)
-            .await
-            .is_err()
+        p2p.write_user_memory_range(
+            0x0F_FFFF,
+            &[1, 2],
+            15,
+            WriteVerification::Skip,
+            Duration::from_secs(2),
+        )
+        .await
+        .is_err()
     );
     assert!(
         tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
@@ -2170,7 +2228,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             0xABC00,
             &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
             15,
-            false,
+            WriteVerification::Skip,
             Duration::from_secs(2),
         )
         .await?;
@@ -2221,7 +2279,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
                 0x2000,
                 &(1..=18).collect::<Vec<u8>>(),
                 10,
-                true,
+                WriteVerification::Verify,
                 Duration::from_secs(2),
             )
             .await;
@@ -2958,7 +3016,6 @@ async fn data_secure_routing_drops_replayed_group_writes() {
     use crate::protocol::knxip::KnxIpFrame;
     use crate::security::{KeyRing, SecurityKey};
     use std::net::Ipv4Addr;
-    use tokio::time::timeout;
 
     let local = Ipv4Addr::LOCALHOST;
     let address: RawGroupAddress = "13/7/226".parse().unwrap();
@@ -2996,7 +3053,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
         .register_telegram_callback_filtered(
             LoopbackCallback(events),
             TelegramFilter::GroupAddresses(vec![address, ordinary]),
-            false,
+            OutgoingTelegrams::Exclude,
         )
         .await;
     for knx in [&sender, &receiver] {
@@ -3006,7 +3063,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
 
     let switch = sender.group_address::<DPTSwitch>(address).unwrap();
     switch.write(true).await.unwrap();
-    let secured = timeout(Duration::from_secs(2), async {
+    let secured = time::timeout(Duration::from_secs(2), async {
         loop {
             let datagram = observer.recv().await.unwrap();
             let frame = KnxIpFrame::parse(&datagram).unwrap();
@@ -3019,7 +3076,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
     })
     .await
     .unwrap();
-    let first = timeout(Duration::from_secs(2), callbacks.recv())
+    let first = time::timeout(Duration::from_secs(2), callbacks.recv())
         .await
         .unwrap()
         .unwrap();
@@ -3029,7 +3086,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
     receiver.set_data_secure_keyring(keys()).await;
     observer.send(&secured).await.unwrap();
     assert!(
-        timeout(Duration::from_millis(100), callbacks.recv())
+        time::timeout(Duration::from_millis(100), callbacks.recv())
             .await
             .is_err()
     );
@@ -3047,7 +3104,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
             .unwrap();
     }
     assert_eq!(
-        timeout(Duration::from_secs(2), callbacks.recv())
+        time::timeout(Duration::from_secs(2), callbacks.recv())
             .await
             .unwrap()
             .unwrap()
@@ -3056,7 +3113,7 @@ async fn data_secure_routing_drops_replayed_group_writes() {
     );
 
     switch.write(false).await.unwrap();
-    let next = timeout(Duration::from_secs(2), callbacks.recv())
+    let next = time::timeout(Duration::from_secs(2), callbacks.recv())
         .await
         .unwrap()
         .unwrap();
@@ -3186,7 +3243,7 @@ async fn test_knx_telegram_callback_integration() {
     knx.test_notify_telegram_received(&telegram).await;
 
     // Give async tasks time to complete
-    sleep(Duration::from_millis(50)).await;
+    time::sleep(Duration::from_millis(50)).await;
 
     // Verify callback was invoked
     assert_eq!(callback_counter.load(Ordering::SeqCst), 1);
@@ -3246,7 +3303,7 @@ async fn test_incoming_telegram_for_unregistered_address_is_safe() {
     // unregistered destination changes nothing about receiving it.
     knx.test_notify_telegram_received(&telegram_for_unregistered)
         .await;
-    sleep(Duration::from_millis(50)).await;
+    time::sleep(Duration::from_millis(50)).await;
     assert_eq!(callback_counter.load(Ordering::SeqCst), 1);
 
     // The generic decode path fails soft instead of panicking.
@@ -3353,7 +3410,7 @@ async fn incoming_group_value_clears_staleness_and_caches_value() {
     );
 
     // Once the TTL elapses again, it's back to stale.
-    sleep(Duration::from_millis(30)).await;
+    time::sleep(Duration::from_millis(30)).await;
     assert!(
         knx.group_registry
             .next_stale(std::time::Instant::now())
@@ -3404,7 +3461,7 @@ async fn read_responder_answers_reads_only_once_it_has_a_value() {
             value: true,
         },
         TelegramFilter::GroupAddresses(vec![address]),
-        false,
+        OutgoingTelegrams::Exclude,
     )
     .await;
 
@@ -3476,7 +3533,7 @@ async fn read_responder_ignores_reads_that_arrived_too_late() {
             knx: knx.clone(),
         },
         TelegramFilter::GroupAddresses(vec![address]),
-        false,
+        OutgoingTelegrams::Exclude,
     )
     .await;
 
@@ -3543,7 +3600,7 @@ async fn test_knx_connection_callback_integration() {
         .await;
 
     // Give async tasks time to complete
-    sleep(Duration::from_millis(50)).await;
+    time::sleep(Duration::from_millis(50)).await;
 
     // Verify callbacks were invoked
     assert_eq!(callback_counter.load(Ordering::SeqCst), 3);
@@ -3643,7 +3700,7 @@ async fn test_knx_telegram_filtering_integration() {
                 counter_clone.fetch_add(1, Ordering::SeqCst);
             },
             TelegramFilter::GroupAddresses(vec![target_address]),
-            false,
+            OutgoingTelegrams::Exclude,
         )
         .await;
 

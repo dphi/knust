@@ -1,13 +1,18 @@
 //! Management operations over a connected point-to-point link.
 
-use super::P2pConnection;
-use crate::error::Result;
+use super::{P2pAcknowledgement, P2pConnection, ProgrammingMode, WriteVerification};
+use crate::error::{ProtocolError, Result};
+use std::time::Duration;
 
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScannedInterfaceObject {
+    /// Index used to address this object on the device.
     pub object_index: u8,
+    /// KNX interface object type reported by the device.
     pub object_type: u16,
+    /// Property descriptions discovered for this object.
     pub properties: Vec<crate::protocol::management::PropertyDescriptionResponse>,
 }
 
@@ -20,7 +25,7 @@ impl P2pConnection {
     pub async fn read_property_value(
         &mut self,
         request: crate::protocol::management::PropertyValueRead,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::PropertyValueResponse> {
         let response = self
             .request(request.encode()?, [0x03, 0xD6], timeout)
@@ -30,7 +35,7 @@ impl P2pConnection {
             || response.property_id != request.property_id
             || response.start_index != request.start_index
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "PropertyValueResponse does not match the requested object, property, and start index".to_owned(),
             }
             .into());
@@ -47,23 +52,23 @@ impl P2pConnection {
         &mut self,
         request: crate::protocol::management::PropertyValueRead,
         max_apdu_length: usize,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<Vec<u8>> {
         if max_apdu_length == 0 || request.count == 0 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Property read requires a positive APDU length and element count"
                     .to_owned(),
             }
             .into());
         }
         if request.start_index == 0 && request.count != 1 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Property element-count query at index 0 requires count 1".to_owned(),
             }
             .into());
         }
         if u32::from(request.start_index) + u32::from(request.count) - 1 > 0x0FFF {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Property read range exceeds the 12-bit start index".to_owned(),
             }
             .into());
@@ -89,7 +94,7 @@ impl P2pConnection {
                 )
                 .await?;
             if response.count != chunk_count {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "Property read requested {chunk_count} elements at index {current_index}, got {}",
                         response.count
@@ -100,7 +105,7 @@ impl P2pConnection {
             let response_size = response.data.len();
             if let Some(element_size) = element_size {
                 if response_size != usize::from(chunk_count) * element_size {
-                    return Err(crate::error::ProtocolError::InvalidFrame {
+                    return Err(ProtocolError::InvalidFrame {
                         details:
                             "Property read response data length does not match its element count"
                                 .to_owned(),
@@ -109,7 +114,7 @@ impl P2pConnection {
                 }
             } else {
                 if response_size == 0 {
-                    return Err(crate::error::ProtocolError::InvalidFrame {
+                    return Err(ProtocolError::InvalidFrame {
                         details: "Property read returned empty data for one element".to_owned(),
                     }
                     .into());
@@ -134,7 +139,7 @@ impl P2pConnection {
     pub async fn write_property_value(
         &mut self,
         request: crate::protocol::management::PropertyValueWrite,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::PropertyValueResponse> {
         let response = self
             .request(request.encode()?, [0x03, 0xD6], timeout)
@@ -144,7 +149,7 @@ impl P2pConnection {
             || response.property_id != request.property_id
             || response.start_index != request.start_index
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "PropertyValueResponse does not match the requested object, property, and start index".to_owned(),
             }
             .into());
@@ -155,18 +160,18 @@ impl P2pConnection {
     /// Switch programming mode through Device Object property `PID_PROGMODE` (54).
     ///
     /// Use this property-based procedure for Realisation Type 1 devices.
-    /// With `verify`, the write response must echo the requested value.
+    /// With [`WriteVerification::Verify`], the response must echo the requested value.
     ///
     /// # Errors
     ///
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
     pub async fn switch_programming_mode_property(
         &mut self,
-        enabled: bool,
-        verify: bool,
-        timeout: std::time::Duration,
+        enabled: ProgrammingMode,
+        verify: WriteVerification,
+        timeout: Duration,
     ) -> Result<()> {
-        let value = u8::from(enabled);
+        let value = u8::from(enabled == ProgrammingMode::Enabled);
         let response = self
             .write_property_value(
                 crate::protocol::management::PropertyValueWrite {
@@ -180,7 +185,7 @@ impl P2pConnection {
             )
             .await?;
         if response.count != 1 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!(
                     "Programming-mode property write returned count {}",
                     response.count
@@ -188,8 +193,8 @@ impl P2pConnection {
             }
             .into());
         }
-        if verify && response.data != [value] {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+        if verify == WriteVerification::Verify && response.data != [value] {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!(
                     "Programming-mode write response did not echo {value}: {:?}",
                     response.data
@@ -210,14 +215,14 @@ impl P2pConnection {
         request: crate::protocol::management::PropertyValueRead,
         expected: &[u8],
         max_apdu_length: usize,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<()> {
         if self
             .read_property_values(request, max_apdu_length, timeout)
             .await?
             != expected
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!(
                     "Property verification failed for object {} property {} at index {}",
                     request.object_index, request.property_id, request.start_index
@@ -237,24 +242,24 @@ impl P2pConnection {
         &mut self,
         request: crate::protocol::management::PropertyValueWrite,
         max_apdu_length: usize,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<()> {
         if max_apdu_length == 0 || request.count == 0 || request.start_index == 0 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Property write requires a positive APDU length, count, and start index"
                     .to_owned(),
             }
             .into());
         }
         if u32::from(request.start_index) + u32::from(request.count) - 1 > 0x0FFF {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Property write range exceeds the 12-bit start index".to_owned(),
             }
             .into());
         }
         let element_count = usize::from(request.count);
         if request.data.is_empty() || !request.data.len().is_multiple_of(element_count) {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details:
                     "Property write data must contain an equal, nonzero byte count per element"
                         .to_owned(),
@@ -264,7 +269,7 @@ impl P2pConnection {
         let element_size = request.data.len() / element_count;
         let max_elements_per_chunk = (max_apdu_length.saturating_sub(6) / element_size).min(15);
         if max_elements_per_chunk == 0 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "One property element does not fit within the APDU length limit"
                     .to_owned(),
             }
@@ -290,7 +295,7 @@ impl P2pConnection {
                 )
                 .await?;
             if response.count != chunk_count {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "Property write requested {chunk_count} elements at index {current_index}, got {}",
                         response.count
@@ -314,14 +319,14 @@ impl P2pConnection {
     pub async fn read_memory(
         &mut self,
         request: crate::protocol::management::MemoryRead,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::MemoryResponse> {
         let response = self
             .request(request.encode()?, [0x02, 0x40], timeout)
             .await?;
         let response = crate::protocol::management::MemoryResponse::decode(&response)?;
         if response.address != request.address {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "MemoryResponse address does not match the request".to_owned(),
             }
             .into());
@@ -344,27 +349,28 @@ impl P2pConnection {
             || request.data.len() != usize::from(request.count)
             || request.data.len() > 0x1_0000 - usize::from(request.address)
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Memory write data, count, or address range is invalid".to_owned(),
             }
             .into());
         }
-        self.send_data(request.encode()?, true).await
+        self.send_data(request.encode()?, P2pAcknowledgement::Wait)
+            .await
     }
 
     /// Switch programming mode through memory address 0x60 (Realisation Type 2).
     ///
     /// Preserves the other bits and toggles the parity bit when the mode changes.
-    /// `verify` reads the byte back after the transport-acknowledged write.
+    /// [`WriteVerification::Verify`] reads the byte back after the write.
     ///
     /// # Errors
     ///
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
     pub async fn switch_programming_mode_memory(
         &mut self,
-        enabled: bool,
-        verify: bool,
-        timeout: std::time::Duration,
+        enabled: ProgrammingMode,
+        verify: WriteVerification,
+        timeout: Duration,
     ) -> Result<()> {
         let response = self
             .read_memory(
@@ -376,13 +382,13 @@ impl P2pConnection {
             )
             .await?;
         if response.count != 1 || response.data.len() != 1 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Programming-mode memory read must return one byte".to_owned(),
             }
             .into());
         }
         let current = response.data[0];
-        if (current & 1 != 0) == enabled {
+        if (current & 1 != 0) == (enabled == ProgrammingMode::Enabled) {
             return Ok(());
         }
         let value = current ^ 0x81;
@@ -392,7 +398,7 @@ impl P2pConnection {
             data: vec![value],
         })
         .await?;
-        if verify {
+        if verify == WriteVerification::Verify {
             let response = self
                 .read_memory(
                     crate::protocol::management::MemoryRead {
@@ -403,7 +409,7 @@ impl P2pConnection {
                 )
                 .await?;
             if response.count != 1 || response.data != [value] {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!("Programming-mode read-back returned {:?}", response.data),
                 }
                 .into());
@@ -420,14 +426,14 @@ impl P2pConnection {
     pub async fn read_user_memory(
         &mut self,
         request: crate::protocol::management::UserMemoryRead,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::UserMemoryResponse> {
         let response = self
             .request(request.encode()?, [0x02, 0xC1], timeout)
             .await?;
         let response = crate::protocol::management::UserMemoryResponse::decode(&response)?;
         if response.address != request.address {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "UserMemoryResponse address does not match the request".to_owned(),
             }
             .into());
@@ -451,12 +457,13 @@ impl P2pConnection {
             || request.address > 0x0F_FFFF
             || request.data.len() > 0x10_0000 - request.address as usize
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "User memory write data, count, or address range is invalid".to_owned(),
             }
             .into());
         }
-        self.send_data(request.encode()?, true).await
+        self.send_data(request.encode()?, P2pAcknowledgement::Wait)
+            .await
     }
 
     /// Read a standard-memory range in response-sized chunks.
@@ -469,10 +476,10 @@ impl P2pConnection {
         address: u16,
         count: usize,
         max_apdu_length: usize,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<Vec<u8>> {
         if count == 0 || max_apdu_length <= 4 || count > 0x1_0000 - usize::from(address) {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Memory read count, APDU length, or address range is invalid".to_owned(),
             }
             .into());
@@ -492,7 +499,7 @@ impl P2pConnection {
                 )
                 .await?;
             if usize::from(response.count) != chunk_count || response.data.len() != chunk_count {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "Memory read at 0x{current_address:04X} requested {chunk_count} bytes, got {}",
                         response.count
@@ -516,14 +523,14 @@ impl P2pConnection {
         address: u32,
         count: usize,
         max_apdu_length: usize,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<Vec<u8>> {
         if count == 0
             || max_apdu_length <= 5
             || address > 0x10_0000
             || count > 0x10_0000 - address as usize
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "User memory read count, APDU length, or address range is invalid"
                     .to_owned(),
             }
@@ -544,7 +551,7 @@ impl P2pConnection {
                 )
                 .await?;
             if usize::from(response.count) != chunk_count || response.data.len() != chunk_count {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "User memory read at 0x{current_address:05X} requested {chunk_count} bytes, got {}",
                         response.count
@@ -568,11 +575,11 @@ impl P2pConnection {
         address: u16,
         data: &[u8],
         max_apdu_length: usize,
-        verify: bool,
-        timeout: std::time::Duration,
+        verify: WriteVerification,
+        timeout: Duration,
     ) -> Result<()> {
         if data.is_empty() || max_apdu_length <= 4 || data.len() > 0x1_0000 - usize::from(address) {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Memory write data, APDU length, or address range is invalid".to_owned(),
             }
             .into());
@@ -588,7 +595,7 @@ impl P2pConnection {
                 data: chunk.to_vec(),
             })
             .await?;
-            if verify
+            if verify == WriteVerification::Verify
                 && self
                     .read_memory_range(
                         current_address as u16,
@@ -599,7 +606,7 @@ impl P2pConnection {
                     .await?
                     != chunk
             {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!("Memory verification failed at 0x{current_address:04X}"),
                 }
                 .into());
@@ -619,15 +626,15 @@ impl P2pConnection {
         address: u32,
         data: &[u8],
         max_apdu_length: usize,
-        verify: bool,
-        timeout: std::time::Duration,
+        verify: WriteVerification,
+        timeout: Duration,
     ) -> Result<()> {
         if data.is_empty()
             || max_apdu_length <= 5
             || address > 0x10_0000
             || data.len() > 0x10_0000 - address as usize
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "User memory write data, APDU length, or address range is invalid"
                     .to_owned(),
             }
@@ -644,13 +651,13 @@ impl P2pConnection {
                 data: chunk.to_vec(),
             })
             .await?;
-            if verify
+            if verify == WriteVerification::Verify
                 && self
                     .read_user_memory_range(current_address, chunk.len(), max_apdu_length, timeout)
                     .await?
                     != chunk
             {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!("User memory verification failed at 0x{current_address:05X}"),
                 }
                 .into());
@@ -668,7 +675,7 @@ impl P2pConnection {
     pub async fn read_property_description(
         &mut self,
         request: crate::protocol::management::PropertyDescriptionRead,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::PropertyDescriptionResponse> {
         let response = self
             .request(request.encode(), [0x03, 0xD9], timeout)
@@ -678,7 +685,7 @@ impl P2pConnection {
             || (request.property_id != 0 && response.property_id != request.property_id)
             || response.property_index != request.property_index
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "PropertyDescriptionResponse does not match the requested object, property, and index".to_owned(),
             }
             .into());
@@ -694,7 +701,7 @@ impl P2pConnection {
     pub async fn authorize(
         &mut self,
         key: u32,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::AuthorizeResponse> {
         let response = self
             .request(
@@ -711,11 +718,7 @@ impl P2pConnection {
     /// # Errors
     ///
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
-    pub async fn authorize_best(
-        &mut self,
-        client_key: u32,
-        timeout: std::time::Duration,
-    ) -> Result<u8> {
+    pub async fn authorize_best(&mut self, client_key: u32, timeout: Duration) -> Result<u8> {
         let free_level = self
             .authorize(crate::protocol::management::FREE_ACCESS_KEY, timeout)
             .await?
@@ -732,10 +735,10 @@ impl P2pConnection {
     pub async fn read_device_descriptor(
         &mut self,
         descriptor: u8,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::DeviceDescriptorResponse> {
         if descriptor > 0x3F {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!("Device descriptor type {descriptor} exceeds six bits"),
             }
             .into());
@@ -749,7 +752,7 @@ impl P2pConnection {
             .await?;
         let response = crate::protocol::management::DeviceDescriptorResponse::decode(&response)?;
         if response.descriptor != descriptor {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "DeviceDescriptorResponse type does not match the request".to_owned(),
             }
             .into());
@@ -762,10 +765,10 @@ impl P2pConnection {
     /// # Errors
     ///
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
-    pub async fn read_mask_version(&mut self, timeout: std::time::Duration) -> Result<u16> {
+    pub async fn read_mask_version(&mut self, timeout: Duration) -> Result<u16> {
         let response = self.read_device_descriptor(0, timeout).await?;
         if response.data.len() != 2 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Mask version descriptor must contain two bytes".to_owned(),
             }
             .into());
@@ -782,9 +785,9 @@ impl P2pConnection {
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
     pub async fn switch_programming_mode(
         &mut self,
-        enabled: bool,
-        verify: bool,
-        timeout: std::time::Duration,
+        enabled: ProgrammingMode,
+        verify: WriteVerification,
+        timeout: Duration,
     ) -> Result<()> {
         let mask = self.read_mask_version(timeout).await?;
         match mask {
@@ -808,7 +811,7 @@ impl P2pConnection {
                 self.switch_programming_mode_property(enabled, verify, timeout)
                     .await
             }
-            _ => Err(crate::error::ProtocolError::InvalidFrame {
+            _ => Err(ProtocolError::InvalidFrame {
                 details: format!(
                     "Programming-mode location is unknown for mask version {mask:04X}"
                 ),
@@ -826,7 +829,8 @@ impl P2pConnection {
     ///
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
     pub async fn restart(&mut self) -> Result<()> {
-        self.send_data(vec![0x03, 0x80], false).await
+        self.send_data(vec![0x03, 0x80], P2pAcknowledgement::Skip)
+            .await
     }
 
     /// Perform a confirmed Master Reset on the connected device.
@@ -840,10 +844,10 @@ impl P2pConnection {
         &mut self,
         erase_code: u8,
         channel_number: u8,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<crate::protocol::management::RestartMasterResetResponse> {
         if !(1..=8).contains(&erase_code) {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!("Master Reset erase code {erase_code} is not defined"),
             }
             .into());
@@ -861,7 +865,7 @@ impl P2pConnection {
             .await?;
         let response = crate::protocol::management::RestartMasterResetResponse::decode(&response)?;
         if response.error_code != 0 {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: format!(
                     "Master Reset failed with error code 0x{:02X}",
                     response.error_code
@@ -879,7 +883,7 @@ impl P2pConnection {
     /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
     pub async fn scan_interface_objects(
         &mut self,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<Vec<ScannedInterfaceObject>> {
         let mut objects = Vec::new();
         for object_index in 0..=u8::MAX {
@@ -910,7 +914,7 @@ impl P2pConnection {
                 )
                 .await?;
             if object_type.len() != 2 {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "Object type for interface object {object_index} must be two bytes"
                     ),
@@ -938,7 +942,7 @@ impl P2pConnection {
                 properties.push(property);
             }
             if !found_property_end {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: format!(
                         "Property list for interface object {object_index} has no terminator"
                     ),
@@ -951,13 +955,13 @@ impl P2pConnection {
                 properties,
             });
             if object_index == u8::MAX {
-                return Err(crate::error::ProtocolError::InvalidFrame {
+                return Err(ProtocolError::InvalidFrame {
                     details: "Interface object list has no terminator".to_owned(),
                 }
                 .into());
             }
         }
-        Err(crate::error::ProtocolError::InvalidFrame {
+        Err(ProtocolError::InvalidFrame {
             details: "Interface object scan ended without a terminator".to_owned(),
         }
         .into())

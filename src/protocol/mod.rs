@@ -15,7 +15,7 @@ pub mod telegram;
 pub mod tpci;
 
 pub use address::{Address, IndividualAddress, MainGroup, MiddleGroup, RawGroupAddress};
-pub use apci::GroupValueService;
+pub use apci::{GroupValueService, PayloadEncoding};
 pub use cemi::{
     AdditionalInfo, AddressType, CemiFrame, ControlField, ExtendedControlField, FrameType,
     MessageCode,

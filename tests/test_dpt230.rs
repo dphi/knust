@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTMBusAddress, DptPayload, DptRegistry, DptType, DptValue, MBusAddress,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn mbus_address_fields_round_trip_and_preserve_unknown_media() {

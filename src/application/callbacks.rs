@@ -4,12 +4,16 @@
 //! event handlers for telegram reception and connection state changes.
 //! The system is designed to be thread-safe, async-compatible, and memory-efficient.
 
+use crate::protocol::Telegram;
+use crate::protocol::address::{Address, RawGroupAddress};
 #[cfg(test)]
 use crate::protocol::address::{MainGroup, MiddleGroup};
-use crate::protocol::{Telegram, address::RawGroupAddress};
+use crate::protocol::telegram::Direction;
 use async_trait::async_trait;
+use std::fmt::{Debug, Display, Formatter};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tokio::sync::RwLock;
 
 /// Unique handle for registered callbacks
@@ -33,18 +37,27 @@ impl CallbackHandle {
     }
 }
 
-impl std::fmt::Display for CallbackHandle {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for CallbackHandle {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "CallbackHandle({})", self.0)
     }
 }
 
+/// Controls whether a callback also receives locally sent telegrams.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutgoingTelegrams {
+    /// Notify the callback only for incoming telegrams.
+    Exclude,
+    /// Notify the callback for incoming and outgoing telegrams.
+    Include,
+}
 /// Filtering system for telegram callbacks
 ///
 /// `TelegramFilter` allows selective callback invocation based on various criteria.
 /// This enables efficient callback processing by only invoking callbacks that
 /// are interested in specific telegrams.
 #[derive(Clone, Default)]
+#[non_exhaustive]
 pub enum TelegramFilter {
     /// Match specific group addresses
     GroupAddresses(Vec<RawGroupAddress>),
@@ -60,8 +73,8 @@ pub enum TelegramFilter {
     All,
 }
 
-impl std::fmt::Debug for TelegramFilter {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for TelegramFilter {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             TelegramFilter::GroupAddresses(addresses) => {
                 f.debug_tuple("GroupAddresses").field(addresses).finish()
@@ -83,14 +96,14 @@ impl TelegramFilter {
     pub fn matches(&self, telegram: &Telegram) -> bool {
         match self {
             TelegramFilter::GroupAddresses(addresses) => {
-                if let crate::protocol::address::Address::Group(group_addr) = telegram.destination {
+                if let Address::Group(group_addr) = telegram.destination {
                     addresses.contains(&group_addr)
                 } else {
                     false
                 }
             }
             TelegramFilter::AddressRange(start, end) => {
-                if let crate::protocol::address::Address::Group(group_addr) = telegram.destination {
+                if let Address::Group(group_addr) = telegram.destination {
                     group_addr.raw() >= start.raw() && group_addr.raw() <= end.raw()
                 } else {
                     false
@@ -102,7 +115,9 @@ impl TelegramFilter {
     }
 }
 
+/// Lifecycle state of a KNX connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConnectionState {
     /// Connection is disconnected
     Disconnected,
@@ -116,8 +131,8 @@ pub enum ConnectionState {
     Error,
 }
 
-impl std::fmt::Display for ConnectionState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for ConnectionState {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             ConnectionState::Disconnected => write!(f, "disconnected"),
             ConnectionState::Connecting => write!(f, "connecting"),
@@ -170,7 +185,7 @@ struct TelegramCallbackEntry {
     id: CallbackHandle,
     callback: Arc<dyn TelegramCallbackFn + Send + Sync>,
     filter: TelegramFilter,
-    include_outgoing: bool,
+    include_outgoing: OutgoingTelegrams,
 }
 
 /// Internal storage entry for connection callbacks
@@ -236,12 +251,10 @@ impl EventHandler {
         CallbackHandle::new(id)
     }
 
-    /// Register a telegram callback with optional filtering
+    /// Register a callback for all incoming telegrams.
     ///
     /// # Arguments
     /// * `callback` - The callback function to register
-    /// * `filter` - Optional filter to limit callback scope
-    /// * `include_outgoing` - Whether to include outgoing telegrams
     ///
     /// # Returns
     /// A unique handle that can be used to unregister the callback
@@ -249,8 +262,12 @@ impl EventHandler {
     where
         F: TelegramCallbackFn + Send + Sync + 'static,
     {
-        self.register_telegram_callback_filtered(callback, TelegramFilter::All, false)
-            .await
+        self.register_telegram_callback_filtered(
+            callback,
+            TelegramFilter::All,
+            OutgoingTelegrams::Exclude,
+        )
+        .await
     }
 
     /// Register a telegram callback with filtering
@@ -258,7 +275,7 @@ impl EventHandler {
     /// # Arguments
     /// * `callback` - The callback function to register
     /// * `filter` - Filter to limit callback scope
-    /// * `include_outgoing` - Whether to include outgoing telegrams
+    /// * `include_outgoing` - Whether outgoing telegrams reach the callback
     ///
     /// # Returns
     /// A unique handle that can be used to unregister the callback
@@ -266,7 +283,7 @@ impl EventHandler {
         &self,
         callback: F,
         filter: TelegramFilter,
-        include_outgoing: bool,
+        include_outgoing: OutgoingTelegrams,
     ) -> CallbackHandle
     where
         F: TelegramCallbackFn + Send + Sync + 'static,
@@ -299,7 +316,7 @@ impl EventHandler {
         self.register_telegram_callback_filtered(
             SyncTelegramCb(callback),
             TelegramFilter::All,
-            false,
+            OutgoingTelegrams::Exclude,
         )
         .await
     }
@@ -309,7 +326,7 @@ impl EventHandler {
     /// # Arguments
     /// * `callback` - The sync callback function to register
     /// * `filter` - Filter to limit callback scope
-    /// * `include_outgoing` - Whether to include outgoing telegrams
+    /// * `include_outgoing` - Whether outgoing telegrams reach the callback
     ///
     /// # Returns
     /// A unique handle that can be used to unregister the callback
@@ -317,7 +334,7 @@ impl EventHandler {
         &self,
         callback: F,
         filter: TelegramFilter,
-        include_outgoing: bool,
+        include_outgoing: OutgoingTelegrams,
     ) -> CallbackHandle
     where
         F: Fn(&Telegram) + Send + Sync + 'static,
@@ -423,7 +440,7 @@ impl EventHandler {
     /// # Arguments
     /// * `callback` - The boxed callback trait object
     /// * `filter` - Filter to limit callback scope
-    /// * `include_outgoing` - Whether to include outgoing telegrams
+    /// * `include_outgoing` - Whether outgoing telegrams reach the callback
     ///
     /// # Returns
     /// A unique handle that can be used to unregister the callback
@@ -431,7 +448,7 @@ impl EventHandler {
         &self,
         callback: Box<dyn TelegramCallbackFn + Send + Sync>,
         filter: TelegramFilter,
-        include_outgoing: bool,
+        include_outgoing: OutgoingTelegrams,
     ) -> CallbackHandle {
         let handle = self.generate_handle();
         let entry = TelegramCallbackEntry {
@@ -487,8 +504,8 @@ impl EventHandler {
 
         for entry in callbacks.iter() {
             // Check if we should skip outgoing telegrams
-            if !entry.include_outgoing
-                && telegram.direction == crate::protocol::telegram::Direction::Outgoing
+            if entry.include_outgoing == OutgoingTelegrams::Exclude
+                && telegram.direction == Direction::Outgoing
             {
                 continue;
             }
@@ -500,7 +517,7 @@ impl EventHandler {
 
             // Execute callback and handle any errors
             match tokio::time::timeout(
-                std::time::Duration::from_millis(50), // Reduced timeout for faster tests
+                Duration::from_millis(50), // Reduced timeout for faster tests
                 entry.callback.call(telegram),
             )
             .await
@@ -534,11 +551,7 @@ impl EventHandler {
 
         for entry in callbacks.iter() {
             // Execute callback and handle any errors
-            if (tokio::time::timeout(
-                std::time::Duration::from_secs(5),
-                entry.callback.call(state),
-            )
-            .await)
+            if (tokio::time::timeout(Duration::from_secs(5), entry.callback.call(state)).await)
                 .is_err()
             {
                 // Log timeout but continue with other callbacks
@@ -592,7 +605,7 @@ mod tests {
     use std::collections::HashSet;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use tokio::time::{Duration, sleep};
+    use tokio::time::{self, Duration};
 
     struct UnregisterSelf {
         handler: std::sync::Weak<EventHandler>,
@@ -664,7 +677,7 @@ mod tests {
     #[async_trait]
     impl ConnectionCallbackFn for AsyncWrapper {
         async fn call(&self, _state: ConnectionState) {
-            sleep(Duration::from_millis(10)).await;
+            time::sleep(Duration::from_millis(10)).await;
             self.counter.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -965,10 +978,8 @@ mod tests {
     /// all callbacks without filters or with matching filters should be invoked exactly once
     #[test]
     fn property_telegram_callback_invocation() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::collections::HashMap;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1032,7 +1043,7 @@ mod tests {
                             counter_clone.fetch_add(1, Ordering::SeqCst);
                         },
                         filter,
-                        *include_outgoing
+                        if *include_outgoing { OutgoingTelegrams::Include } else { OutgoingTelegrams::Exclude }
                     ).await;
                 }
 
@@ -1072,10 +1083,8 @@ mod tests {
     /// should be invoked
     #[test]
     fn property_telegram_filtering() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -1135,7 +1144,7 @@ mod tests {
                             counter_clone.fetch_add(1, Ordering::SeqCst);
                         },
                         filter,
-                        false // Don't include outgoing
+                        OutgoingTelegrams::Exclude
                     ).await;
                 }
 
@@ -1147,7 +1156,7 @@ mod tests {
                         all_counter_clone.fetch_add(1, Ordering::SeqCst);
                     },
                     TelegramFilter::All,
-                    false
+                    OutgoingTelegrams::Exclude
                 ).await;
 
                 // Notify telegram received
@@ -1177,10 +1186,8 @@ mod tests {
     /// all matching callbacks should be invoked in their registration order
     #[test]
     fn property_callback_ordering() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::sync::Arc;
         use tokio::sync::RwLock;
 
@@ -1253,10 +1260,8 @@ mod tests {
     /// should still be invoked and the system should continue processing normally
     #[test]
     fn property_error_isolation() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -1303,7 +1308,7 @@ mod tests {
                         let _handle = handler.register_telegram_callback_filtered(
                             SlowCallback { counter: slow_counter },
                             TelegramFilter::All,
-                            false
+                            OutgoingTelegrams::Exclude
                         ).await;
                     } else {
                         // Normal fast callback
@@ -1418,10 +1423,8 @@ mod tests {
     /// from the system, and subsequent events should not invoke that callback
     #[test]
     fn property_callback_unregistration() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -1650,7 +1653,8 @@ mod tests {
 
                     let notification_handle = tokio::spawn(async move {
                         // Create test data
-                        use crate::protocol::{address::{Address, RawGroupAddress, IndividualAddress}, telegram::{Telegram, Direction, TelegramType}};
+                        use crate::protocol::address::{Address, RawGroupAddress, IndividualAddress};
+                        use crate::protocol::telegram::{Telegram, Direction, TelegramType};
 
                         let telegram = Telegram {
                             source: IndividualAddress::from_raw(0x1234),
@@ -1734,10 +1738,8 @@ mod tests {
     // are clearer than any rename clippy would accept as dissimilar.
     #[allow(clippy::similar_names)]
     fn property_sync_async_callback_support() {
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -1860,7 +1862,7 @@ mod tests {
                 let _async_handle = handler.register_telegram_callback_filtered(
                     AsyncTelegramCallback { counter: telegram_async_counter.clone() },
                     TelegramFilter::All,
-                    false
+                    OutgoingTelegrams::Exclude
                 ).await;
 
                 // Create test telegram
@@ -1959,10 +1961,8 @@ mod tests {
     #[test]
     fn property_builder_callback_transfer() {
         use crate::Knx;
-        use crate::protocol::{
-            address::{Address, IndividualAddress, RawGroupAddress},
-            telegram::{Direction, Telegram, TelegramType},
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::telegram::{Direction, Telegram, TelegramType};
         use crate::transport::ConnectionType;
         use std::sync::atomic::{AtomicUsize, Ordering};
 

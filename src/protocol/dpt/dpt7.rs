@@ -1,7 +1,7 @@
 //! DPT 7.xxx - Unsigned 16-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 7.001 - Value 2 Byte Unsigned
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -128,8 +128,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Value2ByteUnsigned {
     type InnerType = u16;
-    fn new(value: u16) -> Self {
-        Self::new(value)
+    fn try_new(value: u16) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> u16 {
         self.value()
@@ -138,8 +138,8 @@ impl DptInnerType for Value2ByteUnsigned {
 
 impl DptInnerType for Brightness {
     type InnerType = u16;
-    fn new(value: u16) -> Self {
-        Self::new(value)
+    fn try_new(value: u16) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> u16 {
         self.value()

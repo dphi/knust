@@ -1,13 +1,22 @@
 //! DPT 18.xxx - Scene Control
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
+
+/// Command carried by a scene-control telegram.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SceneCommand {
+    /// Activate the stored scene.
+    Activate,
+    /// Store the current settings as the scene.
+    Learn,
+}
 
 /// DPT 18.001 - Scene Control
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SceneControl {
-    pub scene_number: u8,
-    pub learn: bool,
+    scene_number: u8,
+    command: SceneCommand,
     data: [u8; 1],
 }
 
@@ -15,7 +24,7 @@ impl SceneControl {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `scene_number` is outside `1..=64`.
-    pub fn new(scene_number: u8, learn: bool) -> Result<Self> {
+    pub fn new(scene_number: u8, command: SceneCommand) -> Result<Self> {
         if !(1..=64).contains(&scene_number) {
             return Err(ProtocolError::DptError {
                 dpt_type: "18.001".to_string(),
@@ -25,15 +34,27 @@ impl SceneControl {
         }
 
         let mut byte = scene_number - 1;
-        if learn {
+        if command == SceneCommand::Learn {
             byte |= 0x80;
         }
 
         Ok(Self {
             scene_number,
-            learn,
+            command,
             data: [byte],
         })
+    }
+
+    /// Scene number in the KNX range 1 through 64.
+    #[must_use]
+    pub fn scene_number(&self) -> u8 {
+        self.scene_number
+    }
+
+    /// Whether this telegram activates or stores the scene.
+    #[must_use]
+    pub fn command(&self) -> SceneCommand {
+        self.command
     }
 }
 
@@ -56,12 +77,16 @@ impl DptValue for SceneControl {
         }
 
         let byte = bytes[0];
-        let learn = (byte & 0x80) != 0;
+        let command = if byte & 0x80 == 0 {
+            SceneCommand::Activate
+        } else {
+            SceneCommand::Learn
+        };
         let scene_number = (byte & 0x3F) + 1;
 
         Ok(SceneControl {
             scene_number,
-            learn,
+            command,
             data: [byte],
         })
     }

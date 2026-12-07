@@ -116,18 +116,22 @@ mode!(DPTOccModeNext, 104, "206.104", "occupancy_mode_next");
 mode!(DPTBuildingModeNext, 105, "206.105", "building_mode_next");
 
 #[derive(Debug, Clone, Copy)]
-pub struct ModeNextView<'a>(pub(super) &'a [u8], pub(super) u16);
-impl<'a> ModeNextView<'a> {
+pub struct ModeNextView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) subtype: u16,
+}
+impl<'payload> ModeNextView<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> ModeNext {
-        ModeNext::decode([self.0[0], self.0[1], self.0[2]], self.1).expect("validated mode")
+        ModeNext::decode([self.data[0], self.data[1], self.data[2]], self.subtype)
+            .expect("validated mode")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

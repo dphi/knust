@@ -14,10 +14,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpSocket, TcpStream, UdpSocket};
-use tokio::time::timeout;
+use tokio::time;
 
 use crate::error::{Result, TransportError};
 use crate::log_transport;
@@ -40,6 +39,7 @@ pub trait FrameTransport: Send + Sync {
     async fn recv_frame(&self) -> Result<Vec<u8>>;
 
     /// Which transport this is.
+    #[must_use]
     fn kind(&self) -> TransportKind;
 }
 
@@ -200,7 +200,7 @@ impl TcpFrameTransport {
             operation: "bind".to_owned(),
             source,
         })?;
-        let stream = timeout(connect_timeout, socket.connect(gateway_addr))
+        let stream = time::timeout(connect_timeout, socket.connect(gateway_addr))
             .await
             .map_err(|_| TransportError::Timeout {
                 timeout_ms: connect_timeout.as_millis() as u64,
@@ -245,6 +245,8 @@ impl TcpFrameTransport {
 #[async_trait]
 impl FrameTransport for TcpFrameTransport {
     async fn send_frame(&self, frame: &[u8]) -> Result<()> {
+        use tokio::io::AsyncWriteExt;
+
         let mut w = self.write.lock().await;
         w.write_all(frame)
             .await
@@ -260,6 +262,8 @@ impl FrameTransport for TcpFrameTransport {
     }
 
     async fn recv_frame(&self) -> Result<Vec<u8>> {
+        use tokio::io::AsyncReadExt;
+
         let mut r = self.read.lock().await;
         loop {
             if let Some(frame) = try_extract_frame(&mut r.buf)? {

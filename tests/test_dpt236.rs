@@ -1,8 +1,9 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTPrioritisedModeControl, DptPayload, DptRegistry, DptType, DptValue, PrioritisedModeControl,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn prioritised_mode_round_trips_every_octet() {

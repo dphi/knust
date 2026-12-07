@@ -1,7 +1,7 @@
 //! DPT 235.xxx - Tariff Active Energy
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 235.001 - Tariff Active Energy
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -13,19 +13,32 @@ pub struct TariffActiveEnergy {
     data: [u8; 6],
 }
 
+/// Validity of the energy and tariff components.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct TariffEnergyValidity {
+    /// Whether the energy component is valid.
+    pub energy: bool,
+    /// Whether the tariff component is valid.
+    pub tariff: bool,
+}
+
 impl TariffActiveEnergy {
     #[must_use]
     pub fn new(energy: i32, tariff: u8) -> Self {
-        Self::new_with_validity(energy, tariff, true, true)
+        Self::new_with_validity(
+            energy,
+            tariff,
+            TariffEnergyValidity {
+                energy: true,
+                tariff: true,
+            },
+        )
     }
 
     #[must_use]
-    pub fn new_with_validity(
-        energy: i32,
-        tariff: u8,
-        energy_valid: bool,
-        tariff_valid: bool,
-    ) -> Self {
+    pub fn new_with_validity(energy: i32, tariff: u8, validity: TariffEnergyValidity) -> Self {
+        let energy_valid = validity.energy;
+        let tariff_valid = validity.tariff;
         let energy_bytes = if energy_valid {
             energy.to_be_bytes()
         } else {
@@ -77,8 +90,10 @@ impl DptValue for TariffActiveEnergy {
         Ok(Self::new_with_validity(
             energy,
             tariff,
-            energy_valid,
-            tariff_valid,
+            TariffEnergyValidity {
+                energy: energy_valid,
+                tariff: tariff_valid,
+            },
         ))
     }
 

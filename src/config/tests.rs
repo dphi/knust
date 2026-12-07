@@ -1,6 +1,11 @@
 //! Tests for configuration parsing functionality.
 
-use super::*;
+use super::{ConfigFormat, Configuration};
+#[cfg(feature = "secure")]
+use super::{
+    ConfigMetadata, ConfigValidator, KeyringConfig, KeyringDevice, KeyringInterface, KeyringParser,
+    ValidationResult,
+};
 #[cfg(feature = "secure")]
 use crate::config::keyring::{KeyringGroupAddress, KeyringMetadata};
 #[cfg(feature = "secure")]
@@ -85,7 +90,7 @@ mod unit_tests {
             <GroupAddress Address="0/0/1" Key="0102030405060708090a0b0c0d0e0f10" />
         </Keyring>"#;
         let config = KeyringParser::parse_bytes(xml).unwrap();
-        let keyring = config.into_data_secure_keyring();
+        let keyring = config.to_data_secure_keyring();
         let group = RawGroupAddress::try_from_raw(1).unwrap();
         let sender_default: IndividualAddress = "1.1.2".parse().unwrap();
         let sender_override: IndividualAddress = "1.1.3".parse().unwrap();
@@ -109,11 +114,11 @@ mod unit_tests {
             key: SecurityKey::new(vec![7; 16]),
             description: None,
         });
-        let keyring = config.into_data_secure_keyring();
+        let keyring = config.to_data_secure_keyring();
         let group = RawGroupAddress::try_from_raw(1024).unwrap();
         let unassigned_group: RawGroupAddress = "0/4/5".parse().unwrap();
         let sender: IndividualAddress = "4.0.9".parse().unwrap();
-        let restricted = config.into_data_secure_keyring_for("4.0.1".parse().unwrap());
+        let restricted = config.to_data_secure_keyring_for("4.0.1".parse().unwrap());
 
         assert!(restricted.get_group_key(&group).is_some());
         assert!(restricted.get_group_key(&unassigned_group).is_none());
@@ -156,6 +161,41 @@ mod unit_tests {
         assert!(result.is_ok());
         assert_eq!(result.error_count(), 0);
         assert_eq!(result.warning_count(), 0);
+    }
+
+    #[cfg(feature = "secure")]
+    #[test]
+    fn validation_messages_borrow_in_order() {
+        use crate::config::validation::{ValidationCategory, ValidationError, ValidationWarning};
+
+        let result = ValidationResult {
+            is_valid: false,
+            errors: vec![
+                ValidationError {
+                    category: ValidationCategory::Addressing,
+                    message: "first".into(),
+                    context: None,
+                },
+                ValidationError {
+                    category: ValidationCategory::Security,
+                    message: "second".into(),
+                    context: None,
+                },
+            ],
+            warnings: vec![ValidationWarning {
+                category: ValidationCategory::Security,
+                message: "warning".into(),
+                context: None,
+            }],
+        };
+        let errors = result.error_messages();
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors.collect::<Vec<_>>(), ["first", "second"]);
+        assert_eq!(result.warning_messages().collect::<Vec<_>>(), ["warning"]);
+        assert!(std::ptr::eq(
+            result.error_messages().next().unwrap(),
+            result.errors[0].message.as_str()
+        ));
     }
 
     #[cfg(feature = "secure")]

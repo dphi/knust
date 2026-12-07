@@ -13,10 +13,10 @@ mod tests;
 #[cfg(test)]
 mod thread_safety_test;
 
-pub use callbacks::{CallbackHandle, ConnectionState, EventHandler};
+pub use callbacks::{CallbackHandle, ConnectionState, EventHandler, OutgoingTelegrams};
 #[cfg(feature = "dpt")]
 pub use knx::group_address::{GroupAddress, GroupSubscription};
 pub use knx::{
-    ConnectionControlEvent, Knx, KnxBuilder, P2pConnection, P2pConnectionless,
-    ScannedInterfaceObject,
+    ConnectionControlEvent, Knx, KnxBuilder, P2pAcknowledgement, P2pConnection, P2pConnectionless,
+    ProgrammingMode, ProgrammingResponders, ScannedInterfaceObject, WriteVerification,
 };

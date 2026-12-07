@@ -1,11 +1,11 @@
 //! KNXnet/IP search and description replies for tunnel servers.
 
-use super::{ClientLink, TunnelServer};
+use super::server::{ClientLink, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{Hpai, KnxIpFrame, ServiceType};
-use crate::transport::routing::{RoutingConnection, bind_multicast_listener};
+use crate::transport::routing::{self, RoutingConnection};
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -24,7 +24,10 @@ impl TunnelServer {
     /// # Panics
     /// Panics when called outside a Tokio runtime with I/O enabled.
     pub fn enable_multicast_discovery(self: &Arc<Self>, interface: Ipv4Addr) -> Result<()> {
-        let mut discovery = self.discovery_handle.lock().unwrap();
+        let mut discovery = self
+            .discovery_handle
+            .lock()
+            .expect("discovery task lock poisoned");
         let socket = (|| {
             use std::io::{Error, ErrorKind};
 
@@ -47,7 +50,7 @@ impl TunnelServer {
                 ));
             }
 
-            bind_multicast_listener(
+            routing::bind_multicast_listener(
                 RoutingConnection::MULTICAST_ADDR,
                 RoutingConnection::MULTICAST_PORT,
                 interface,

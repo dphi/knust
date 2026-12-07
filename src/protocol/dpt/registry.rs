@@ -5,14 +5,42 @@ use crate::error::{ProtocolError, Result};
 use std::any::Any;
 use std::collections::HashMap;
 
-/// DPT metadata for runtime introspection
+/// DPT metadata for runtime introspection.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct DptMetadata {
+    /// KNX datapoint number, such as `1.001`.
     pub dpt_number: &'static str,
+    /// Stable name for the value type.
     pub value_type: &'static str,
+    /// Unit symbol, when the datapoint has one.
     pub unit: Option<&'static str>,
+    /// Home Assistant device class, when applicable.
     pub ha_device_class: Option<&'static str>,
+    /// Length of the encoded datapoint in bytes.
     pub byte_length: usize,
+}
+
+impl DptMetadata {
+    /// Create metadata without an optional unit or device class.
+    ///
+    /// ```
+    /// use knust::protocol::dpt::DptMetadata;
+    ///
+    /// let mut metadata = DptMetadata::new("9.001", "temperature", 2);
+    /// metadata.unit = Some("°C");
+    /// assert_eq!(metadata.byte_length, 2);
+    /// ```
+    #[must_use]
+    pub fn new(dpt_number: &'static str, value_type: &'static str, byte_length: usize) -> Self {
+        Self {
+            dpt_number,
+            value_type,
+            unit: None,
+            ha_device_class: None,
+            byte_length,
+        }
+    }
 }
 
 /// Registry of typed codecs keyed by KNX datapoint number.

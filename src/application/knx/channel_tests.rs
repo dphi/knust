@@ -1,12 +1,21 @@
 //! Tunnel-channel isolation regressions against a local KNXnet/IP peer.
 
-use super::*;
+use super::{ConnectionControlEvent, Knx};
+#[cfg(feature = "dpt")]
+use crate::error::KnxError;
 use crate::protocol::knxip::{
     ConnectResponse, DisconnectRequest, DisconnectResponse, Hpai, KnxIpFrame, ServiceType,
     TunnellingAck, TunnellingRequest,
 };
+use crate::protocol::{RawGroupAddress, Telegram};
+use crate::transport::queue::TelegramQueue;
+use crate::transport::{Connection, ConnectionConfig, ConnectionType, Tunnel};
+use std::sync::Arc;
 use tokio::net::UdpSocket;
-use tokio::time::{Duration, timeout};
+#[cfg(feature = "secure")]
+use tokio::sync::RwLock;
+use tokio::sync::mpsc;
+use tokio::time::{self, Duration};
 
 async fn connected_tunnel() -> (Arc<dyn Connection>, UdpSocket) {
     let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -35,7 +44,7 @@ async fn connected_tunnel() -> (Arc<dyn Connection>, UdpSocket) {
         .await
         .unwrap();
     };
-    let (result, ()) = timeout(Duration::from_secs(1), async {
+    let (result, ()) = time::timeout(Duration::from_secs(1), async {
         tokio::join!(tunnel.connect(), handshake)
     })
     .await
@@ -46,7 +55,7 @@ async fn connected_tunnel() -> (Arc<dyn Connection>, UdpSocket) {
 
 async fn receive(peer: &UdpSocket) -> KnxIpFrame {
     let mut bytes = [0; 1024];
-    let len = timeout(Duration::from_secs(1), peer.recv(&mut bytes))
+    let len = time::timeout(Duration::from_secs(1), peer.recv(&mut bytes))
         .await
         .unwrap()
         .unwrap();
@@ -56,7 +65,7 @@ async fn receive(peer: &UdpSocket) -> KnxIpFrame {
 async fn assert_no_reply(peer: &UdpSocket) {
     let mut bytes = [0; 1024];
     assert!(
-        timeout(Duration::from_millis(30), peer.recv(&mut bytes))
+        time::timeout(Duration::from_millis(30), peer.recv(&mut bytes))
             .await
             .is_err()
     );
@@ -101,7 +110,7 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
     .unwrap();
     let mut unexpected = [0; 1024];
     assert!(
-        timeout(Duration::from_millis(150), peer.recv(&mut unexpected))
+        time::timeout(Duration::from_millis(150), peer.recv(&mut unexpected))
             .await
             .is_err()
     );
@@ -134,7 +143,7 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
     .unwrap();
 
     let mut bytes = [0; 1024];
-    let len = timeout(Duration::from_secs(4), peer.recv(&mut bytes))
+    let len = time::timeout(Duration::from_secs(4), peer.recv(&mut bytes))
         .await
         .unwrap()
         .unwrap();
@@ -169,7 +178,9 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
 #[tokio::test]
 async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     use crate::error::TransportError;
-    use crate::protocol::{CemiFrame, cemi::MessageCode, dpt::DPTSwitch};
+    use crate::protocol::CemiFrame;
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::dpt::DPTSwitch;
 
     let knx = Knx::new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
@@ -229,7 +240,7 @@ async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     }
 
     assert!(matches!(
-        timeout(Duration::from_secs(1), writing)
+        time::timeout(Duration::from_secs(1), writing)
             .await
             .unwrap()
             .unwrap(),
@@ -241,11 +252,9 @@ async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
 
 #[tokio::test]
 async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
-    use crate::protocol::{
-        CemiFrame, GroupValueService,
-        address::{Address, IndividualAddress, RawGroupAddress},
-        cemi::MessageCode,
-    };
+    use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::{CemiFrame, GroupValueService};
     let (connection, peer) = connected_tunnel().await;
     let tunnel = connection.as_any().downcast_ref::<Tunnel>().unwrap();
     let queue = TelegramQueue::new();
@@ -430,7 +439,7 @@ async fn udp_send_ignores_foreign_and_stale_acknowledgements() {
         .await
         .unwrap();
         assert!(
-            timeout(Duration::from_secs(1), sending)
+            time::timeout(Duration::from_secs(1), sending)
                 .await
                 .unwrap()
                 .unwrap()
@@ -468,7 +477,7 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
     });
     let first = receive(&peer).await.serialize();
     let mut bytes = [0; 1024];
-    let len = timeout(Duration::from_secs(2), peer.recv(&mut bytes))
+    let len = time::timeout(Duration::from_secs(2), peer.recv(&mut bytes))
         .await
         .unwrap()
         .unwrap();
@@ -502,7 +511,7 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
     .await
     .unwrap();
     assert!(
-        timeout(Duration::from_secs(1), next)
+        time::timeout(Duration::from_secs(1), next)
             .await
             .unwrap()
             .unwrap()
@@ -513,11 +522,9 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
 
 #[tokio::test]
 async fn read_response_can_arrive_before_tunnelling_ack() {
-    use crate::protocol::{
-        CemiFrame, GroupValueService, TelegramType,
-        address::{Address, IndividualAddress, RawGroupAddress},
-        cemi::MessageCode,
-    };
+    use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::{CemiFrame, GroupValueService, TelegramType};
     let (connection, peer) = connected_tunnel().await;
     let destination = connection
         .as_any()
@@ -556,7 +563,7 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
     peer.send_to(&update.serialize(), destination)
         .await
         .unwrap();
-    let telegram = timeout(
+    let telegram = time::timeout(
         Duration::from_secs(1),
         knx.telegram_queue.dequeue_incoming(),
     )
@@ -570,7 +577,8 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
         MessageCode::LDataInd,
         IndividualAddress::new(1, 1, 1),
         Address::Group(address),
-        GroupValueService::Response(vec![42]).encode_with_compact_payload(false),
+        GroupValueService::Response(vec![42])
+            .encode_with_payload_encoding(crate::protocol::PayloadEncoding::Separate),
     );
     let response = KnxIpFrame::new(
         ServiceType::TunnellingRequest,
@@ -580,7 +588,7 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
         .await
         .unwrap();
     // Feed the response through the normal callback dispatcher, not just the socket.
-    let telegram = timeout(
+    let telegram = time::timeout(
         Duration::from_secs(1),
         knx.telegram_queue.dequeue_incoming(),
     )
@@ -589,7 +597,7 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
     .unwrap();
     assert_eq!(telegram.telegram_type, TelegramType::GroupValueResponse);
     knx.test_notify_telegram_received(&telegram).await;
-    let response = timeout(Duration::from_millis(100), reading)
+    let response = time::timeout(Duration::from_millis(100), reading)
         .await
         .unwrap()
         .unwrap()
@@ -659,7 +667,7 @@ async fn shutdown_keeps_receiver_alive_until_queued_send_is_acknowledged() {
         receive(&peer).await.header.service_type,
         ServiceType::TunnellingAck
     );
-    timeout(Duration::from_millis(500), stopping)
+    time::timeout(Duration::from_millis(500), stopping)
         .await
         .expect("receiver exited before ACK was delivered")
         .unwrap();

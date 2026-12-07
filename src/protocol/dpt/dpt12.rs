@@ -1,7 +1,7 @@
 //! DPT 12.xxx - Unsigned 32-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 12.001 - Value 4 Byte Unsigned
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -67,8 +67,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Value4ByteUnsigned {
     type InnerType = u32;
-    fn new(value: u32) -> Self {
-        Self::new(value)
+    fn try_new(value: u32) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> u32 {
         self.value()

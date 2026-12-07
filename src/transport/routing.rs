@@ -5,11 +5,14 @@ use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType};
-use rand::RngExt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
+use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::Notify;
+use tokio::time::Instant as TokioInstant;
 
 fn configure_multicast(socket: &UdpSocket, interface: Ipv4Addr) -> std::io::Result<()> {
     let socket_ref = socket2::SockRef::from(socket);
@@ -34,9 +37,7 @@ pub(super) fn bind_multicast_listener(
     UdpSocket::from_std(socket.into())
 }
 
-#[path = "routing_flow.rs"]
-mod flow;
-use flow::FlowControl;
+use super::flow_control::FlowControl;
 
 /// KNX/IP routing connection using multicast
 pub struct RoutingConnection {
@@ -45,14 +46,14 @@ pub struct RoutingConnection {
     multicast_addr: SocketAddr,
     local_addr: SocketAddr,
     interface: Ipv4Addr,
-    state: Arc<std::sync::RwLock<TransportState>>,
-    stats: Arc<std::sync::RwLock<ConnectionStats>>,
+    state: Arc<RwLock<TransportState>>,
+    stats: Arc<RwLock<ConnectionStats>>,
     established_at: Option<Instant>,
-    routing_busy_count: Arc<std::sync::RwLock<u32>>,
-    lost_message_count: Arc<std::sync::RwLock<u32>>,
-    flow: std::sync::Mutex<FlowControl>,
-    send_lock: tokio::sync::Mutex<()>,
-    flow_changed: tokio::sync::Notify,
+    routing_busy_count: Arc<RwLock<u32>>,
+    lost_message_count: Arc<RwLock<u32>>,
+    flow: StdMutex<FlowControl>,
+    send_lock: AsyncMutex<()>,
+    flow_changed: Notify,
 }
 
 impl RoutingConnection {
@@ -122,14 +123,14 @@ impl RoutingConnection {
             multicast_addr,
             local_addr,
             interface,
-            state: Arc::new(std::sync::RwLock::new(TransportState::Connected)),
-            stats: Arc::new(std::sync::RwLock::new(ConnectionStats::default())),
+            state: Arc::new(RwLock::new(TransportState::Connected)),
+            stats: Arc::new(RwLock::new(ConnectionStats::default())),
             established_at: Some(Instant::now()),
-            routing_busy_count: Arc::new(std::sync::RwLock::new(0)),
-            lost_message_count: Arc::new(std::sync::RwLock::new(0)),
-            flow: std::sync::Mutex::new(FlowControl::default()),
-            send_lock: tokio::sync::Mutex::new(()),
-            flow_changed: tokio::sync::Notify::new(),
+            routing_busy_count: Arc::new(RwLock::new(0)),
+            lost_message_count: Arc::new(RwLock::new(0)),
+            flow: StdMutex::new(FlowControl::default()),
+            send_lock: AsyncMutex::new(()),
+            flow_changed: Notify::new(),
         })
     }
 
@@ -202,6 +203,8 @@ impl RoutingConnection {
     }
 
     async fn handle_routing_busy(&self, body: &[u8]) -> Result<()> {
+        use rand::RngExt;
+
         if body.len() != 6 || body[0] != 6 {
             return Err(TransportError::InvalidConfiguration {
                 details: "RoutingBusy must contain a six-byte structure".to_string(),
@@ -210,8 +213,8 @@ impl RoutingConnection {
         }
         let wait = u16::from_be_bytes([body[2], body[3]]);
         let random = rand::rng().random::<f64>();
-        self.flow.lock().unwrap().busy(
-            tokio::time::Instant::now(),
+        self.flow.lock().expect("routing flow lock poisoned").busy(
+            TokioInstant::now(),
             Duration::from_millis(u64::from(wait)),
             random,
         );
@@ -298,8 +301,12 @@ impl Connection for RoutingConnection {
                 if !self.is_connected() {
                     return Err(TransportError::ConnectionClosed.into());
                 }
-                let now = tokio::time::Instant::now();
-                let until = self.flow.lock().unwrap().deadline(now);
+                let now = TokioInstant::now();
+                let until = self
+                    .flow
+                    .lock()
+                    .expect("routing flow lock poisoned")
+                    .deadline(now);
                 if until <= now {
                     break;
                 }
@@ -323,7 +330,10 @@ impl Connection for RoutingConnection {
             })?;
 
         if indication {
-            self.flow.lock().unwrap().sent(tokio::time::Instant::now());
+            self.flow
+                .lock()
+                .expect("routing flow lock poisoned")
+                .sent(TokioInstant::now());
         }
         if let Ok(mut stats) = self.stats.write() {
             stats.frames_sent += 1;
@@ -400,11 +410,15 @@ impl Connection for RoutingConnection {
     }
 
     fn state(&self) -> TransportState {
-        *self.state.read().unwrap()
+        *self.state.read().expect("routing state lock poisoned")
     }
 
     fn stats(&self) -> ConnectionStats {
-        let mut stats = self.stats.read().unwrap().clone();
+        let mut stats = self
+            .stats
+            .read()
+            .expect("routing statistics lock poisoned")
+            .clone();
 
         // Update uptime if connected
         if let Some(uptime) = self.uptime() {
@@ -421,6 +435,7 @@ impl Connection for RoutingConnection {
 
 /// Routing-specific statistics
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct RoutingStats {
     /// Number of routing busy messages received
     pub routing_busy_count: u32,
@@ -445,14 +460,14 @@ mod health_tests {
             multicast_addr: destination,
             local_addr,
             interface: Ipv4Addr::LOCALHOST,
-            state: Arc::new(std::sync::RwLock::new(TransportState::Connected)),
-            stats: Arc::new(std::sync::RwLock::new(ConnectionStats::default())),
+            state: Arc::new(RwLock::new(TransportState::Connected)),
+            stats: Arc::new(RwLock::new(ConnectionStats::default())),
             established_at: Some(Instant::now()),
-            routing_busy_count: Arc::new(std::sync::RwLock::new(0)),
-            lost_message_count: Arc::new(std::sync::RwLock::new(0)),
-            flow: std::sync::Mutex::new(FlowControl::default()),
-            send_lock: tokio::sync::Mutex::new(()),
-            flow_changed: tokio::sync::Notify::new(),
+            routing_busy_count: Arc::new(RwLock::new(0)),
+            lost_message_count: Arc::new(RwLock::new(0)),
+            flow: StdMutex::new(FlowControl::default()),
+            send_lock: AsyncMutex::new(()),
+            flow_changed: Notify::new(),
         }
     }
 
@@ -511,11 +526,9 @@ mod health_tests {
 
     #[tokio::test]
     async fn routing_send_preserves_frames_and_wraps_cemi_only_once() {
-        use crate::protocol::{
-            CemiFrame, GroupValueService,
-            address::{Address, IndividualAddress, RawGroupAddress},
-            cemi::MessageCode,
-        };
+        use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
+        use crate::protocol::cemi::MessageCode;
+        use crate::protocol::{CemiFrame, GroupValueService};
         let receiver = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let connection = test_connection(receiver.local_addr().unwrap()).await;
         let cemi = CemiFrame::new(
@@ -583,7 +596,7 @@ mod health_tests {
             let frame = frame.clone();
             jobs.push(tokio::spawn(async move {
                 connection.send(&frame).await.unwrap();
-                tokio::time::Instant::now()
+                TokioInstant::now()
             }));
         }
         let mut bytes = [0; 64];
@@ -672,17 +685,24 @@ mod health_tests {
         ] {
             assert!(connection.handle_routing_busy(body).await.is_err());
         }
-        let now = tokio::time::Instant::now();
+        let now = TokioInstant::now();
         connection
             .handle_routing_busy(&[6, 2, 0, 100, 0, 0])
             .await
             .unwrap();
         assert_eq!(
-            tokio::time::Instant::now(),
+            TokioInstant::now(),
             now,
             "busy handler blocked receive processing"
         );
-        assert!(connection.flow.lock().unwrap().deadline(now) >= now + Duration::from_millis(100));
+        assert!(
+            connection
+                .flow
+                .lock()
+                .expect("routing flow lock poisoned")
+                .deadline(now)
+                >= now + Duration::from_millis(100)
+        );
         assert_eq!(connection.routing_stats().routing_busy_count, 1);
     }
 

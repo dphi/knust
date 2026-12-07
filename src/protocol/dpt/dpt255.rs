@@ -1,6 +1,7 @@
 //! DPT 255.001 geographical location.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GeographicalLocation {
@@ -33,7 +34,7 @@ impl GeographicalLocation {
     }
 }
 impl std::fmt::Display for GeographicalLocation {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.longitude, self.latitude)
     }
 }
@@ -94,8 +95,8 @@ impl WriteValue<DPTGeographicalLocation> for GeographicalLocation {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct GeographicalLocationView<'a>(pub(super) &'a [u8]);
-impl<'a> GeographicalLocationView<'a> {
+pub struct GeographicalLocationView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> GeographicalLocationView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -106,7 +107,7 @@ impl<'a> GeographicalLocationView<'a> {
             .expect("validated coordinates")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

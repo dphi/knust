@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::process::ExitCode;
 use std::time::Duration;
 
-mod monitor;
+use super::group_monitor as monitor;
 
 #[derive(Args)]
 pub(super) struct Options {
@@ -204,7 +204,7 @@ fn parse_raw_payload(value: &str) -> Result<(Vec<u8>, bool), Box<dyn std::error:
     Ok((vec![raw], true))
 }
 
-fn raw_value(telegram: &Telegram) -> String {
+pub(super) fn raw_value(telegram: &Telegram) -> String {
     if telegram.compact_payload
         && let [value] = telegram.payload.as_slice()
     {

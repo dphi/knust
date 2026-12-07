@@ -2,8 +2,6 @@
 
 use std::time::Duration;
 
-use rand::RngExt;
-
 use super::BackoffConfig;
 
 use crate::log_transport;
@@ -23,6 +21,8 @@ impl JitteredBackoff {
 
     /// Get the next delay with jitter applied (±25% by default).
     pub fn next_delay(&mut self) -> Duration {
+        use rand::RngExt;
+
         self.attempt += 1;
         let base_ms = (self.config.initial_delay_ms as f64)
             * self.config.multiplier.powi((self.attempt - 1) as i32);

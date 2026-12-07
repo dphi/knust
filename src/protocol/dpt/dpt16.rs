@@ -1,7 +1,7 @@
 //! DPT 16.xxx - String values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 fn validate_string_length(value: &str, dpt_type: &'static str) -> Result<()> {
     if value.chars().count() > 14 {
@@ -198,25 +198,36 @@ impl DptValue for StringLatin1 {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct StrView<'a>(pub(super) &'a [u8], pub(super) bool);
-impl<'a> StrView<'a> {
+pub struct StrView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) latin1: bool,
+}
+impl<'payload> StrView<'payload> {
+    /// Decode the stored ASCII or Latin-1 bytes into an owned string.
     #[must_use]
-    pub fn as_string(&self) -> String {
-        if self.1 {
-            decode_latin1_value(self.0)
+    pub fn to_text(&self) -> String {
+        if self.latin1 {
+            decode_latin1_value(self.data)
         } else {
-            decode_ascii_value(self.0)
+            decode_ascii_value(self.data)
         }
     }
 
-    /// View the bytes as UTF-8 up to the first NUL, if valid.
+    /// View the bytes as UTF-8 up to the first NUL.
+    ///
+    /// Returns an empty string if those bytes are not valid UTF-8; use
+    /// [`Self::to_text`] to decode Latin-1 text.
     #[must_use]
-    pub fn as_str(&self) -> &'a str {
-        let end = self.0.iter().position(|&b| b == 0).unwrap_or(self.0.len());
-        std::str::from_utf8(&self.0[..end]).unwrap_or("")
+    pub fn as_str(&self) -> &'payload str {
+        let end = self
+            .data
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(self.data.len());
+        std::str::from_utf8(&self.data[..end]).unwrap_or("")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

@@ -1,7 +1,7 @@
 //! DPT 9.xxx - 2-byte float values (true zero-copy)
 
-use super::{DptType, DptValue, Result, WriteValue};
-use crate::error::ProtocolError;
+use super::{DptType, DptValue, WriteValue};
+use crate::error::{ProtocolError, Result};
 
 /// DPT 9.001 - Temperature (°C) - stores raw 2-byte representation
 #[derive(Debug, Clone, PartialEq)]

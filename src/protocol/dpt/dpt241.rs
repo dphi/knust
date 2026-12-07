@@ -1,6 +1,7 @@
 //! DPT 241.800 shutter and sunblind actuator status.
 use super::{CombinedPosition, DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StatusSAB {
@@ -76,7 +77,7 @@ impl StatusSAB {
     }
 }
 impl std::fmt::Display for StatusSAB {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let position = CombinedPosition {
             height_position: self.height_position,
             slats_position: self.slats_position,
@@ -164,14 +165,14 @@ impl WriteValue<DPTStatusSAB> for StatusSAB {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct StatusSABView<'a>(pub(super) &'a [u8]);
-impl<'a> StatusSABView<'a> {
+pub struct StatusSABView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> StatusSABView<'payload> {
     #[must_use]
     pub fn value(&self) -> StatusSAB {
         StatusSAB::decode([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -1,7 +1,7 @@
 //! DPT 13.xxx - Signed 32-bit values
 
-use super::{DptValue, Result};
-use crate::error::ProtocolError;
+use super::DptValue;
+use crate::error::{ProtocolError, Result};
 
 /// DPT 13.001 - Value 4 Byte Signed
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -128,8 +128,8 @@ use super::DptInnerType;
 
 impl DptInnerType for Value4ByteSigned {
     type InnerType = i32;
-    fn new(value: i32) -> Self {
-        Self::new(value)
+    fn try_new(value: i32) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> i32 {
         self.value()
@@ -138,8 +138,8 @@ impl DptInnerType for Value4ByteSigned {
 
 impl DptInnerType for ActiveEnergy {
     type InnerType = i32;
-    fn new(value: i32) -> Self {
-        Self::new(value)
+    fn try_new(value: i32) -> Result<Self> {
+        Ok(Self::new(value))
     }
     fn into_inner(self) -> i32 {
         self.value()

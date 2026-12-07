@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 use tokio::signal;
-use tokio::time::sleep;
+use tokio::time;
 
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::DPTSwitch;
@@ -71,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     return Err(e.into());
                 }
                 println!("Connection attempt {retry_count} failed: {e}. Retrying in 2 seconds...");
-                sleep(Duration::from_secs(2)).await;
+                time::sleep(Duration::from_secs(2)).await;
             }
         }
     }
@@ -86,10 +86,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Operation {i}/5: Toggling switch");
 
         switch.write(true).await?;
-        sleep(Duration::from_secs(1)).await;
+        time::sleep(Duration::from_secs(1)).await;
 
         switch.write(false).await?;
-        sleep(Duration::from_secs(1)).await;
+        time::sleep(Duration::from_secs(1)).await;
     }
 
     // Check connection status

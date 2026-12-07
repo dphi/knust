@@ -1,6 +1,7 @@
 //! DPT 27.001 combined on/off information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CombinedInfoOnOff {
@@ -29,7 +30,7 @@ impl CombinedInfoOnOff {
     }
 }
 impl std::fmt::Display for CombinedInfoOnOff {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         for value in self.outputs {
             write!(
                 f,
@@ -106,14 +107,14 @@ impl WriteValue<DPTCombinedInfoOnOff> for CombinedInfoOnOff {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct CombinedInfoOnOffView<'a>(pub(super) &'a [u8]);
-impl<'a> CombinedInfoOnOffView<'a> {
+pub struct CombinedInfoOnOffView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> CombinedInfoOnOffView<'payload> {
     #[must_use]
     pub fn value(&self) -> CombinedInfoOnOff {
         CombinedInfoOnOff::decode([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

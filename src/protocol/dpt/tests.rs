@@ -1,6 +1,14 @@
 //! Tests for the modern DPT system
 
-use super::*;
+use super::{
+    ActiveEnergy, ActiveEnergy8Byte, BinaryControl, BinaryControlValue, BlindsDirection, ColorRGB,
+    ColorRGBW, ColorRGBWValidity, ColorXYY, ColorXYYValidity, ControlBit, ControlDimming, DPTBool,
+    DPTInvertControl, DPTPercentV16, DPTRotationAngle, DPTStepControl, DPTSwitch, DPTSwitchControl,
+    DPTTemperature, DPTValue2Count, Date, DateTime, DateTimeFlags, DateTimeParts, DimmingDirection,
+    Dpt, DptPayload, DptRegistry, DptType, DptValue, Scaling, SceneCommand, SceneControl,
+    SceneNumber, StringAscii, StringLatin1, Switch, TariffActiveEnergy, TariffEnergyValidity,
+    Temperature, TimeOfDay, Value4ByteUnsigned,
+};
 
 #[test]
 fn test_basic_zero_copy() {
@@ -98,7 +106,15 @@ fn test_color_xyy_python_parity() {
     let color = ColorXYY::new(1, 2, 3);
     assert_eq!(color.as_bytes(), &[0, 1, 0, 2, 3, 0x03]);
 
-    let partial = ColorXYY::new_with_validity(1, 2, 3, false, true);
+    let partial = ColorXYY::new_with_validity(
+        1,
+        2,
+        3,
+        ColorXYYValidity {
+            color: false,
+            brightness: true,
+        },
+    );
     assert_eq!(partial.as_bytes(), &[0, 0, 0, 0, 3, 0x01]);
 
     let decoded = ColorXYY::from_bytes(&[0, 10, 0, 20, 30, 0x02]).unwrap();
@@ -117,7 +133,14 @@ fn test_tariff_active_energy_python_parity() {
     let value = TariffActiveEnergy::new(1, 2);
     assert_eq!(value.as_bytes(), &[0, 0, 0, 1, 2, 0]);
 
-    let invalid_energy = TariffActiveEnergy::new_with_validity(1, 2, false, true);
+    let invalid_energy = TariffActiveEnergy::new_with_validity(
+        1,
+        2,
+        TariffEnergyValidity {
+            energy: false,
+            tariff: true,
+        },
+    );
     assert_eq!(invalid_energy.as_bytes(), &[0, 0, 0, 0, 2, 0x02]);
 
     let decoded = TariffActiveEnergy::from_bytes(&[255, 255, 255, 254, 9, 0x01]).unwrap();
@@ -128,6 +151,50 @@ fn test_tariff_active_energy_python_parity() {
     assert_eq!(decoded.as_bytes(), &[255, 255, 255, 254, 0, 0x01]);
 
     assert!(TariffActiveEnergy::from_bytes(&[0, 0, 0, 1, 1]).is_err());
+}
+
+#[test]
+fn component_validity_flags_round_trip() {
+    for first in [false, true] {
+        for second in [false, true] {
+            let color = ColorXYY::new_with_validity(
+                1,
+                2,
+                3,
+                ColorXYYValidity {
+                    color: first,
+                    brightness: second,
+                },
+            );
+            assert_eq!(
+                color.as_bytes()[5],
+                (u8::from(first) << 1) | u8::from(second)
+            );
+            let decoded = ColorXYY::from_bytes(color.as_bytes()).unwrap();
+            assert_eq!(
+                (decoded.color_valid, decoded.brightness_valid),
+                (first, second)
+            );
+
+            let energy = TariffActiveEnergy::new_with_validity(
+                1,
+                2,
+                TariffEnergyValidity {
+                    energy: first,
+                    tariff: second,
+                },
+            );
+            assert_eq!(
+                energy.as_bytes()[5],
+                (u8::from(!first) << 1) | u8::from(!second)
+            );
+            let decoded = TariffActiveEnergy::from_bytes(energy.as_bytes()).unwrap();
+            assert_eq!(
+                (decoded.energy_valid, decoded.tariff_valid),
+                (first, second)
+            );
+        }
+    }
 }
 
 #[test]
@@ -210,22 +277,56 @@ fn test_switch_encode_decode_off() {
 
 #[test]
 fn test_binary_control_encode_decode() {
-    let control = BinaryControl::new(true, false);
+    let control = BinaryControl::new(ControlBit::Active, false);
     let bytes = control.as_bytes();
     assert_eq!(bytes, &[0x02]);
-    assert!(control.control());
+    assert_eq!(control.control(), ControlBit::Active);
     assert!(!control.value());
 
     let decoded = BinaryControl::from_bytes(bytes).unwrap();
     assert_eq!(decoded, control);
 
+    let inactive = BinaryControl::new(ControlBit::Inactive, true);
+    assert_eq!(inactive.as_bytes(), &[0x01]);
+    assert_eq!(inactive.control(), ControlBit::Inactive);
     assert!(BinaryControl::from_bytes(&[0x04]).is_err());
 }
 
 #[test]
+fn relative_control_directions_match_wire_bits() {
+    use super::ControlBlinds;
+
+    for step in 0..=7 {
+        let dim_down = ControlDimming::new(DimmingDirection::Decrease, step).unwrap();
+        let dim_up = ControlDimming::new(DimmingDirection::Increase, step).unwrap();
+        assert_eq!(dim_down.as_bytes(), &[step]);
+        assert_eq!(dim_up.as_bytes(), &[step | 0x08]);
+        assert_eq!(dim_down.direction(), DimmingDirection::Decrease);
+        assert_eq!(dim_up.direction(), DimmingDirection::Increase);
+
+        let blinds_up = ControlBlinds::new(BlindsDirection::Up, step).unwrap();
+        let blinds_down = ControlBlinds::new(BlindsDirection::Down, step).unwrap();
+        assert_eq!(blinds_up.as_bytes(), &[step]);
+        assert_eq!(blinds_down.as_bytes(), &[step | 0x08]);
+        assert_eq!(blinds_up.direction(), BlindsDirection::Up);
+        assert_eq!(blinds_down.direction(), BlindsDirection::Down);
+    }
+}
+
+#[test]
 fn test_dpt2_aliases() {
-    let switch_control = DPTSwitchControl::new((true, true));
+    let switch_control = DPTSwitchControl::new(BinaryControlValue {
+        control: ControlBit::Active,
+        value: true,
+    });
     assert_eq!(switch_control.as_bytes(), &[0x03]);
+    assert_eq!(
+        switch_control.value(),
+        BinaryControlValue {
+            control: ControlBit::Active,
+            value: true
+        }
+    );
     assert_eq!(DPTSwitchControl::DPT_NUMBER, "2.001");
     assert_eq!(DPTStepControl::DPT_NUMBER, "2.007");
     assert_eq!(DPTInvertControl::DPT_NUMBER, "2.012");
@@ -426,7 +527,7 @@ fn test_scaling_encode_decode() {
 
 #[test]
 fn test_control_dimming() {
-    let control = ControlDimming::new(true, 5).unwrap();
+    let control = ControlDimming::new(DimmingDirection::Increase, 5).unwrap();
     let bytes = control.as_bytes();
     assert_eq!(bytes, &[0x08 | 0x05]); // control bit + step code
 
@@ -451,18 +552,28 @@ fn test_scene_number_python_parity() {
 
 #[test]
 fn test_scene_control_python_parity() {
-    let scene = SceneControl::new(1, false).unwrap();
+    let scene = SceneControl::new(1, SceneCommand::Activate).unwrap();
     assert_eq!(scene.as_bytes(), &[0]);
 
-    let scene = SceneControl::new(64, true).unwrap();
+    let scene = SceneControl::new(64, SceneCommand::Learn).unwrap();
     assert_eq!(scene.as_bytes(), &[0xBF]);
 
     let decoded = SceneControl::from_bytes(&[0x80]).unwrap();
-    assert_eq!(decoded.scene_number, 1);
-    assert!(decoded.learn);
+    assert_eq!(decoded.scene_number(), 1);
+    assert_eq!(decoded.command(), SceneCommand::Learn);
 
-    assert!(SceneControl::new(0, false).is_err());
-    assert!(SceneControl::new(65, false).is_err());
+    for number in 1..=64 {
+        for (command, flag) in [(SceneCommand::Activate, 0), (SceneCommand::Learn, 0x80)] {
+            let scene = SceneControl::new(number, command).unwrap();
+            assert_eq!(scene.as_bytes(), &[(number - 1) | flag]);
+            let decoded = SceneControl::from_bytes(scene.as_bytes()).unwrap();
+            assert_eq!(decoded.scene_number(), number);
+            assert_eq!(decoded.command(), command);
+        }
+    }
+
+    assert!(SceneControl::new(0, SceneCommand::Activate).is_err());
+    assert!(SceneControl::new(65, SceneCommand::Activate).is_err());
 }
 
 #[test]

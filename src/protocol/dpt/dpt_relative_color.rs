@@ -1,5 +1,5 @@
 //! Relative colour controls built from DPT 3 dimming steps.
-use super::{ControlDimming, DptType, DptValue, WriteValue};
+use super::{ControlDimming, DimmingDirection, DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 
 fn bad() -> crate::error::KnxError {
@@ -20,7 +20,12 @@ impl Component for ControlDimming {
         ((u8::from(self.control()) << 3) | self.step_code(), true)
     }
     fn decode(raw: u8, _: bool) -> Result<Self> {
-        ControlDimming::new(raw & 8 != 0, raw & 7)
+        let direction = if raw & 8 == 0 {
+            DimmingDirection::Decrease
+        } else {
+            DimmingDirection::Increase
+        };
+        ControlDimming::new(direction, raw & 7)
     }
     fn parse(value: u8) -> Result<Self> {
         let raw = char::from(value).to_digit(16).ok_or_else(bad)? as u8;
@@ -123,18 +128,21 @@ relative!(RelativeControlXYY,DPTRelativeControlXYY,4,"253.600","relative_control
 relative!(RelativeControlRGB,DPTRelativeControlRGB,3,"254.600","relative_control_rgb",false,red:ControlDimming => 0 => 0,green:ControlDimming => 1 => 0,blue:ControlDimming => 2 => 0);
 
 #[derive(Debug, Clone, Copy)]
-pub struct RelativeColorView<'a>(pub(super) &'a [u8], pub(super) u16);
-impl<'a> RelativeColorView<'a> {
+pub struct RelativeColorView<'payload> {
+    pub(super) data: &'payload [u8],
+    pub(super) main_type: u16,
+}
+impl<'payload> RelativeColorView<'payload> {
     #[must_use]
     ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> super::DptPayload {
-        decode_payload(self.0, self.1).expect("validated length")
+        decode_payload(self.data, self.main_type).expect("validated length")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
+    pub fn raw(&self) -> &'payload [u8] {
+        self.data
     }
 }

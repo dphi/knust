@@ -2,25 +2,32 @@ use super::dpt_type::DptType;
 use super::payload::DptPayload;
 use super::unit::Unit;
 use super::view::DptView;
-use crate::error::Result;
+use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
-use crate::protocol::address::{IndividualAddress, RawGroupAddress};
+use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
 use crate::protocol::telegram::{Telegram, TelegramType};
 
-/// A fully decoded telegram with type-safe access to all fields.
-pub struct DecodedTelegram<'a> {
+/// A decoded group telegram whose value borrows the original payload.
+#[non_exhaustive]
+pub struct DecodedTelegram<'data> {
+    /// Individual address that sent the telegram.
     pub source: IndividualAddress,
+    /// Destination group address.
     pub destination: RawGroupAddress,
+    /// Service type recorded on the original telegram.
     pub telegram_type: TelegramType,
+    /// Datapoint type used to decode the payload.
     pub dpt: DptType,
-    pub view: DptView<'a>,
-    pub group_name: Option<&'a str>,
+    /// Typed view into the original telegram payload.
+    pub view: DptView<'data>,
+    /// Optional group name supplied by the caller.
+    pub group_name: Option<&'data str>,
 }
 
-impl<'a> DecodedTelegram<'a> {
+impl<'data> DecodedTelegram<'data> {
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'data [u8] {
         self.view.raw()
     }
     #[must_use]
@@ -61,13 +68,13 @@ impl<'a> DecodedTelegram<'a> {
 /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
 /// if `telegram.destination` is not a group address, or if the payload
 /// doesn't match `dpt`'s expected encoding.
-pub fn decode_telegram<'a>(
-    telegram: &'a Telegram,
+pub fn decode_telegram<'data>(
+    telegram: &'data Telegram,
     dpt: DptType,
-    group_name: Option<&'a str>,
-) -> Result<DecodedTelegram<'a>> {
-    let crate::protocol::address::Address::Group(destination) = telegram.destination else {
-        return Err(crate::error::ProtocolError::DptError {
+    group_name: Option<&'data str>,
+) -> Result<DecodedTelegram<'data>> {
+    let Address::Group(destination) = telegram.destination else {
+        return Err(ProtocolError::DptError {
             dpt_type: dpt.number_str(),
             details: "telegram destination is not a group address".to_string(),
         }

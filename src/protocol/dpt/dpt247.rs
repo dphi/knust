@@ -1,6 +1,7 @@
 //! DPT 247.600 DALI converter test information.
 use super::{DateTime, DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConverterTestInfo {
@@ -45,7 +46,7 @@ impl ConverterTestInfo {
     }
 }
 impl std::fmt::Display for ConverterTestInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{}",
@@ -117,8 +118,8 @@ impl WriteValue<DPTConverterTestInfo> for ConverterTestInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct ConverterTestInfoView<'a>(pub(super) &'a [u8]);
-impl<'a> ConverterTestInfoView<'a> {
+pub struct ConverterTestInfoView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> ConverterTestInfoView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -128,7 +129,7 @@ impl<'a> ConverterTestInfoView<'a> {
         ConverterTestInfo::decode(self.0).expect("validated date/time")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

@@ -1,7 +1,11 @@
 //! DPT 229.001 metering value.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::fmt::Formatter;
 
+/// Base units encoded by KNX datapoint type 229.
+///
+/// The exponent in [`MeteringValue`] supplies the decimal scaling factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum MeteringValueUnit {
@@ -74,15 +78,24 @@ fn classify(code: u8) -> Result<(MeteringValueUnit, i8)> {
     };
     Ok((kind, exponent + (code - first) as i8))
 }
+/// A DPT 229 counter value, its decimal scale, and its status flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MeteringValue {
+    /// Signed counter value before applying the decimal exponent.
     pub counter_value: i32,
+    /// Base unit of the counter value.
     pub unit: MeteringValueUnit,
+    /// Power of ten by which the counter value is multiplied.
     pub exponent: i8,
+    /// The metering function is out of service.
     pub out_of_service: bool,
+    /// The device reports a fault.
     pub fault: bool,
+    /// The value has been overridden.
     pub overridden: bool,
+    /// The device reports an alarm.
     pub in_alarm: bool,
+    /// An alarm has not been acknowledged.
     pub alarm_un_ack: bool,
 }
 impl MeteringValue {
@@ -114,7 +127,7 @@ impl MeteringValue {
     }
 }
 impl std::fmt::Display for MeteringValue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{},{},{},{},{},{},{},{}",
@@ -195,8 +208,8 @@ impl WriteValue<DPTMeteringValue> for MeteringValue {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct MeteringValueView<'a>(pub(super) &'a [u8]);
-impl<'a> MeteringValueView<'a> {
+pub struct MeteringValueView<'payload>(pub(super) &'payload [u8]);
+impl<'payload> MeteringValueView<'payload> {
     #[must_use]
     ///
     /// # Panics
@@ -206,7 +219,7 @@ impl<'a> MeteringValueView<'a> {
         MeteringValue::decode(self.0.try_into().expect("validated length")).expect("validated unit")
     }
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         self.0
     }
 }

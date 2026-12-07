@@ -4,7 +4,7 @@
 //! according to the KNX specification. CEMI frames are the standard format
 //! for KNX telegrams transmitted over KNX/IP networks.
 
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::{Component, LogLevel, Timer};
 use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
@@ -611,13 +611,32 @@ impl MessageCode {
     }
 }
 
+impl TryFrom<u8> for MessageCode {
+    type Error = KnxError;
+
+    fn try_from(value: u8) -> Result<Self> {
+        Self::from_u8(value)
+    }
+}
+
+impl From<MessageCode> for u8 {
+    fn from(value: MessageCode) -> Self {
+        value.to_u8()
+    }
+}
+
 /// KNXnet/IP cEMI property addressing fields shared by `M_Prop` requests and responses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CemiPropertyInfo {
+    /// KNX interface-object type identifier.
     pub object_type: u16,
+    /// Instance of the interface object on the device.
     pub object_instance: u8,
+    /// Property identifier within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub number_of_elements: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
 }
 
@@ -628,7 +647,8 @@ impl CemiPropertyInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the element count exceeds 15
+    /// or the start index exceeds 4095.
     pub fn encode(self) -> Result<[u8; Self::LENGTH]> {
         if self.number_of_elements > 0x0F || self.start_index > 0x0FFF {
             return Err(ProtocolError::InvalidFrame {
@@ -651,7 +671,7 @@ impl CemiPropertyInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::ParseError`] if `bytes` is not exactly six bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.len() != Self::LENGTH {
             return Err(ProtocolError::ParseError {
@@ -681,20 +701,23 @@ pub struct CemiPropertyReadRequest {
 }
 
 impl CemiPropertyReadRequest {
+    /// Encode a property read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns the header validation error from [`CemiPropertyInfo::encode`].
     pub fn encode(&self) -> Result<Vec<u8>> {
         let mut bytes = vec![MessageCode::MPropReadReq.to_u8()];
         bytes.extend_from_slice(&self.property.encode()?);
         Ok(bytes)
     }
 
+    /// Decode a property read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::ParseError`] if the message code is wrong or
+    /// the property header is not exactly six bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.first() != Some(&MessageCode::MPropReadReq.to_u8()) {
             return Err(ProtocolError::ParseError {
@@ -712,16 +735,22 @@ impl CemiPropertyReadRequest {
 /// `M_PropRead.con` cEMI message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CemiPropertyReadResponse {
+    /// Property address and number of elements returned.
     pub property: CemiPropertyInfo,
+    /// Encoded property data; empty for an error response.
     pub data: Vec<u8>,
+    /// cEMI error code when the element count is zero.
     pub error_code: Option<u8>,
 }
 
 impl CemiPropertyReadResponse {
+    /// Encode a property read confirmation.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the property header is out
+    /// of range, an error response contains data or lacks an error code, or a
+    /// successful response lacks data or includes an error code.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let mut bytes = vec![MessageCode::MPropReadCon.to_u8()];
         bytes.extend_from_slice(&self.property.encode()?);
@@ -751,10 +780,13 @@ impl CemiPropertyReadResponse {
         Ok(bytes)
     }
 
+    /// Decode a property read confirmation.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::ParseError`] if the message code or length is
+    /// invalid, an error response lacks its error byte, or a successful
+    /// response contains no data.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.first() != Some(&MessageCode::MPropReadCon.to_u8()) || bytes.len() < 7 {
             return Err(ProtocolError::ParseError {
@@ -796,15 +828,19 @@ impl CemiPropertyReadResponse {
 /// `M_PropWrite.req` cEMI message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CemiPropertyWriteRequest {
+    /// Property address and number of elements to write.
     pub property: CemiPropertyInfo,
+    /// Encoded element data; a write request requires at least one byte.
     pub data: Vec<u8>,
 }
 
 impl CemiPropertyWriteRequest {
+    /// Encode a property write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the property header is out
+    /// of range, the element count is zero, or the data is empty.
     pub fn encode(&self) -> Result<Vec<u8>> {
         if self.data.is_empty() || self.property.number_of_elements == 0 {
             return Err(ProtocolError::InvalidFrame {
@@ -818,10 +854,12 @@ impl CemiPropertyWriteRequest {
         Ok(bytes)
     }
 
+    /// Decode a property write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::ParseError`] if the message code is wrong,
+    /// the header or data is missing, or the element count is zero.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.first() != Some(&MessageCode::MPropWriteReq.to_u8()) || bytes.len() <= 7 {
             return Err(ProtocolError::ParseError {
@@ -848,15 +886,18 @@ impl CemiPropertyWriteRequest {
 /// `M_PropWrite.con` cEMI message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CemiPropertyWriteResponse {
+    /// Property address and element count in the confirmation.
     pub property: CemiPropertyInfo,
+    /// Optional cEMI error byte supplied by the device.
     pub error_code: Option<u8>,
 }
 
 impl CemiPropertyWriteResponse {
+    /// Encode a property write confirmation.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns the header validation error from [`CemiPropertyInfo::encode`].
     pub fn encode(&self) -> Result<Vec<u8>> {
         let mut bytes = vec![MessageCode::MPropWriteCon.to_u8()];
         bytes.extend_from_slice(&self.property.encode()?);
@@ -866,10 +907,12 @@ impl CemiPropertyWriteResponse {
         Ok(bytes)
     }
 
+    /// Decode a property write confirmation.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::ParseError`] if the message code is wrong or
+    /// the confirmation is not seven or eight bytes long.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         if bytes.first() != Some(&MessageCode::MPropWriteCon.to_u8())
             || !(7..=8).contains(&bytes.len())
@@ -1221,6 +1264,22 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    #[test]
+    fn message_code_byte_conversions_accept_only_known_codes() {
+        let known = [
+            0x11, 0x2e, 0x29, 0x2b, 0x10, 0x2d, 0x2f, 0xfc, 0xfb, 0xf6, 0xf5, 0xf7,
+        ];
+        for byte in u8::MIN..=u8::MAX {
+            match MessageCode::try_from(byte) {
+                Ok(code) => {
+                    assert!(known.contains(&byte));
+                    assert_eq!(u8::from(code), byte);
+                }
+                Err(_) => assert!(!known.contains(&byte)),
+            }
+        }
+    }
+
     /// Generate a valid `MessageCode` for property testing
     fn arb_message_code() -> impl Strategy<Value = MessageCode> {
         prop_oneof![
@@ -1356,28 +1415,10 @@ mod tests {
     #[test]
     fn property_memory_safety_under_invalid_input() {
         proptest!(|(data in prop::collection::vec(any::<u8>(), 0..1000))| {
-            // This should never panic, only return errors
-            let result = std::panic::catch_unwind(|| {
-                CemiFrame::parse(&data)
-            });
-
-            prop_assert!(result.is_ok(), "CEMI parsing should never panic");
-
-            // If parsing succeeds, the result should be valid
-            if let Ok(Ok(frame)) = result {
-                // Verify that serializing the parsed frame doesn't panic
-                let serialize_result = std::panic::catch_unwind(|| {
-                    frame.serialize()
-                });
-                prop_assert!(serialize_result.is_ok(), "CEMI serialization should never panic");
-
-                // Verify that the serialized data can be parsed again
-                if let Ok(Ok(serialized)) = serialize_result {
-                    let reparse_result = std::panic::catch_unwind(|| {
-                        CemiFrame::parse(&serialized)
-                    });
-                    prop_assert!(reparse_result.is_ok(), "Re-parsing serialized CEMI should never panic");
-                }
+            if let Ok(frame) = CemiFrame::parse(&data)
+                && let Ok(serialized) = frame.serialize()
+            {
+                let _ = CemiFrame::parse(&serialized);
             }
         });
     }
