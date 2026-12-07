@@ -146,7 +146,9 @@ impl FrameTransport for UdpFrameTransport {
     }
 
     async fn recv_frame(&self) -> Result<Vec<u8>> {
-        let mut buf = vec![0u8; 1024];
+        // A KNX/IP frame length is encoded in 16 bits. Reserve enough space
+        // for the largest possible datagram so the socket cannot truncate it.
+        let mut buf = vec![0u8; usize::from(u16::MAX)];
         let len = self
             .socket
             .recv(&mut buf)
@@ -155,8 +157,7 @@ impl FrameTransport for UdpFrameTransport {
                 operation: "recv".to_string(),
                 source: e,
             })?;
-        buf.truncate(len);
-        Ok(buf)
+        Ok(buf[..len].to_vec())
     }
 
     fn kind(&self) -> TransportKind {
@@ -309,6 +310,18 @@ mod tests {
         f.extend_from_slice(&total_length.to_be_bytes());
         f.resize(total_length as usize, 0xAB);
         f
+    }
+
+    #[tokio::test]
+    async fn udp_receives_frames_larger_than_one_kibibyte() {
+        let gateway = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let connected = UdpFrameTransport::connect(gateway.local_addr().unwrap())
+            .await
+            .unwrap();
+        let sent = frame(2048);
+        gateway.send_to(&sent, connected.local_addr).await.unwrap();
+        let received = connected.transport.recv_frame().await.unwrap();
+        assert_eq!(received, sent);
     }
 
     #[test]
