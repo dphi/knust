@@ -925,7 +925,7 @@ impl TimerNotify {
     ///
     /// # Errors
     /// Returns [`ProtocolError::InvalidFrame`] if `timer_value` exceeds 48 bits.
-    pub fn new(
+    pub fn try_new(
         timer_value: u64,
         serial_number: [u8; 6],
         message_tag: [u8; 2],
@@ -1556,7 +1556,7 @@ mod tests {
         assert_eq!(notification.message_tag, [0xaa, 0xbb]);
         assert_eq!(notification.serialize(), frame.body);
         assert_eq!(
-            TimerNotify::new(
+            TimerNotify::try_new(
                 notification.timer_value(),
                 notification.serial_number,
                 notification.message_tag,
@@ -1565,7 +1565,7 @@ mod tests {
             .unwrap(),
             notification
         );
-        assert!(TimerNotify::new(1 << 48, [0; 6], [0; 2], [0; 16]).is_err());
+        assert!(TimerNotify::try_new(1 << 48, [0; 6], [0; 2], [0; 16]).is_err());
         assert!(TimerNotify::parse(&frame.body[..29]).is_err());
         assert!(TimerNotify::parse(&[0; 31]).is_err());
     }

@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Construct timer notifications with `TimerNotify::try_new`.
+
 - `DptValue::value_range` returns an inclusive range instead of a tuple.
 
 - Checked datapoint aliases expose only `try_new` for fallible construction.
