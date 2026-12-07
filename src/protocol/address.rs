@@ -251,8 +251,8 @@ impl RawGroupAddress {
 
     /// Create a group address from raw value without validation
     ///
-    /// # Safety
-    /// The caller must ensure that `raw` is a valid group address value (≤ 0x7FFF)
+    /// Values above [`Self::MAX_RAW`] produce an address outside the supported
+    /// three-level range. Use [`Self::try_from_raw`] to validate untrusted input.
     #[must_use]
     pub const fn from_raw_unchecked(raw: u16) -> Self {
         Self(raw)
@@ -479,7 +479,11 @@ impl IndividualAddress {
         Self(raw)
     }
 
-    /// Create an individual address from area/line/device components without validation
+    /// Create an individual address from area, line, and device without validation.
+    ///
+    /// Values above 15 for `area` or `line` do not round-trip: excess area bits
+    /// are discarded, and excess line bits can affect the area. Use
+    /// [`Self::try_new`] to validate untrusted input.
     #[must_use]
     pub const fn from_parts_unchecked(area: u8, line: u8, device: u8) -> Self {
         let raw = ((area as u16) << 12) | ((line as u16) << 8) | (device as u16);
