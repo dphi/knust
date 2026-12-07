@@ -301,16 +301,14 @@ impl Tunnel {
     ///
     /// # Panics
     ///
-    /// Panics if an internal transport or address-registry lock is poisoned.
+    /// Panics if an internal state, transport, or address-registry lock is poisoned.
     pub async fn connect(&mut self) -> Result<()> {
         log_transport!(
             LogLevel::Info,
             "Establishing tunnel to {}",
             self.gateway_addr
         );
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connecting;
 
         let result = async {
             self.establish_transport().await?;
@@ -323,9 +321,7 @@ impl Tunnel {
                 self.finish_connect(channel_id, assigned_address).await
             }
             Err(e) => {
-                if let Ok(mut s) = self.state.write() {
-                    *s = TransportState::Failed;
-                }
+                *self.state.write().expect("tunnel state lock poisoned") = TransportState::Failed;
                 if let Ok(mut stats) = self.stats.write() {
                     stats.record_connection_error(&e);
                 }
@@ -422,9 +418,7 @@ impl Tunnel {
     ) -> Result<()> {
         self.channel_id = channel_id;
         self.established_at = Some(Instant::now());
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connected;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connected;
 
         // Address management (opt-in): only runs when a registry is
         // configured. Determine the final address, claim it, and store it.
@@ -483,7 +477,7 @@ impl Tunnel {
     ///
     /// # Panics
     ///
-    /// Panics if an internal transport or address-registry lock is poisoned.
+    /// Panics if an internal state, transport, or address-registry lock is poisoned.
     // TODO: no real device has completed a full authenticated round trip yet;
     // re-test when current credentials are available.
     #[cfg(feature = "secure")]
@@ -563,9 +557,7 @@ impl Tunnel {
         // transport layer — the KNX tunnel itself still needs its own
         // ConnectRequest/Response, now riding inside it (send_frame/recv_frame
         // encrypt/decrypt transparently once self.secure_session is set).
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connecting;
         match self.send_connect_request().await {
             Ok((channel_id, assigned_address)) => {
                 self.finish_connect(channel_id, assigned_address).await
@@ -574,9 +566,7 @@ impl Tunnel {
                 if let Some(cancel) = self.secure_keepalive_cancel.take() {
                     let _ = cancel.send(());
                 }
-                if let Ok(mut s) = self.state.write() {
-                    *s = TransportState::Failed;
-                }
+                *self.state.write().expect("tunnel state lock poisoned") = TransportState::Failed;
                 if let Ok(mut stats) = self.stats.write() {
                     stats.record_connection_error(&e);
                 }
@@ -643,9 +633,7 @@ impl Tunnel {
     ///
     /// Panics if an internal lock is poisoned.
     pub async fn disconnect(&mut self) {
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Disconnecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Disconnecting;
         if self.channel_id != 0
             && let Err(e) = self.send_disconnect_request().await
         {
@@ -655,9 +643,7 @@ impl Tunnel {
         if let Some(cancel) = self.secure_keepalive_cancel.take() {
             let _ = cancel.send(());
         }
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Disconnected;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Disconnected;
         self.established_at = None;
         self.channel_id = 0;
         // Address management (opt-in): release any claimed address.
@@ -1232,6 +1218,23 @@ mod tunneling_address_tests {
         fn kind(&self) -> TransportKind {
             TransportKind::Udp
         }
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "tunnel state lock poisoned")]
+    async fn disconnect_rejects_poisoned_state() {
+        let mut tunnel = Tunnel::new_udp(gateway());
+        std::thread::scope(|scope| {
+            let state = &tunnel.state;
+            let result = scope
+                .spawn(move || {
+                    let _guard = state.write().expect("state lock initially healthy");
+                    panic!("poison the state lock");
+                })
+                .join();
+            assert!(result.is_err());
+        });
+        tunnel.disconnect().await;
     }
 
     #[tokio::test]

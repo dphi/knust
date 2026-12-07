@@ -386,9 +386,7 @@ impl Connection for RoutingConnection {
     }
 
     async fn close(&self) -> Result<()> {
-        if let Ok(mut state) = self.state.write() {
-            *state = TransportState::Disconnecting;
-        }
+        *self.state.write().expect("routing state lock poisoned") = TransportState::Disconnecting;
 
         self.flow_changed.notify_waiters();
 
@@ -397,9 +395,7 @@ impl Connection for RoutingConnection {
             .receive_socket
             .leave_multicast_v4(Self::MULTICAST_ADDR, self.interface);
 
-        if let Ok(mut state) = self.state.write() {
-            *state = TransportState::Disconnected;
-        }
+        *self.state.write().expect("routing state lock poisoned") = TransportState::Disconnected;
 
         result.map_err(|e| TransportError::SocketError {
             operation: "leave_multicast".to_string(),
