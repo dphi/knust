@@ -95,9 +95,9 @@ mod unit_tests {
         let sender_default: IndividualAddress = "1.1.2".parse().unwrap();
         let sender_override: IndividualAddress = "1.1.3".parse().unwrap();
 
-        assert_eq!(keyring.get_group_key(&group).unwrap().as_bytes()[0], 1);
-        assert_eq!(keyring.get_sequence_number(&sender_default), Some(0));
-        assert_eq!(keyring.get_sequence_number(&sender_override), Some(42));
+        assert_eq!(keyring.group_key(&group).unwrap().as_bytes()[0], 1);
+        assert_eq!(keyring.sequence_number(&sender_default), Some(0));
+        assert_eq!(keyring.sequence_number(&sender_override), Some(42));
     }
 
     #[cfg(feature = "secure")]
@@ -120,17 +120,14 @@ mod unit_tests {
         let sender: IndividualAddress = "4.0.9".parse().unwrap();
         let restricted = config.to_data_secure_keyring_for("4.0.1".parse().unwrap());
 
-        assert!(restricted.get_group_key(&group).is_some());
-        assert!(restricted.get_group_key(&unassigned_group).is_none());
+        assert!(restricted.group_key(&group).is_some());
+        assert!(restricted.group_key(&unassigned_group).is_none());
+        assert_eq!(restricted.sequence_number(&sender), Some(155_806_854_915));
         assert_eq!(
-            restricted.get_sequence_number(&sender),
-            Some(155_806_854_915)
-        );
-        assert_eq!(
-            keyring.get_group_key(&group).unwrap().as_bytes(),
+            keyring.group_key(&group).unwrap().as_bytes(),
             &hex::decode("dfdf23a59fbb40404091d1c162087e8b").unwrap()
         );
-        assert_eq!(keyring.get_sequence_number(&sender), Some(155_806_854_915));
+        assert_eq!(keyring.sequence_number(&sender), Some(155_806_854_915));
 
         let round_trip = KeyringParser::parse_bytes(&KeyringParser::serialize(&config)).unwrap();
         assert_eq!(

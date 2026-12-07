@@ -310,7 +310,7 @@ mod keyring_tests {
         keyring.add_group_key(addr, key);
 
         assert!(keyring.is_group_secured(&addr));
-        assert!(keyring.get_group_key(&addr).is_some());
+        assert!(keyring.group_key(&addr).is_some());
         assert_eq!(keyring.group_key_count(), 1);
     }
 

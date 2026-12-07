@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Logging and memory statistics accessors omit the `get_` prefix.
+
+- `KeyRing` lookup methods are now named `group_key`, `sequence_number`,
+  and `tunnel_credentials`.
+
 - Address `parts()` methods return named group or individual address components.
 
 - Construct timer notifications with `TimerNotify::try_new`.

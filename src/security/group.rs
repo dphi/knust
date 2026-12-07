@@ -99,12 +99,11 @@ fn encrypt_group_payload(
         .into());
     }
 
-    let key =
-        keyring
-            .get_group_key(&destination)
-            .ok_or_else(|| SecurityError::InvalidCredentials {
-                details: format!("No group key for {destination}"),
-            })?;
+    let key = keyring
+        .group_key(&destination)
+        .ok_or_else(|| SecurityError::InvalidCredentials {
+            details: format!("No group key for {destination}"),
+        })?;
 
     let address_fields = [
         (frame.source_addr.raw() >> 8) as u8,
@@ -166,12 +165,11 @@ fn decrypt_group_payload(
         .into());
     };
 
-    let key =
-        keyring
-            .get_group_key(&destination)
-            .ok_or_else(|| SecurityError::InvalidCredentials {
-                details: format!("No group key for {destination}"),
-            })?;
+    let key = keyring
+        .group_key(&destination)
+        .ok_or_else(|| SecurityError::InvalidCredentials {
+            details: format!("No group key for {destination}"),
+        })?;
 
     let seq_bytes: [u8; 6] = secured_payload[..SEQ_LENGTH]
         .try_into()
@@ -362,7 +360,7 @@ mod tests {
         tampered.apci_data[8] ^= 1;
         assert!(decrypt_group_frame(&mut keyring, &tampered).is_err());
         assert_eq!(
-            keyring.get_sequence_number(&plain.source_addr),
+            keyring.sequence_number(&plain.source_addr),
             Some(sequence - 1)
         );
 
@@ -370,10 +368,7 @@ mod tests {
         assert_eq!(restored.tpci, plain.tpci);
         assert_eq!(restored.apci_data, plain.apci_data);
         assert_eq!(restored.data_length, plain.data_length);
-        assert_eq!(
-            keyring.get_sequence_number(&plain.source_addr),
-            Some(sequence)
-        );
+        assert_eq!(keyring.sequence_number(&plain.source_addr), Some(sequence));
         assert!(decrypt_group_frame(&mut keyring, &secure).is_err());
     }
 

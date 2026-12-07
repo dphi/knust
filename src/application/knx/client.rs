@@ -1753,12 +1753,12 @@ impl Knx {
 
     /// Get memory usage statistics
     pub async fn memory_stats(&self) -> crate::memory::MemoryStats {
-        self.memory_monitor.get_stats().await
+        self.memory_monitor.stats().await
     }
 
     /// Get performance statistics
     pub async fn performance_stats(&self) -> crate::memory::HotPathStats {
-        self.performance_optimizer.get_hot_path_stats().await
+        self.performance_optimizer.hot_path_stats().await
     }
 
     /// Get telegram queue statistics
@@ -2513,7 +2513,7 @@ impl Knx {
             let keyring = keyring.read().await;
             if keyring
                 .as_ref()
-                .is_some_and(|keys| keys.get_group_key(&destination).is_some())
+                .is_some_and(|keys| keys.group_key(&destination).is_some())
             {
                 let sequence_number = next_data_secure_sequence(sequence)?;
                 cemi = crate::security::encrypt_group_frame(

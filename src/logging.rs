@@ -98,7 +98,7 @@ impl LoggingConfig {
 
     /// Get log level for a component
     #[must_use]
-    pub fn get_component_level(&self, component: Component) -> LogLevel {
+    pub fn component_level(&self, component: Component) -> LogLevel {
         if let Ok(levels) = self.component_levels.read() {
             levels
                 .get(&component)
@@ -127,7 +127,7 @@ impl LoggingConfig {
     /// Check if logging is enabled for a component at a specific level
     #[must_use]
     pub fn is_enabled(&self, component: Component, level: LogLevel) -> bool {
-        let component_level = self.get_component_level(component);
+        let component_level = self.component_level(component);
         level <= component_level && log::log_enabled!(level)
     }
 
@@ -326,23 +326,17 @@ mod tests {
         let mut config = LoggingConfig::new();
 
         // Test default level
-        assert_eq!(
-            config.get_component_level(Component::Transport),
-            LogLevel::Info
-        );
+        assert_eq!(config.component_level(Component::Transport), LogLevel::Info);
 
         // Test setting component level
         config.set_component_level(Component::Transport, LogLevel::Debug);
         assert_eq!(
-            config.get_component_level(Component::Transport),
+            config.component_level(Component::Transport),
             LogLevel::Debug
         );
 
         // Test other components still use default
-        assert_eq!(
-            config.get_component_level(Component::Protocol),
-            LogLevel::Info
-        );
+        assert_eq!(config.component_level(Component::Protocol), LogLevel::Info);
     }
 
     #[test]

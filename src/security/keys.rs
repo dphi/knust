@@ -141,7 +141,7 @@ impl KeyRing {
 
     /// Get the key for a group address.
     #[must_use]
-    pub fn get_group_key(&self, address: &RawGroupAddress) -> Option<&SecurityKey> {
+    pub fn group_key(&self, address: &RawGroupAddress) -> Option<&SecurityKey> {
         self.group_keys.get(address)
     }
 
@@ -163,13 +163,13 @@ impl KeyRing {
 
     /// Get the last valid sequence number for an individual address.
     #[must_use]
-    pub fn get_sequence_number(&self, address: &IndividualAddress) -> Option<u64> {
+    pub fn sequence_number(&self, address: &IndividualAddress) -> Option<u64> {
         self.sequence_numbers.get(address).copied()
     }
 
     pub(crate) fn merge_sequence_baselines(&mut self, previous: &Self) {
         for (address, sequence) in &mut self.sequence_numbers {
-            if let Some(old) = previous.get_sequence_number(address) {
+            if let Some(old) = previous.sequence_number(address) {
                 *sequence = (*sequence).max(old);
             }
         }
@@ -201,7 +201,7 @@ impl KeyRing {
 
     /// Get tunnel credentials for a host.
     #[must_use]
-    pub fn get_tunnel_credentials(&self, host: &str) -> Option<&SecurityCredentials> {
+    pub fn tunnel_credentials(&self, host: &str) -> Option<&SecurityCredentials> {
         self.tunnel_credentials.get(host)
     }
 

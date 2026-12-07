@@ -190,7 +190,7 @@ impl MemoryMonitor {
     }
 
     /// Get current memory statistics
-    pub async fn get_stats(&self) -> MemoryStats {
+    pub async fn stats(&self) -> MemoryStats {
         let current_usage = self.current_usage.load(Ordering::SeqCst);
         let peak_usage = self.peak_usage.load(Ordering::SeqCst);
         let component_usage = self.component_usage.read().await.clone();
@@ -374,7 +374,7 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
     }
 
     /// Get pool statistics
-    pub async fn get_stats(&self) -> PoolStats {
+    pub async fn stats(&self) -> PoolStats {
         let available = self.available.read().await;
         let active = self.active.read().await;
 
@@ -541,7 +541,7 @@ impl PerformanceOptimizer {
     }
 
     /// Get hot path statistics
-    pub async fn get_hot_path_stats(&self) -> HotPathStats {
+    pub async fn hot_path_stats(&self) -> HotPathStats {
         self.hot_path_stats.read().await.clone()
     }
 
@@ -640,7 +640,7 @@ mod tests {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
                 let monitor = MemoryMonitor::new(10); // 10MB limit
-                let initial_usage = monitor.get_stats().await.current_usage;
+                let initial_usage = monitor.stats().await.current_usage;
 
                 let mut allocated_sizes: HashMap<Component, Vec<u64>> =
                     HashMap::new();
@@ -671,7 +671,7 @@ mod tests {
                 }
 
                 // Check that memory usage returns to initial state (or close to it)
-                let final_usage = monitor.get_stats().await.current_usage;
+                let final_usage = monitor.stats().await.current_usage;
                 let usage_diff = final_usage.abs_diff(initial_usage);
 
                 // Allow small differences due to internal bookkeeping
@@ -701,14 +701,14 @@ mod tests {
                 .is_ok()
         );
 
-        let stats = monitor.get_stats().await;
+        let stats = monitor.stats().await;
         assert_eq!(stats.current_usage, 512 * 1024);
         assert!(stats.peak_usage >= 512 * 1024);
 
         // Test deallocation
         monitor.deallocate(Component::Transport, 512 * 1024).await;
 
-        let stats = monitor.get_stats().await;
+        let stats = monitor.stats().await;
         assert_eq!(stats.current_usage, 0);
     }
 
@@ -756,7 +756,7 @@ mod tests {
         drop(conn1);
         tokio::time::sleep(Duration::from_millis(10)).await; // Allow drop to complete
 
-        let stats = pool.get_stats().await;
+        let stats = pool.stats().await;
         assert_eq!(stats.max_size, 3);
     }
 
@@ -776,7 +776,7 @@ mod tests {
             .record_hot_path("test_path", Duration::from_millis(15))
             .await;
 
-        let stats = optimizer.get_hot_path_stats().await;
+        let stats = optimizer.hot_path_stats().await;
         assert!(stats.paths.contains_key("test_path"));
 
         let entry = &stats.paths["test_path"];
@@ -794,13 +794,13 @@ mod tests {
         monitor.allocate(Component::Transport, 1024).await.unwrap();
         monitor.allocate(Component::Protocol, 2048).await.unwrap();
 
-        let stats_before = monitor.get_stats().await;
+        let stats_before = monitor.stats().await;
         assert_eq!(stats_before.current_usage, 3072);
 
         // Cleanup should not change usage (no actual cleanup implemented yet)
         let _freed = monitor.cleanup().await;
 
-        let stats_after = monitor.get_stats().await;
+        let stats_after = monitor.stats().await;
         // Since we don't have actual cleanup logic, usage should remain the same
         assert_eq!(stats_after.current_usage, stats_before.current_usage);
     }
