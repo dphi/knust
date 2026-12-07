@@ -63,7 +63,9 @@ pub use frame_transport::{
 pub use jittered_backoff::JitteredBackoff;
 pub use queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use rate_limit::{RateLimitConfig, RateLimiter};
-pub use receive_limiter::{ReceiveLimitConfig, ReceiveRateLimiter, ReceiveResult, ReceiveStats};
+pub use receive_limiter::{
+    ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats,
+};
 pub use routing::RoutingConnection;
 pub use security_config::SecurityConfig;
 #[cfg(feature = "server")]

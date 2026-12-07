@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Create receive limiters with `ReceiveLimiterChannel::new`, which returns
+  named `limiter` and `receiver` fields.
+
 - Frame transport connection methods return `ConnectedFrameTransport` with
   named `transport` and `local_addr` fields.
 

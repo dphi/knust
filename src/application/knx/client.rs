@@ -22,7 +22,8 @@ use crate::security::KeyRing;
 use crate::transport::queue::{OutgoingTelegram, SendReceipt, TelegramQueue};
 use crate::transport::{
     Connection, ConnectionConfig, ConnectionHealth, ConnectionType, ReceiveLimitConfig,
-    ReceiveRateLimiter, ReceiveResult, ReceiveStats, RoutingConnection, Tunnel,
+    ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats, RoutingConnection,
+    Tunnel,
 };
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
@@ -373,9 +374,9 @@ impl Knx {
         let (control_tx, control_rx) = mpsc::channel::<ConnectionControlMessage>(32);
 
         // Create receive rate limiter
-        let (receive_limiter, mut receive_limiter_rx) =
-            ReceiveRateLimiter::new(ReceiveLimitConfig::default());
-        let receive_limiter = Arc::new(receive_limiter);
+        let channel = ReceiveLimiterChannel::new(ReceiveLimitConfig::default());
+        let receive_limiter = Arc::new(channel.limiter);
+        let mut receive_limiter_rx = channel.receiver;
 
         // Spawn drain task — telegrams gated through the limiter are forwarded
         // into the telegram queue by the receive path directly; this drain just

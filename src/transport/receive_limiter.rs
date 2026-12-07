@@ -44,6 +44,35 @@ pub struct ReceiveRateLimiter {
     stats: std::sync::Mutex<ReceiveStats>,
 }
 
+/// A receive rate limiter and its bounded telegram receiver.
+#[non_exhaustive]
+pub struct ReceiveLimiterChannel {
+    /// Rate limiter that forwards accepted telegrams.
+    pub limiter: ReceiveRateLimiter,
+    /// Receives telegrams accepted by the limiter.
+    pub receiver: mpsc::Receiver<Telegram>,
+}
+
+impl ReceiveLimiterChannel {
+    /// Create a receive limiter and its bounded channel.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `config.queue_size` is zero or exceeds
+    /// [`tokio::sync::Semaphore::MAX_PERMITS`].
+    #[must_use]
+    pub fn new(config: ReceiveLimitConfig) -> Self {
+        let (tx, receiver) = mpsc::channel(config.queue_size);
+        let limiter = ReceiveRateLimiter {
+            config,
+            tx,
+            per_address: std::sync::Mutex::new(HashMap::new()),
+            stats: std::sync::Mutex::new(ReceiveStats::default()),
+        };
+        Self { limiter, receiver }
+    }
+}
+
 struct AddressState {
     count: u32,
     window_start: Instant,
@@ -64,19 +93,6 @@ pub struct ReceiveStats {
 }
 
 impl ReceiveRateLimiter {
-    /// Create a new limiter. Returns (limiter, receiver).
-    #[must_use]
-    pub fn new(config: ReceiveLimitConfig) -> (Self, mpsc::Receiver<Telegram>) {
-        let (tx, rx) = mpsc::channel(config.queue_size);
-        let limiter = Self {
-            config,
-            tx,
-            per_address: std::sync::Mutex::new(HashMap::new()),
-            stats: std::sync::Mutex::new(ReceiveStats::default()),
-        };
-        (limiter, rx)
-    }
-
     /// Try to forward a telegram. Returns the result.
     ///
     /// # Panics
@@ -172,7 +188,9 @@ mod tests {
             queue_size: 2,
             per_address_max_per_sec: 100,
         };
-        let (limiter, _rx) = ReceiveRateLimiter::new(config);
+        let channel = ReceiveLimiterChannel::new(config);
+        let limiter = channel.limiter;
+        let _rx = channel.receiver;
         let ga = RawGroupAddress::from_parts(1, 2, 3).unwrap();
         let t = || {
             Telegram::received(
@@ -194,7 +212,9 @@ mod tests {
             queue_size: 1000,
             per_address_max_per_sec: 2,
         };
-        let (limiter, _rx) = ReceiveRateLimiter::new(config);
+        let channel = ReceiveLimiterChannel::new(config);
+        let limiter = channel.limiter;
+        let _rx = channel.receiver;
         let ga = RawGroupAddress::from_parts(1, 2, 3).unwrap();
         let t = || {
             Telegram::received(
