@@ -101,7 +101,7 @@ macro_rules! actuator {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the percentage is greater than 100.
             pub fn new(value: $value) -> Result<Self> { Ok(Self(value.encode()?)) }
             #[must_use] pub fn value(&self) -> $value { $value::decode(self.0).expect("validated percentage") }
         }

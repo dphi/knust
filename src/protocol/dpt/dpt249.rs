@@ -89,7 +89,7 @@ impl DPTColorTemperatureTransition {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the specified fade time is outside 0..=6553.5 or is non-finite.
     pub fn new(value: ColorTemperatureTransition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

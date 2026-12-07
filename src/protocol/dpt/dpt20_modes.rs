@@ -13,7 +13,7 @@ macro_rules! mode {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the mode value is reserved for this datapoint subtype.
             pub fn new(value: u8) -> Result<Self> {
                 if value > $max {
                     return Err(ProtocolError::DptError {

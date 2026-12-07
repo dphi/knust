@@ -137,7 +137,8 @@ macro_rules! forecast {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the delay is zero, the probability exceeds 100, the minimum exceeds the
+            /// maximum, or a bound cannot be represented by the underlying datapoint.
             pub fn new(value: Forecast) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }

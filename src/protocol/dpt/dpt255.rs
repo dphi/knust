@@ -56,7 +56,8 @@ impl DPTGeographicalLocation {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if longitude is outside -180..=180 or latitude is outside -90..=90.
+    /// Non-finite values are rejected.
     pub fn new(value: GeographicalLocation) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

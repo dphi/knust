@@ -84,7 +84,7 @@ impl DPTDALIControlGearDiagnostic {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the DALI address exceeds 15 for a group or 63 for a device.
     pub fn new(value: DALIControlGearDiagnostic) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

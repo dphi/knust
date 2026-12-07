@@ -82,7 +82,7 @@ impl RFModeInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if `asynchronous` is false.
     pub fn encode(self) -> Result<[u8; 1]> {
         if !self.asynchronous {
             return Err(bad("21.1000"));
@@ -138,7 +138,7 @@ impl DPTRFModeInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if `asynchronous` is false.
     pub fn new(value: RFModeInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

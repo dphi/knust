@@ -63,7 +63,8 @@ macro_rules! scaling_time {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the time period cannot be represented as a nonzero number of subtype
+            /// ticks, or the percentage is outside 1..=100.
             pub fn new(value: ScalingTime) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }

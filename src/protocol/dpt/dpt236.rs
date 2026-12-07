@@ -67,7 +67,7 @@ impl DPTPrioritisedModeControl {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the priority exceeds 7 or the mode exceeds 15.
     pub fn new(value: PrioritisedModeControl) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }

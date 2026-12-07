@@ -169,7 +169,7 @@ impl DPTMeteringValue {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the unit and exponent do not correspond to a defined metering code.
     pub fn new(value: MeteringValue) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

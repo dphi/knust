@@ -75,7 +75,7 @@ macro_rules! mode {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the delay is zero or the mode is invalid for this datapoint subtype.
             pub fn new(value: ModeNext) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }

@@ -116,7 +116,7 @@ impl DPTAccessData {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the access code exceeds 999,999 or the index exceeds 15.
     pub fn new(value: AccessData) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

@@ -102,7 +102,8 @@ macro_rules! datapoint {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if a specified setpoint is invalid for the datapoint subtype or cannot be
+            /// represented as a KNX two-byte float.
             pub fn new(value: $value) -> Result<Self> {
                 Ok(Self(value.encode($shift)?.try_into().expect("fixed size")))
             }

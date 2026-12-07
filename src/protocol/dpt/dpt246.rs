@@ -82,7 +82,7 @@ impl DPTBatteryInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the charge level is the reserved value 255.
     pub fn new(value: BatteryInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

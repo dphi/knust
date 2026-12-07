@@ -59,7 +59,7 @@ impl DPTDoubleNibble {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if either repetition count exceeds 3.
     pub fn new(value: DoubleNibble) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }

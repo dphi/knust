@@ -126,7 +126,7 @@ impl DPTAlarmInfo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the alarm priority or application area is not a defined value.
     pub fn new(value: AlarmInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

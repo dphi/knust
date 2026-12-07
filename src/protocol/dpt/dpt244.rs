@@ -95,7 +95,7 @@ impl DPTConverterStatus {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if the converter mode exceeds 9 or a test-pending or failure code exceeds 2.
     pub fn new(value: ConverterStatus) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

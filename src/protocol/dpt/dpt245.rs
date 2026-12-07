@@ -121,7 +121,8 @@ impl DPTConverterTestResult {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if a test result exceeds 5, a start method exceeds 2, the discharge time
+    /// exceeds 510, or the charge level is the reserved value 255.
     pub fn new(value: ConverterTestResult) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

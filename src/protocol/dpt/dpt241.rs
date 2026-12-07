@@ -132,7 +132,7 @@ impl DPTStatusSAB {
     ///
     /// # Errors
     ///
-    /// Returns an error if the value is outside the valid range or cannot be encoded.
+    /// Returns an error if a specified height or slats position exceeds 100 percent.
     pub fn new(value: StatusSAB) -> Result<Self> {
         Ok(Self(value.encode()?))
     }

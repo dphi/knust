@@ -35,7 +35,7 @@ macro_rules! code {
             ///
             /// # Errors
             ///
-            /// Returns an error if the value is outside the valid range or cannot be encoded.
+            /// Returns an error if the input is not exactly two ASCII letters.
             pub fn new(value: &str) -> Result<Self> {
                 Ok(Self(encode_code(value, $upper)?))
             }
