@@ -115,7 +115,19 @@ impl HeartbeatMonitor {
 
     /// Record a failed heartbeat. Returns true if the tunnel is now declared lost.
     pub fn record_failure(&self) -> bool {
-        let failures = self.consecutive_failures.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut previous = self.consecutive_failures.load(Ordering::SeqCst);
+        let failures = loop {
+            let next = previous.saturating_add(1);
+            match self.consecutive_failures.compare_exchange_weak(
+                previous,
+                next,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => break next,
+                Err(actual) => previous = actual,
+            }
+        };
         log_transport!(
             LogLevel::Warn,
             "[{}] Heartbeat failed (channel {}, attempt {}/{})",
@@ -136,5 +148,22 @@ impl HeartbeatMonitor {
             return true;
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HeartbeatConfig, HeartbeatMonitor};
+
+    #[test]
+    fn failure_count_saturates_and_success_resets_it() {
+        let monitor = HeartbeatMonitor::new(HeartbeatConfig::default(), 1, "test".into());
+        for _ in 0..300 {
+            monitor.record_failure();
+        }
+        assert_eq!(monitor.consecutive_failures(), u8::MAX);
+        assert!(monitor.is_tunnel_lost());
+        monitor.record_success();
+        assert_eq!(monitor.consecutive_failures(), 0);
     }
 }
