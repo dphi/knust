@@ -298,6 +298,10 @@ impl Tunnel {
     /// isn't a `ConnectResponse` or a configured individual address is
     /// unavailable, or [`TransportError::ConnectionFailed`] if the gateway
     /// rejects the connection.
+    ///
+    /// # Panics
+    ///
+    /// Panics if an internal transport or address-registry lock is poisoned.
     pub async fn connect(&mut self) -> Result<()> {
         log_transport!(
             LogLevel::Info,
@@ -468,22 +472,21 @@ impl Tunnel {
         Ok(())
     }
 
-    /// Establish a secure session (KNX IP Secure handshake) over this transport.
-    // TODO: no real device has completed a full authenticated round trip yet; re-test when current credentials are available.\n    /// # Errors
-    ///
-    /// Returns [`TransportError::SocketError`]/[`TransportError::ConnectionFailed`]
-    /// if the underlying transport can't connect,
-    /// [`TransportError::Timeout`] if the gateway doesn't respond to the
-    /// SessionRequest/Authenticate within the connection timeout,
-    /// [`TransportError::InvalidConfiguration`] if the SessionResponse/Status
-    /// frames are malformed, a [`crate::error::SecurityError`] if session key
-    /// derivation or MAC verification fails, or the same errors as
-    /// [`Self::connect`] for the KNX-layer handshake that follows.
-    #[cfg(feature = "secure")]
+    /// Establish a secure session and then the KNX tunnel over this transport.
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a transport error if connection or communication fails, a timeout
+    /// if a handshake response does not arrive, or a protocol or security error
+    /// if a response is malformed, unexpected, or fails authentication. The
+    /// subsequent KNX-layer handshake can return the errors from [`Self::connect`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if an internal transport or address-registry lock is poisoned.
+    // TODO: no real device has completed a full authenticated round trip yet;
+    // re-test when current credentials are available.
+    #[cfg(feature = "secure")]
     pub async fn connect_secure(&mut self, security: &SecurityConfig) -> Result<()> {
         let transport = self.establish_transport().await?;
 
@@ -584,7 +587,7 @@ impl Tunnel {
 
     #[cfg(feature = "secure")]
     fn start_secure_keepalive(&mut self, interval: Duration) -> Result<()> {
-        let transport = self.transport()?.clone();
+        let transport = self.transport()?;
         let session = self
             .secure_session
             .as_ref()
@@ -676,6 +679,10 @@ impl Tunnel {
     /// never established, or [`ProtocolError::InvalidFrame`] if the gateway
     /// sends a `DisconnectResponse` with a non-success status. A missing
     /// response (the gateway may close the socket first) is not an error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_disconnect(&self) -> Result<()> {
         if self.channel_id == 0 {
             return Ok(());
@@ -717,6 +724,10 @@ impl Tunnel {
     ///
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_tunnelling_ack(
         &self,
         channel_id: u8,
@@ -738,6 +749,10 @@ impl Tunnel {
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, a [`crate::error::SecurityError`] if encryption
     /// fails, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_frame(&self, frame: &[u8]) -> Result<()> {
         #[cfg(feature = "secure")]
         let _secure_guard = if self.secure_session.is_some() {
@@ -849,6 +864,10 @@ impl Tunnel {
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, a [`crate::error::SecurityError`] if decryption
     /// fails, or the underlying transport's receive error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn recv_frame(&self) -> Result<Vec<u8>> {
         let result = async {
             let transport = self.transport()?;
@@ -898,7 +917,8 @@ impl Tunnel {
     ///
     /// # Panics
     ///
-    /// Panics if the internal heartbeat lock is poisoned.
+    /// Panics if the internal heartbeat lock is poisoned or there is no active
+    /// Tokio runtime.
     pub fn start_heartbeat(self: Arc<Self>, label: String) -> HeartbeatHandle {
         let lost = Arc::new(Notify::new());
         let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -974,6 +994,7 @@ impl Tunnel {
         }
     }
 
+    /// Return the shared router used to dispatch incoming frames.
     pub fn router(&self) -> Arc<FrameRouter> {
         self.router.clone()
     }
@@ -984,12 +1005,18 @@ impl Tunnel {
     ///
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_connectionstate_request(&self) -> Result<()> {
         let req = ConnectionstateRequest::new(self.channel_id, self.local_hpai.clone());
         let frame = KnxIpFrame::new(ServiceType::ConnectionstateRequest, req.serialize());
         self.send_frame(&frame.serialize()).await
     }
 
+    /// Whether the heartbeat monitor has declared the tunnel lost.
+    ///
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
@@ -1003,24 +1030,31 @@ impl Tunnel {
 
     // --- Sequence numbers (UDP reliability) ---
 
+    /// Reserve and return the next outgoing UDP sequence number, wrapping at 255.
     pub fn next_sequence(&self) -> u8 {
         self.sequence_counter.fetch_add(1, Ordering::SeqCst)
     }
 
+    /// Reset the outgoing and expected incoming sequence numbers to zero.
     pub fn reset_sequence(&self) {
         self.sequence_counter.store(0, Ordering::SeqCst);
         self.expected_sequence_number.store(0, Ordering::SeqCst);
     }
 
+    /// Return the next outgoing sequence number without incrementing it.
     pub fn current_sequence(&self) -> u8 {
         self.sequence_counter.load(Ordering::SeqCst)
     }
 
+    /// Return the sequence number expected on the next incoming request.
     pub fn expected_sequence(&self) -> u8 {
         self.expected_sequence_number.load(Ordering::SeqCst)
     }
 
     /// Validate an incoming tunnelling request's sequence number.
+    ///
+    /// Advances the expected number for a valid request; duplicate or invalid
+    /// requests leave it unchanged.
     pub fn validate_sequence_number(&self, received: u8) -> SequenceValidationResult {
         let expected = self.expected_sequence_number.load(Ordering::SeqCst);
         if received == expected {
@@ -1034,14 +1068,22 @@ impl Tunnel {
         }
     }
 
+    /// Return the active channel ID, or zero when no channel is established.
     pub fn channel_id(&self) -> u8 {
         self.channel_id
     }
 
+    /// Whether the tunnel state is connected.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tunnel state lock is poisoned.
     pub fn is_connected(&self) -> bool {
         matches!(self.state(), TransportState::Connected)
     }
 
+    /// Return the current transport state.
+    ///
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
@@ -1049,6 +1091,8 @@ impl Tunnel {
         *self.state.read().expect("tunnel state lock poisoned")
     }
 
+    /// Return a snapshot of the connection statistics and current uptime.
+    ///
     /// # Panics
     ///
     /// Panics if an internal lock is poisoned.
@@ -1064,6 +1108,7 @@ impl Tunnel {
         stats
     }
 
+    /// Return the byte transport used by this tunnel.
     pub fn kind(&self) -> TransportKind {
         self.kind
     }
