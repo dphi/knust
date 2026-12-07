@@ -26,6 +26,24 @@ surface when features combine (e.g. `secure` implies `ets`).
 
 ## Before opening a PR
 
+Follow the [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html)
+alongside the public Rust style and API guidelines. In particular, keep imports
+from different modules in separate `use` statements, qualify calls to imported
+free functions with their module, and avoid glob imports except where the guide
+explicitly permits them. Apply API design guidance in the context of this
+library and use stable `rustfmt` for formatting. Keep implementations in leaf
+modules and use non-leaf modules for declarations and re-exports, allowing
+small amounts of glue and test modules. Prefer descriptive lifetimes on public
+types, named fields for multi-part values, and named options where boolean
+arguments would be ambiguous. Design library inputs around borrows or iterators
+when that makes them more flexible, and mark extensible public API types
+`#[non_exhaustive]` unless an exception in the guide applies.
+
+Production library code also enables Clippy's `unwrap_used` lint; use a
+recoverable error or explain the invariant with `expect` when a panic is
+appropriate. Do not recover the contents of a poisoned lock. Document public
+operations that can panic because of a poisoned lock.
+
 Run the same checks CI runs, in this order:
 
 ```bash
@@ -46,6 +64,7 @@ feature matrix compiles:
 ```bash
 cargo install cargo-hack --locked
 cargo hack check --each-feature --no-dev-deps
+RUSTDOCFLAGS="-D warnings" cargo hack doc --each-feature --no-deps
 ```
 
 CI additionally gates PRs on **coverage of the lines you actually changed**
