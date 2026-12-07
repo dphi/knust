@@ -24,7 +24,7 @@ fn test_basic_zero_copy() {
     assert!(decoded.value());
 
     // Test temperature zero-copy
-    let temp = Temperature::new(20.0).unwrap();
+    let temp = Temperature::try_new(20.0).unwrap();
     let bytes = temp.as_bytes();
     assert_eq!(bytes, &[7, 208]);
 
@@ -578,7 +578,7 @@ fn test_scene_control_python_parity() {
 
 #[test]
 fn test_temperature() {
-    let temp = Temperature::new(20.0).unwrap(); // Use a simpler value
+    let temp = Temperature::try_new(20.0).unwrap(); // Use a simpler value
     let bytes = temp.as_bytes();
 
     let decoded = Temperature::from_bytes(bytes).unwrap();
@@ -651,7 +651,7 @@ fn test_dpt_registry() {
     assert_eq!(decoded_switch, &switch);
 
     // Test DPTTemperature
-    let temp = DPTTemperature::new(25.0).unwrap();
+    let temp = DPTTemperature::try_new(25.0).unwrap();
     let bytes = registry.encode("9.001", &temp).unwrap();
 
     let decoded = registry.decode("9.001", &bytes).unwrap();
@@ -677,7 +677,7 @@ fn test_dpt_aliases() {
     assert_eq!(DPTBool::DPT_NUMBER, "1.002");
 
     // Test DPTTemperature alias
-    let dpt_temp = DPTTemperature::new(20.0).unwrap();
+    let dpt_temp = DPTTemperature::try_new(20.0).unwrap();
     let bytes = dpt_temp.as_bytes();
 
     let decoded = DPTTemperature::from_bytes(bytes).unwrap();
@@ -689,15 +689,15 @@ fn test_dpt_aliases() {
 
 #[test]
 fn test_dpt8_percent_v16_python_parity() {
-    let negative_one = DPTPercentV16::new(-1.0).unwrap();
+    let negative_one = DPTPercentV16::try_new(-1.0).unwrap();
     assert_eq!(negative_one.as_bytes(), &[255, 156]);
     assert!((negative_one.value() - -1.0).abs() < f64::EPSILON);
 
-    let positive_one = DPTPercentV16::new(1.0).unwrap();
+    let positive_one = DPTPercentV16::try_new(1.0).unwrap();
     assert_eq!(positive_one.as_bytes(), &[0, 100]);
     assert!((positive_one.value() - 1.0).abs() < f64::EPSILON);
 
-    let negative_large = DPTPercentV16::new(-123.0).unwrap();
+    let negative_large = DPTPercentV16::try_new(-123.0).unwrap();
     assert_eq!(negative_large.as_bytes(), &[207, 244]);
     assert!((negative_large.value() - -123.0).abs() < f64::EPSILON);
 
@@ -738,7 +738,7 @@ fn test_dpt_alias_registry() {
 
 #[test]
 fn test_hvac_mode_python_parity() {
-    let mode = super::dpt20::HVACMode::new(4).unwrap();
+    let mode = super::dpt20::HVACMode::try_new(4).unwrap();
     assert_eq!(mode.as_bytes(), &[4]);
 
     let decoded = super::dpt20::HVACMode::from_bytes(&[4]).unwrap();
@@ -749,7 +749,7 @@ fn test_hvac_mode_python_parity() {
 
 #[test]
 fn test_hvac_controller_mode_python_parity() {
-    let mode = super::dpt20::HVACControllerMode::new(20).unwrap();
+    let mode = super::dpt20::HVACControllerMode::try_new(20).unwrap();
     assert_eq!(mode.as_bytes(), &[20]);
 
     let decoded = super::dpt20::HVACControllerMode::from_bytes(&[17]).unwrap();
@@ -952,7 +952,10 @@ fn dpt9_invalid_data_and_wire_boundaries() {
     ] {
         assert_eq!(dpt.encode(&DptPayload::Float(value)).unwrap(), expected);
         assert_eq!(dpt.parse(&value.to_string()).unwrap(), expected);
-        assert_eq!(Temperature::new(value as f32).unwrap().as_bytes(), expected);
+        assert_eq!(
+            Temperature::try_new(value as f32).unwrap().as_bytes(),
+            expected
+        );
     }
     for value in [
         670_760.96,
@@ -962,6 +965,6 @@ fn dpt9_invalid_data_and_wire_boundaries() {
         f64::NEG_INFINITY,
     ] {
         assert!(dpt.encode(&DptPayload::Float(value)).is_err());
-        assert!(Temperature::new(value as f32).is_err());
+        assert!(Temperature::try_new(value as f32).is_err());
     }
 }

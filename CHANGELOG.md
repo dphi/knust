@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fallible numeric and heating/cooling mode datapoint constructors now use
+  `try_new`.
+
 - Fallible character and string datapoint constructors now use `try_new`.
 
 - Fallible scene and control datapoint constructors now use `try_new`.

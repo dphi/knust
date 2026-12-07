@@ -151,7 +151,7 @@ impl DPTPercentV16 {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is not finite (NaN or infinite).
-    pub fn new(value: f64) -> Result<Self> {
+    pub fn try_new(value: f64) -> Result<Self> {
         if !value.is_finite() {
             return Err(ProtocolError::DptError {
                 dpt_type: Self::DPT_NUMBER.to_string(),

@@ -13,7 +13,7 @@ impl Dpt14Float {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is not finite (NaN or infinite).
-    pub fn new(value: f32) -> Result<Self> {
+    pub fn try_new(value: f32) -> Result<Self> {
         if !value.is_finite() {
             return Err(ProtocolError::DptError {
                 dpt_type: "14.000".to_string(),

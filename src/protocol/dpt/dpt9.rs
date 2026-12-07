@@ -11,7 +11,7 @@ impl Temperature {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is not finite or outside the DPT 9 wire range.
-    pub fn new(value: f32) -> Result<Self> {
+    pub fn try_new(value: f32) -> Result<Self> {
         let mut temp = Temperature([0, 0]);
         let value = if value.to_bits() == 670_433.28_f32.to_bits() {
             670_433.28
@@ -167,7 +167,7 @@ macro_rules! dpt9_alias {
             /// # Errors
             ///
             /// Returns an error for non-finite or out-of-range values.
-            pub fn new(value: f32) -> Result<Self> {
+            pub fn try_new(value: f32) -> Result<Self> {
                 let min = subtype_min(subtype_number(stringify!($sub)));
                 if !value.is_finite() || value < min as f32 {
                     return Err(ProtocolError::DptError {
@@ -176,7 +176,7 @@ macro_rules! dpt9_alias {
                     }
                     .into());
                 }
-                let raw = <$base>::new(value)?;
+                let raw = <$base>::try_new(value)?;
                 validate_subtype(
                     subtype_number(stringify!($sub)),
                     decode_wire_f64(raw.as_bytes()),
@@ -191,12 +191,12 @@ macro_rules! dpt9_alias {
         impl TryFrom<f32> for $name {
             type Error = crate::error::KnxError;
             fn try_from(value: f32) -> Result<Self> {
-                Self::new(value)
+                Self::try_new(value)
             }
         }
         impl WriteValue<$name> for f32 {
             fn resolve(self, _: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
         impl DptValue for $name {

@@ -157,7 +157,7 @@ impl HVACMode {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value > 4`.
-    pub fn new(value: u8) -> Result<Self> {
+    pub fn try_new(value: u8) -> Result<Self> {
         if value > 4 {
             return Err(ProtocolError::DptError {
                 dpt_type: "20.102".to_string(),
@@ -195,7 +195,7 @@ impl DptValue for HVACMode {
             }
             .into());
         }
-        Self::new(bytes[0])
+        Self::try_new(bytes[0])
     }
 
     fn validate(&self) -> Result<()> {
@@ -234,7 +234,7 @@ impl HVACControllerMode {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value > 17` and `value != 20`.
-    pub fn new(value: u8) -> Result<Self> {
+    pub fn try_new(value: u8) -> Result<Self> {
         if value > 17 && value != 20 {
             return Err(ProtocolError::DptError {
                 dpt_type: "20.105".to_string(),
@@ -274,7 +274,7 @@ impl DptValue for HVACControllerMode {
             }
             .into());
         }
-        Self::new(bytes[0])
+        Self::try_new(bytes[0])
     }
 
     fn validate(&self) -> Result<()> {
@@ -358,7 +358,7 @@ impl DPTHVACStatus {
             0
         };
         HVACStatus {
-            mode: HVACMode::new(mode).expect("decoded HVAC mode is in range"),
+            mode: HVACMode::try_new(mode).expect("decoded HVAC mode is in range"),
             dew_point: raw & 0x10 != 0,
             heat_cool: raw & 0x20 != 0,
             inactive: raw & 0x40 != 0,
@@ -406,7 +406,7 @@ use super::DptInnerType;
 impl DptInnerType for HVACMode {
     type InnerType = u8;
     fn try_new(value: u8) -> Result<Self> {
-        HVACMode::new(value)
+        HVACMode::try_new(value)
     }
     fn into_inner(self) -> u8 {
         self.value
@@ -416,7 +416,7 @@ impl DptInnerType for HVACMode {
 impl DptInnerType for HVACControllerMode {
     type InnerType = u8;
     fn try_new(value: u8) -> Result<Self> {
-        HVACControllerMode::new(value)
+        HVACControllerMode::try_new(value)
     }
     fn into_inner(self) -> u8 {
         self.value

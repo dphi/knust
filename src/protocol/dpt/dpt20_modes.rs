@@ -14,7 +14,7 @@ macro_rules! mode {
             /// # Errors
             ///
             /// Returns an error if the mode value is reserved for this datapoint subtype.
-            pub fn new(value: u8) -> Result<Self> {
+            pub fn try_new(value: u8) -> Result<Self> {
                 if value > $max {
                     return Err(ProtocolError::DptError {
                         dpt_type: $number.to_string(),
@@ -44,13 +44,13 @@ macro_rules! mode {
                     }
                     .into());
                 };
-                Self::new(*value)
+                Self::try_new(*value)
             }
             fn as_bytes(&self) -> &[u8] {
                 &self.0
             }
             fn validate(&self) -> Result<()> {
-                Self::new(self.0[0]).map(|_| ())
+                Self::try_new(self.0[0]).map(|_| ())
             }
             fn value_range() -> (f64, f64) {
                 (0.0, f64::from($max))
@@ -59,7 +59,7 @@ macro_rules! mode {
 
         impl WriteValue<$name> for u8 {
             fn resolve(self, _dpt: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
     };

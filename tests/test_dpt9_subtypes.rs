@@ -10,16 +10,16 @@ use knust::protocol::dpt::{
 fn subtype_ranges_and_failed_writes_are_never_silently_zeroed() {
     let address = RawGroupAddress::try_from_raw(1).unwrap();
     for value in [f32::NAN, f32::INFINITY, -300.0] {
-        assert!(DPTTemperature::new(value).is_err());
+        assert!(DPTTemperature::try_new(value).is_err());
         assert!(Telegram::group_write_value::<DPTTemperature>(address, value).is_err());
     }
-    assert!(DPTTemperatureDifference2Byte::new(-300.0).is_ok());
+    assert!(DPTTemperatureDifference2Byte::try_new(-300.0).is_ok());
     assert!(
         Telegram::group_write_value::<DPTTemperatureDifference2Byte>(address, -300.0f32).is_ok()
     );
-    assert!(DPTPartsPerMillion::new(-1.0).is_err());
+    assert!(DPTPartsPerMillion::try_new(-1.0).is_err());
     assert!(Telegram::group_write_value::<DPTPartsPerMillion>(address, -1.0f32).is_err());
-    let raw = DPTTemperatureDifference2Byte::new(-300.0)
+    let raw = DPTTemperatureDifference2Byte::try_new(-300.0)
         .unwrap()
         .as_bytes()
         .to_vec();
@@ -49,11 +49,11 @@ fn subtype_ranges_and_failed_writes_are_never_silently_zeroed() {
             DptType::PartsPerMillion.decode_ref(&bytes).is_ok()
         );
     }
-    assert!(DPTPartsPerMillion::new(-0.001).is_err());
-    assert!(DPTTemperature::new(-273.0).is_ok());
-    assert!(knust::protocol::dpt::DPTTemperatureF::new(-459.6).is_ok());
-    assert!(DPTTemperatureDifference2Byte::new(-671_088.6).is_ok());
-    assert!(DPTTemperature::new(670_433.28).is_ok());
+    assert!(DPTPartsPerMillion::try_new(-0.001).is_err());
+    assert!(DPTTemperature::try_new(-273.0).is_ok());
+    assert!(knust::protocol::dpt::DPTTemperatureF::try_new(-459.6).is_ok());
+    assert!(DPTTemperatureDifference2Byte::try_new(-671_088.6).is_ok());
+    assert!(DPTTemperature::try_new(670_433.28).is_ok());
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn bounded_alias_writes_report_invalid_values() {
     }
     assert!(Telegram::group_write_value::<DPTSceneNumber>(address, 64u8).is_ok());
     assert!(DPTHVACMode::try_new(5).is_err());
-    assert!(DPTHVACMode::new(5).is_err());
+    assert!(DPTHVACMode::try_new(5).is_err());
     assert!(DPTHVACMode::try_from(5u8).is_err());
     assert_eq!(DPTHVACMode::try_from(4u8).expect("valid mode").value(), 4);
     assert!(Telegram::group_write_value::<DPTHVACMode>(address, 5u8).is_err());
