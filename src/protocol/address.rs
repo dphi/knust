@@ -146,6 +146,28 @@ impl fmt::Display for MiddleGroup {
     }
 }
 
+/// Components of a three-level KNX group address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GroupAddressParts {
+    /// Four-bit main group.
+    pub main: u8,
+    /// Three-bit middle group.
+    pub middle: u8,
+    /// Eight-bit subgroup.
+    pub sub: u8,
+}
+
+/// Components of a KNX individual address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IndividualAddressParts {
+    /// Four-bit area.
+    pub area: u8,
+    /// Four-bit line.
+    pub line: u8,
+    /// Eight-bit device number.
+    pub device: u8,
+}
+
 /// KNX group address (logical address) with compile-time validation
 ///
 /// Group addresses are used for logical communication in KNX networks.
@@ -273,10 +295,14 @@ impl RawGroupAddress {
         (self.0 & 0xFF) as u8
     }
 
-    /// Get all components as a tuple (main, middle, sub)
+    /// Return the main, middle, and sub group components.
     #[must_use]
-    pub const fn parts(&self) -> (u8, u8, u8) {
-        (self.main(), self.middle(), self.sub())
+    pub const fn parts(&self) -> GroupAddressParts {
+        GroupAddressParts {
+            main: self.main(),
+            middle: self.middle(),
+            sub: self.sub(),
+        }
     }
 
     /// Check if this is a broadcast address (0/0/0)
@@ -366,7 +392,8 @@ impl TryFrom<(u8, u8, u8)> for RawGroupAddress {
 
 impl From<RawGroupAddress> for (u8, u8, u8) {
     fn from(addr: RawGroupAddress) -> Self {
-        addr.parts()
+        let parts = addr.parts();
+        (parts.main, parts.middle, parts.sub)
     }
 }
 
@@ -483,10 +510,14 @@ impl IndividualAddress {
         (self.0 & 0xFF) as u8
     }
 
-    /// Get all components as a tuple (area, line, device)
+    /// Return the area, line, and device components.
     #[must_use]
-    pub const fn parts(&self) -> (u8, u8, u8) {
-        (self.area(), self.line(), self.device())
+    pub const fn parts(&self) -> IndividualAddressParts {
+        IndividualAddressParts {
+            area: self.area(),
+            line: self.line(),
+            device: self.device(),
+        }
     }
 
     /// Check if this is a broadcast address (0.0.0)
@@ -588,7 +619,8 @@ impl TryFrom<(u8, u8, u8)> for IndividualAddress {
 
 impl From<IndividualAddress> for (u8, u8, u8) {
     fn from(addr: IndividualAddress) -> Self {
-        addr.parts()
+        let parts = addr.parts();
+        (parts.area, parts.line, parts.device)
     }
 }
 
@@ -819,12 +851,26 @@ mod tests {
         // Test group broadcast
         let group_broadcast = RawGroupAddress::broadcast();
         assert!(group_broadcast.is_broadcast());
-        assert_eq!(group_broadcast.parts(), (0, 0, 0));
+        assert_eq!(
+            group_broadcast.parts(),
+            GroupAddressParts {
+                main: 0,
+                middle: 0,
+                sub: 0
+            }
+        );
 
         // Test individual broadcast
         let individual_broadcast = IndividualAddress::broadcast();
         assert!(individual_broadcast.is_broadcast());
-        assert_eq!(individual_broadcast.parts(), (0, 0, 0));
+        assert_eq!(
+            individual_broadcast.parts(),
+            IndividualAddressParts {
+                area: 0,
+                line: 0,
+                device: 0
+            }
+        );
     }
 
     #[test]
@@ -883,7 +929,14 @@ mod tests {
         let group_str = "1/2/3";
         let addr = Address::try_from(group_str).unwrap();
         if let Address::Group(group_addr) = addr {
-            assert_eq!(group_addr.parts(), (1, 2, 3));
+            assert_eq!(
+                group_addr.parts(),
+                GroupAddressParts {
+                    main: 1,
+                    middle: 2,
+                    sub: 3
+                }
+            );
         } else {
             panic!("Expected Group address");
         }
@@ -892,7 +945,14 @@ mod tests {
         let individual_str = "1.2.3";
         let addr = Address::try_from(individual_str).unwrap();
         if let Address::Individual(individual_addr) = addr {
-            assert_eq!(individual_addr.parts(), (1, 2, 3));
+            assert_eq!(
+                individual_addr.parts(),
+                IndividualAddressParts {
+                    area: 1,
+                    line: 2,
+                    device: 3
+                }
+            );
         } else {
             panic!("Expected Individual address");
         }
@@ -918,8 +978,22 @@ mod tests {
         const INVALID_INDIVIDUAL: std::result::Result<IndividualAddress, AddressError> =
             IndividualAddress::try_new(16, 0, 0);
 
-        assert_eq!(GROUP_ADDR.parts(), (1, 2, 3));
-        assert_eq!(INDIVIDUAL_ADDR.parts(), (1, 2, 3));
+        assert_eq!(
+            GROUP_ADDR.parts(),
+            GroupAddressParts {
+                main: 1,
+                middle: 2,
+                sub: 3
+            }
+        );
+        assert_eq!(
+            INDIVIDUAL_ADDR.parts(),
+            IndividualAddressParts {
+                area: 1,
+                line: 2,
+                device: 3
+            }
+        );
 
         assert!(VALID_GROUP.is_ok());
         assert!(VALID_INDIVIDUAL.is_ok());

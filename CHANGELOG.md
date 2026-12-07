@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Address `parts()` methods return named group or individual address components.
+
 - Construct timer notifications with `TimerNotify::try_new`.
 
 - `DptValue::value_range` returns an inclusive range instead of a tuple.
