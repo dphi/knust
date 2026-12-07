@@ -225,7 +225,11 @@ fn decrypt_group_payload(
 ///
 /// # Errors
 ///
-/// Returns an error if the frame or security parameters are invalid or encryption fails.
+/// Returns [`SecurityError::InvalidCredentials`] if the group key is missing or
+/// invalid. Returns [`SecurityError::CryptographicError`] if the destination is
+/// not a group, the APDU length or frame format is invalid, the sequence exceeds
+/// 48 bits, or the secured APDU exceeds the cEMI length field. Encryption can
+/// also return an error.
 pub fn encrypt_group_frame(
     keyring: &KeyRing,
     frame: &CemiFrame,

@@ -33,7 +33,8 @@ const KEY_LENGTH: usize = 16;
 ///
 /// # Panics
 ///
-/// Panics if `block_size` is zero.
+/// Panics if `block_size` is zero or the padded length exceeds the maximum
+/// allocation size.
 #[must_use]
 pub fn byte_pad(data: &[u8], block_size: usize) -> Vec<u8> {
     let remainder = data.len() % block_size;

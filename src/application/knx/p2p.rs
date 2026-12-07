@@ -209,6 +209,10 @@ impl P2pConnectionless {
     ///
     /// Returns the errors from [`Self::send`] or [`Self::receive`], or
     /// [`DeviceError::CommunicationTimeout`] if no matching reply arrives.
+    ///
+    /// # Panics
+    ///
+    /// Panics if adding `timeout` to the current instant overflows.
     pub async fn request(
         &mut self,
         apdu: Vec<u8>,
@@ -839,6 +843,10 @@ impl P2pConnection {
     /// [`DeviceError::CommunicationTimeout`] if no matching data arrives,
     /// [`DeviceError::CommunicationRefused`] if the peer disconnects, or a
     /// transport error if sending an acknowledgement fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics if adding `timeout` to the current instant overflows.
     pub async fn receive(
         &mut self,
         expected_service: Option<[u8; 2]>,
@@ -902,6 +910,10 @@ impl P2pConnection {
     /// # Errors
     ///
     /// Returns the errors from [`Self::send_data`] or [`Self::receive`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if adding `timeout` to the current instant overflows.
     pub async fn request(
         &mut self,
         apdu: Vec<u8>,
