@@ -4,7 +4,7 @@ use crate::log_application;
 use crate::logging::{Component, LogLevel, Timer};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
@@ -69,6 +69,21 @@ pub struct MemoryMonitor {
     last_cleanup: Arc<RwLock<Instant>>,
 }
 
+// Roll back the total when allocation fails or is cancelled before accounting completes.
+struct PendingAllocation<'monitor> {
+    current_usage: &'monitor AtomicU64,
+    size: u64,
+    committed: bool,
+}
+
+impl Drop for PendingAllocation<'_> {
+    fn drop(&mut self) {
+        if !self.committed {
+            self.current_usage.fetch_sub(self.size, Ordering::SeqCst);
+        }
+    }
+}
+
 impl MemoryMonitor {
     /// Create a new memory monitor with the specified limit
     #[must_use]
@@ -98,6 +113,11 @@ impl MemoryMonitor {
     /// configured memory limit after an attempted cleanup.
     pub async fn allocate(&self, component: Component, size: u64) -> Result<(), MemoryError> {
         let new_usage = self.current_usage.fetch_add(size, Ordering::SeqCst) + size;
+        let mut allocation = PendingAllocation {
+            current_usage: &self.current_usage,
+            size,
+            committed: false,
+        };
 
         // Update peak usage
         let mut peak = self.peak_usage.load(Ordering::SeqCst);
@@ -147,6 +167,7 @@ impl MemoryMonitor {
             }
         }
 
+        allocation.committed = true;
         log_application!(
             LogLevel::Trace,
             "Allocated {} bytes for {:?} (total: {} bytes)",
@@ -272,11 +293,23 @@ pub struct ConnectionPool<T: ?Sized> {
     /// Maximum pool size
     max_size: usize,
 
+    /// Capacity reserved for connections still being created.
+    in_flight: AtomicUsize,
+
     /// Connection creation function
     create_fn: Arc<dyn Fn() -> crate::Result<Arc<T>> + Send + Sync>,
 
     /// Memory monitor for tracking pool usage
     memory_monitor: Arc<MemoryMonitor>,
+}
+
+// A cancelled or failed checkout must release its reserved capacity.
+struct PoolReservation<'pool>(&'pool AtomicUsize);
+
+impl Drop for PoolReservation<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
@@ -295,6 +328,7 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
             available: Arc::new(RwLock::new(Vec::new())),
             active: Arc::new(RwLock::new(Vec::new())),
             max_size,
+            in_flight: AtomicUsize::new(0),
             create_fn: Arc::new(create_fn),
             memory_monitor,
         }
@@ -310,21 +344,10 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
     /// [`MemoryMonitor::allocate`] if accounting for the new connection's
     /// memory exceeds the limit.
     pub async fn get_connection(&self) -> Result<PooledConnection<T>, MemoryError> {
-        // Keep the available and active locks in this order while deciding
-        // whether to reuse or create a connection. This reserves capacity
-        // until the new connection has been accounted for and inserted.
         let mut available = self.available.write().await;
         let mut active = self.active.write().await;
         if let Some(conn) = available.pop() {
             active.push(conn.clone());
-
-            log_application!(
-                LogLevel::Trace,
-                "Reused connection from pool (active: {}, available: {})",
-                active.len(),
-                available.len()
-            );
-
             return Ok(PooledConnection::new(
                 conn,
                 self.available.clone(),
@@ -332,29 +355,30 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
             ));
         }
 
-        if active.len() >= self.max_size {
+        let current_size = active.len() + self.in_flight.load(Ordering::SeqCst);
+        if current_size >= self.max_size {
             return Err(MemoryError::PoolExhausted {
                 max_size: self.max_size,
-                current_size: active.len(),
+                current_size,
             });
         }
+        self.in_flight.fetch_add(1, Ordering::SeqCst);
+        let reservation = PoolReservation(&self.in_flight);
+        drop(active);
+        drop(available);
 
+        // The user-supplied factory must run without the pool locks held.
         let conn = (self.create_fn)().map_err(|e| MemoryError::ConnectionCreationFailed {
             reason: e.to_string(),
         })?;
 
-        // Estimate memory usage for the connection (use a fixed size since T is ?Sized).
+        // Keep the active lock until the accounted connection replaces the reservation.
+        let mut active = self.active.write().await;
         self.memory_monitor
             .allocate(Component::Transport, 1024)
             .await?;
         active.push(conn.clone());
-
-        log_application!(
-            LogLevel::Debug,
-            "Created new connection (active: {}, available: {})",
-            active.len(),
-            available.len()
-        );
+        drop(reservation);
 
         Ok(PooledConnection::new(
             conn,
@@ -793,6 +817,107 @@ mod tests {
             Err(MemoryError::PoolExhausted { max_size: 1, .. })
         ));
         assert_eq!(pool.stats().await.total_connections, 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn factory_can_query_pool_stats() {
+        use std::sync::OnceLock;
+        use std::sync::Weak;
+
+        let pool_slot: Arc<OnceLock<Weak<ConnectionPool<()>>>> = Arc::new(OnceLock::new());
+        let pool = Arc::new(ConnectionPool::new(
+            1,
+            {
+                let pool_slot = pool_slot.clone();
+                move || {
+                    let pool = pool_slot.get().unwrap().upgrade().unwrap();
+                    let handle = tokio::runtime::Handle::current();
+                    let stats = tokio::task::block_in_place(|| {
+                        handle.block_on(tokio::time::timeout(Duration::from_secs(1), pool.stats()))
+                    })
+                    .expect("factory can inspect pool without waiting for its own locks");
+                    assert_eq!(stats.total_connections, 0);
+                    Ok(Arc::new(()))
+                }
+            },
+            Arc::new(MemoryMonitor::new(10)),
+        ));
+        assert!(pool_slot.set(Arc::downgrade(&pool)).is_ok());
+        let _connection = pool.get_connection().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_factory_releases_reservation() {
+        use std::sync::atomic::AtomicBool;
+
+        let first = Arc::new(AtomicBool::new(true));
+        let pool = ConnectionPool::new(
+            1,
+            {
+                let first = first.clone();
+                move || {
+                    if first.swap(false, Ordering::SeqCst) {
+                        return Err(crate::error::ProtocolError::InvalidFrame {
+                            details: "factory failed".to_owned(),
+                        }
+                        .into());
+                    }
+                    Ok(Arc::new(()))
+                }
+            },
+            Arc::new(MemoryMonitor::new(10)),
+        );
+        assert!(matches!(
+            pool.get_connection().await,
+            Err(MemoryError::ConnectionCreationFailed { .. })
+        ));
+        let _connection = pool.get_connection().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_accounting_releases_reservation_and_usage() {
+        let monitor = Arc::new(MemoryMonitor::new(0));
+        let pool = ConnectionPool::new(1, || Ok(Arc::new(())), monitor.clone());
+        for _ in 0..2 {
+            assert!(matches!(
+                pool.get_connection().await,
+                Err(MemoryError::LimitExceeded { .. })
+            ));
+            assert_eq!(monitor.stats().await.current_usage, 0);
+        }
+    }
+
+    #[tokio::test]
+    async fn cancelled_checkout_releases_reservation_and_accounting() {
+        use tokio::sync::Notify;
+
+        let monitor = Arc::new(MemoryMonitor::new(10));
+        let usage_guard = monitor.component_usage.write().await;
+        let created = Arc::new(Notify::new());
+        let pool = Arc::new(ConnectionPool::new(
+            1,
+            {
+                let created = created.clone();
+                move || {
+                    created.notify_one();
+                    Ok(Arc::new(()))
+                }
+            },
+            monitor.clone(),
+        ));
+        let checkout = tokio::spawn({
+            let pool = pool.clone();
+            async move { pool.get_connection().await }
+        });
+        created.notified().await;
+        while monitor.current_usage.load(Ordering::SeqCst) == 0 {
+            tokio::task::yield_now().await;
+        }
+        checkout.abort();
+        assert!(matches!(checkout.await, Err(error) if error.is_cancelled()));
+        drop(usage_guard);
+        assert_eq!(monitor.stats().await.current_usage, 0);
+        let _connection = pool.get_connection().await.unwrap();
     }
 
     #[tokio::test]
