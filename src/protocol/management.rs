@@ -110,6 +110,7 @@ const APCI_INDIVIDUAL_ADDRESS_SERIAL_RESPONSE: [u8; 2] = [0x03, 0xDD];
 /// `A_IndividualAddressSerial_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialRead {
+    /// Six-byte serial number identifying the device.
     pub serial: [u8; 6],
 }
 
@@ -123,7 +124,9 @@ impl IndividualAddressSerialRead {
 /// `A_IndividualAddressSerial_Response` response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialResponse {
+    /// Six-byte serial number echoed by the device.
     pub serial: [u8; 6],
+    /// Individual address reported for the serial number.
     pub address: crate::protocol::IndividualAddress,
 }
 
@@ -177,7 +180,9 @@ const APCI_INDIVIDUAL_ADDRESS_SERIAL_WRITE: [u8; 2] = [0x03, 0xDE];
 /// `A_IndividualAddressSerial_Write` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialWrite {
+    /// Six-byte serial number identifying the target device.
     pub serial: [u8; 6],
+    /// Individual address to assign to the device.
     pub address: crate::protocol::IndividualAddress,
 }
 
@@ -192,56 +197,79 @@ impl IndividualAddressSerialWrite {
     }
 }
 
-/// Function-specific state response; None is the KNX negative response without a return code.
+/// Function-property command carrying function-specific parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyCommand {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function-specific command parameters.
     pub data: Vec<u8>,
 }
 
 /// Function-property state read request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyStateRead {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function-specific state-read parameters.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtCommand {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Function-specific command parameters.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property state read request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtStateRead {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Function-specific state-read parameters.
     pub data: Vec<u8>,
 }
 
 /// Function-specific state response; None is the KNX negative response without a return code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyStateResponse {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function return code, or `None` for a negative response with no code.
     pub return_code: Option<u8>,
+    /// Function-specific response data; must be empty when `return_code` is `None`.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property response. Return codes stay raw because functions may define codes outside the generic enum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtStateResponse {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Raw function-specific return code.
     pub return_code: u8,
+    /// Function-specific response data.
     pub data: Vec<u8>,
 }
 
@@ -297,19 +325,28 @@ impl FunctionPropertyService {
 /// and access bits remain available to callers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyDescriptionResponse {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Property identifier within the object.
     pub property_id: u8,
+    /// Index of the property within the object’s property list.
     pub property_index: u8,
+    /// Raw property data type and writable flag octet.
     pub type_: u8,
+    /// Maximum element count; only the low twelve bits are encoded.
     pub max_count: u16,
+    /// Raw access octet containing read and write access levels.
     pub access: u8,
 }
 
 /// `A_PropertyDescription_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyDescriptionRead {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Property identifier, or zero to address a property by its index.
     pub property_id: u8,
+    /// Index of the property within the object’s property list.
     pub property_index: u8,
 }
 
@@ -359,72 +396,94 @@ pub struct PropertyValueWrite {
 /// `A_Authorize_Request` carrying a device access key.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AuthorizeRequest {
+    /// Device access key; use [`FREE_ACCESS_KEY`] for free access.
     pub key: u32,
 }
 
 /// `A_Authorize_Response` reporting the granted access level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthorizeResponse {
+    /// Access level returned by the device; lower values grant greater access.
     pub level: u8,
 }
 
 /// `A_Restart_Master_Reset` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RestartMasterReset {
+    /// Erase operation code for the master reset.
     pub erase_code: u8,
+    /// Channel targeted by the reset operation.
     pub channel_number: u8,
 }
 
 /// `A_Restart_Response` confirming a Master Reset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RestartMasterResetResponse {
+    /// Device-reported result code; zero indicates success.
     pub error_code: u8,
+    /// Processing time reported by the device.
     pub process_time: u16,
 }
 
 /// `A_Memory_Read` request for the 64 KiB memory address space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryRead {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Requested byte count, encoded in six bits (`0..=63`).
     pub count: u8,
 }
 
 /// `A_Memory_Response` from the 64 KiB memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryResponse {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Reported byte count, encoded in six bits (`0..=63`).
     pub count: u8,
+    /// Returned bytes; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_Memory_Write` request for the 64 KiB memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryWrite {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Byte count, encoded in six bits (`0..=63`).
     pub count: u8,
+    /// Bytes to write; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_UserMemory_Read` request for the 1 MiB user-memory address space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UserMemoryRead {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Requested byte count, encoded in four bits (`0..=15`).
     pub count: u8,
 }
 
 /// `A_UserMemory_Response` from the 1 MiB user-memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserMemoryResponse {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Reported byte count, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// Returned bytes; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_UserMemory_Write` request for the 1 MiB user-memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserMemoryWrite {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Byte count, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// Bytes to write; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
@@ -1164,7 +1223,7 @@ impl FunctionPropertyExtCommand {
         Ok(result)
     }
 
-    /// Decode a extended function-property command.
+    /// Decode an extended function-property command.
     ///
     /// # Errors
     ///
@@ -1210,7 +1269,7 @@ impl FunctionPropertyExtStateRead {
         Ok(result)
     }
 
-    /// Decode a extended function-property state-read request.
+    /// Decode an extended function-property state-read request.
     ///
     /// # Errors
     ///
