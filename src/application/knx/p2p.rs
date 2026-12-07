@@ -253,7 +253,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from [`Self::connectionless_p2p`] or
+    /// [`P2pConnectionless::request`], including a timeout if no matching
+    /// response arrives.
     pub async fn request_individual(
         &self,
         destination: IndividualAddress,
@@ -277,7 +279,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if opening the P2P link or reading the descriptor fails,
+    /// except that a refusal means the address is occupied and a timeout means
+    /// no device answered.
     pub async fn check_individual_address(
         &self,
         destination: IndividualAddress,
@@ -300,7 +304,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if more than one device responds
+    /// when a unique responder is required. Sending the broadcast or receiving
+    /// its responses can also fail. An unanswered scan returns an empty list.
     pub async fn read_individual_addresses_in_programming_mode(
         &self,
         timeout_duration: Duration,
@@ -334,7 +340,10 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if no device or multiple devices
+    /// are in programming mode, or if another device occupies the requested
+    /// address. Address checks, transmission, verification, restart, and closing
+    /// the P2P link can also fail.
     pub async fn write_individual_address_in_programming_mode(
         &self,
         address: IndividualAddress,
@@ -382,7 +391,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if the broadcast fails or a matching response is malformed
+    /// or disagrees with its sender. Returns `None` if no matching response
+    /// arrives before the timeout.
     pub async fn read_individual_address_by_serial_number(
         &self,
         serial: [u8; 6],
@@ -415,7 +426,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if sending or reading back the assignment fails,
+    /// [`DeviceError::CommunicationTimeout`] if no matching response arrives,
+    /// or [`ProtocolError::InvalidFrame`] if the read-back address differs.
     pub async fn write_individual_address_by_serial_number(
         &self,
         serial: [u8; 6],
@@ -534,7 +547,13 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if a connected session to the
+    /// peer is already active, or a queue or transport error if sending the
+    /// connect telegram fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the active P2P sessions lock is poisoned.
     pub async fn connect_p2p(&self, destination: IndividualAddress) -> Result<P2pConnection> {
         let (tx, receiver) = mpsc::channel(16);
         let callback = self
@@ -561,7 +580,12 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if a connectionless context for
+    /// the peer is already active.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the active P2P sessions lock is poisoned.
     pub async fn connectionless_p2p(
         &self,
         destination: IndividualAddress,
@@ -639,7 +663,8 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from opening or closing the P2P link or from
+    /// [`P2pConnection::switch_programming_mode`].
     pub async fn switch_programming_mode(
         &self,
         destination: IndividualAddress,
@@ -661,7 +686,8 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from opening or closing the P2P link or from
+    /// [`P2pConnection::restart`].
     pub async fn restart_device(&self, destination: IndividualAddress) -> Result<()> {
         let mut connection = self.connect_p2p(destination).await?;
         let result = connection.restart().await;
