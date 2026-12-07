@@ -3,7 +3,6 @@
 //! Listen to telegrams on the KNX bus and print them.
 
 use std::env;
-use std::str::FromStr;
 use std::time::Duration;
 use tokio::time;
 
@@ -87,6 +86,8 @@ async fn monitor(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::str::FromStr;
+
     // Initialize logging
     env_logger::init();
 

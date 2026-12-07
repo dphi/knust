@@ -340,7 +340,7 @@ mod keyring_tests {
 #[cfg(test)]
 mod property_tests {
     use super::*;
-    use proptest::collection::vec;
+    use proptest::collection;
     use proptest::prelude::*;
 
     // For any secure session and valid data, encrypting then decrypting
@@ -350,8 +350,8 @@ mod property_tests {
 
         #[test]
         fn prop_encrypt_decrypt_round_trip(
-            payload in vec(any::<u8>(), 1..256),
-            key in vec(any::<u8>(), 16..=16),
+            payload in collection::vec(any::<u8>(), 1..256),
+            key in collection::vec(any::<u8>(), 16..=16),
         ) {
             // Test CTR encryption/decryption round trip
             let counter_0 = [0u8; 16];
@@ -365,7 +365,7 @@ mod property_tests {
         }
 
         #[test]
-        fn prop_xor_self_inverse(data in vec(any::<u8>(), 1..64)) {
+        fn prop_xor_self_inverse(data in collection::vec(any::<u8>(), 1..64)) {
             // XOR with same data twice should return original
             let xored = primitives::bytes_xor(&data, &data).unwrap();
             prop_assert!(xored.iter().all(|&b| b == 0), "XOR with self should be all zeros");
@@ -373,8 +373,8 @@ mod property_tests {
 
         #[test]
         fn prop_xor_commutative(
-            a in vec(any::<u8>(), 16..=16),
-            b in vec(any::<u8>(), 16..=16),
+            a in collection::vec(any::<u8>(), 16..=16),
+            b in collection::vec(any::<u8>(), 16..=16),
         ) {
             let ab = primitives::bytes_xor(&a, &b).unwrap();
             let ba = primitives::bytes_xor(&b, &a).unwrap();
@@ -383,7 +383,7 @@ mod property_tests {
 
         #[test]
         fn prop_byte_pad_alignment(
-            data in vec(any::<u8>(), 0..100),
+            data in collection::vec(any::<u8>(), 0..100),
             block_size in 1usize..32,
         ) {
             let padded = primitives::byte_pad(&data, block_size);
