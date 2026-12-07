@@ -5,7 +5,8 @@ use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_application;
 use crate::logging::LogLevel;
 use crate::protocol::dpt::{
-    DptType, DptValue, DptView, GroupAddressState, GroupValueUpdate, WriteValue,
+    DptType, DptValue, DptView, GroupAddressBinding, GroupAddressState, GroupValueUpdate,
+    WriteValue,
 };
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::queue::OutgoingTelegram;
@@ -364,7 +365,7 @@ impl Knx {
     /// Snapshot every group address currently bound to a DPT. Order is
     /// unspecified.
     #[must_use]
-    pub fn registered_group_addresses(&self) -> Vec<(RawGroupAddress, DptType)> {
+    pub fn registered_group_addresses(&self) -> Vec<GroupAddressBinding> {
         self.group_registry.entries()
     }
 

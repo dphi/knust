@@ -66,6 +66,16 @@ impl Binding {
     }
 }
 
+/// A group address and its registered datapoint type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct GroupAddressBinding {
+    /// Registered group address.
+    pub address: RawGroupAddress,
+    /// Datapoint type bound to the address.
+    pub dpt: DptType,
+}
+
 /// Snapshot of a registered group address's DPT binding, refresh TTL, and
 /// last known value.
 #[derive(Debug, Clone)]
@@ -220,13 +230,16 @@ impl GroupAddressRegistry {
         })
     }
 
-    /// Snapshot of every registered `(address, dpt)` binding, for
+    /// Snapshot of every registered address and DPT binding, for
     /// inspection. Order is unspecified.
     #[must_use]
-    pub fn entries(&self) -> Vec<(RawGroupAddress, DptType)> {
+    pub fn entries(&self) -> Vec<GroupAddressBinding> {
         read_lock(&self.entries)
             .iter()
-            .map(|(address, binding)| (*address, read_lock(binding).dpt))
+            .map(|(address, binding)| GroupAddressBinding {
+                address: *address,
+                dpt: read_lock(binding).dpt,
+            })
             .collect()
     }
 
@@ -445,10 +458,19 @@ mod tests {
         registry.register(temp, DptType::Temperature).unwrap();
 
         let mut entries = registry.entries();
-        entries.sort_by_key(|(address, _)| address.raw());
+        entries.sort_by_key(|entry| entry.address.raw());
         assert_eq!(
             entries,
-            vec![(switch, DptType::Switch), (temp, DptType::Temperature)]
+            vec![
+                GroupAddressBinding {
+                    address: switch,
+                    dpt: DptType::Switch
+                },
+                GroupAddressBinding {
+                    address: temp,
+                    dpt: DptType::Temperature
+                },
+            ]
         );
     }
 

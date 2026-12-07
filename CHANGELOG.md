@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Group address snapshots return `GroupAddressBinding` records with named
+  `address` and `dpt` fields instead of tuples.
+
 - `CharacterView::as_string` and `StrView::as_string` are now named
   `to_text` to indicate that they decode and allocate an owned string.
 - `register_group_addresses_from_ets` accepts iterators over borrowed entries;

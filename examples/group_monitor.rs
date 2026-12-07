@@ -88,8 +88,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Inspect what's registered, without touching the bus.
     println!("Registered group addresses:");
-    for (address, dpt) in knx.registered_group_addresses() {
-        println!("  {address}: DPT {}", dpt.number_str());
+    for binding in knx.registered_group_addresses() {
+        println!("  {}: DPT {}", binding.address, binding.dpt.number_str());
     }
 
     // Pull the last known value for one address — whatever the refresh

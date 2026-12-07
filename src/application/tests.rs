@@ -408,10 +408,19 @@ mod unit_tests {
         // Inspect: both bindings show up, regardless of which entry point
         // (typed or dynamic) registered them.
         let mut entries = knx.registered_group_addresses();
-        entries.sort_by_key(|(address, _)| address.raw());
+        entries.sort_by_key(|entry| entry.address.raw());
         assert_eq!(
             entries,
-            vec![(switch_ga, DptType::Switch), (scaling_ga, DptType::Scaling),]
+            vec![
+                crate::protocol::dpt::GroupAddressBinding {
+                    address: switch_ga,
+                    dpt: DptType::Switch
+                },
+                crate::protocol::dpt::GroupAddressBinding {
+                    address: scaling_ga,
+                    dpt: DptType::Scaling
+                },
+            ]
         );
 
         // Unregister: the binding disappears from lookups...

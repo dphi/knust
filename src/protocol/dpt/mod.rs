@@ -135,7 +135,7 @@ pub use dpt251::*;
 pub use dpt255::*;
 pub use dpt272::*;
 pub use dpt273::*;
-pub use group_registry::{GroupAddressRegistry, GroupAddressState};
+pub use group_registry::{GroupAddressBinding, GroupAddressRegistry, GroupAddressState};
 pub(crate) use group_registry::{GroupValueUpdate, GroupWritePermit};
 pub use payload::DptPayload;
 pub use registry::{DptMetadata, DptRegistry};
