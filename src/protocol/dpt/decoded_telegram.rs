@@ -26,35 +26,44 @@ pub struct DecodedTelegram<'data> {
 }
 
 impl<'data> DecodedTelegram<'data> {
+    /// Borrow the original encoded datapoint payload.
     #[must_use]
     pub fn raw(&self) -> &'data [u8] {
         self.view.raw()
     }
+    /// Convert numeric values to `f64`; returns `None` for other values.
+    /// Large 64-bit integers can lose precision.
     #[must_use]
     pub fn numeric(&self) -> Option<f64> {
         self.view.as_f64()
     }
+    /// Return the unit associated with the datapoint type, if one is defined.
     #[must_use]
     pub fn unit(&self) -> Option<Unit> {
         self.dpt.unit()
     }
+    /// Format the value for display, including its unit where applicable.
     #[must_use]
     pub fn formatted(&self) -> String {
         let payload = DptPayload::from(self.view);
         payload.formatted(self.dpt.unit())
     }
+    /// Copy the decoded value into an owned payload independent of the telegram.
     #[must_use]
     pub fn to_owned_payload(&self) -> DptPayload {
         DptPayload::from(self.view)
     }
+    /// Whether this telegram carries a group-value write.
     #[must_use]
     pub fn is_write(&self) -> bool {
         self.telegram_type == TelegramType::GroupValueWrite
     }
+    /// Whether this telegram carries a group-value response.
     #[must_use]
     pub fn is_response(&self) -> bool {
         self.telegram_type == TelegramType::GroupValueResponse
     }
+    /// Whether this telegram carries a group-value read.
     #[must_use]
     pub fn is_read(&self) -> bool {
         self.telegram_type == TelegramType::GroupValueRead

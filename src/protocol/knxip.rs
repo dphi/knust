@@ -83,15 +83,25 @@ impl From<ServiceType> for u16 {
 /// KNX/IP header structure
 #[derive(Debug, Clone)]
 pub struct KnxIpHeader {
+    /// Header length in bytes; KNX/IP 1.0 uses six bytes.
     pub header_length: u8,
+    /// KNX/IP protocol version byte; version 1.0 is `0x10`.
     pub protocol_version: u8,
+    /// Service identified by the header.
     pub service_type: ServiceType,
+    /// Total frame length in bytes, including the header.
     pub total_length: u16,
 }
 
 impl KnxIpHeader {
     pub const LENGTH: usize = 6;
 
+    /// Create a version 1.0 header for a body of the given length.
+    ///
+    /// # Panics
+    ///
+    /// Panics if adding the six-byte header overflows `u16` when overflow checks
+    /// are enabled.
     #[must_use]
     pub fn new(service_type: ServiceType, body_length: u16) -> Self {
         Self {
@@ -190,8 +200,11 @@ impl KnxIpHeader {
 /// Host Protocol Address Information (HPAI)
 #[derive(Debug, Clone)]
 pub struct Hpai {
+    /// Host protocol code, such as [`Self::PROTOCOL_UDP`] or [`Self::PROTOCOL_TCP`].
     pub host_protocol_code: u8,
+    /// Host address. Serialization supports IPv4; IPv6 becomes `0.0.0.0`.
     pub ip_addr: IpAddr,
+    /// UDP or TCP port; zero is used for route-back endpoints.
     pub port: u16,
 }
 
@@ -200,6 +213,7 @@ impl Hpai {
     pub const PROTOCOL_UDP: u8 = 0x01;
     pub const PROTOCOL_TCP: u8 = 0x02;
 
+    /// Construct a UDP endpoint from a socket address.
     #[must_use]
     pub fn new(addr: SocketAddr) -> Self {
         Self {
@@ -221,6 +235,7 @@ impl Hpai {
         }
     }
 
+    /// Construct a TCP route-back endpoint with address `0.0.0.0:0`.
     #[must_use]
     pub fn new_tcp_route_back() -> Self {
         Self {
@@ -292,8 +307,11 @@ impl Hpai {
 /// Connection Request Information (CRI)
 #[derive(Debug, Clone)]
 pub struct ConnectionRequestInfo {
+    /// Requested connection type, such as tunnelling or device management.
     pub connection_type: u8,
+    /// Requested KNX layer for a tunnelling connection.
     pub knx_layer: u8,
+    /// Reserved byte retained from the wire representation.
     pub reserved: u8,
     /// Optional individual address to request from the gateway. When set, the
     /// CRI is serialized in the 6-byte extended form carrying this address.
@@ -423,8 +441,11 @@ impl ConnectionRequestInfo {
 /// Connect Request message
 #[derive(Debug, Clone)]
 pub struct ConnectRequest {
+    /// Endpoint for control messages and connection-state requests.
     pub control_endpoint: Hpai,
+    /// Endpoint for tunnelling data.
     pub data_endpoint: Hpai,
+    /// Connection type and optional requested individual address.
     pub cri: ConnectionRequestInfo,
 }
 
@@ -494,10 +515,14 @@ impl ConnectRequest {
 /// Connect Response message
 #[derive(Debug, Clone)]
 pub struct ConnectResponse {
+    /// Communication channel assigned by the gateway.
     pub channel_id: u8,
+    /// Connection status code; zero indicates success.
     pub status: u8,
+    /// Gateway endpoint for subsequent data messages.
     pub data_endpoint: Hpai,
-    pub crd: Vec<u8>, // Connection Response Data
+    /// Raw connection response data, including its length and type bytes.
+    pub crd: Vec<u8>,
     /// Individual address assigned by the gateway, parsed from a tunnel-connection CRD.
     pub assigned_address: Option<IndividualAddress>,
 }
@@ -1188,8 +1213,11 @@ impl DisconnectResponse {
 /// Tunnelling Request message
 #[derive(Debug, Clone)]
 pub struct TunnellingRequest {
+    /// Communication channel assigned during connection setup.
     pub communication_channel_id: u8,
+    /// Sequence number used to match the tunnelling acknowledgment.
     pub sequence_counter: u8,
+    /// Encoded cEMI frame carried after the tunnelling header.
     pub raw_cemi: Vec<u8>,
 }
 
@@ -1262,8 +1290,11 @@ impl TunnellingRequest {
 /// Tunnelling Acknowledgment message
 #[derive(Debug, Clone)]
 pub struct TunnellingAck {
+    /// Communication channel of the acknowledged request.
     pub communication_channel_id: u8,
+    /// Sequence number copied from the acknowledged request.
     pub sequence_counter: u8,
+    /// Acknowledgment status; [`Self::STATUS_OK`] indicates success.
     pub status_code: u8,
 }
 
