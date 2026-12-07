@@ -67,7 +67,7 @@ async fn monitor(
     };
 
     // Create Knx instance in daemon mode
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // Register telegram callback
     let _callback_handle = knx.register_telegram_callback(TelegramPrinter).await;

@@ -36,7 +36,7 @@ pub(super) async fn discover(
     for interface in interfaces {
         scans.spawn(async move {
             let result = async {
-                let scanner = GatewayScanner::new_with_interface(interface).await?;
+                let scanner = GatewayScanner::try_new_with_interface(interface).await?;
                 scanner.discover(timeout).await
             }
             .await;

@@ -19,15 +19,15 @@ impl GatewayScanner {
     ///
     /// # Errors
     /// Returns [`DiscoveryError::NetworkError`] if the socket cannot be configured.
-    pub async fn new() -> Result<Self> {
-        Self::new_with_interface(Ipv4Addr::UNSPECIFIED).await
+    pub async fn try_new() -> Result<Self> {
+        Self::try_new_with_interface(Ipv4Addr::UNSPECIFIED).await
     }
 
     /// Create a gateway scanner using the specified local IPv4 interface.
     ///
     /// # Errors
     /// Returns [`DiscoveryError::NetworkError`] if the socket cannot be configured.
-    pub async fn new_with_interface(interface: Ipv4Addr) -> Result<Self> {
+    pub async fn try_new_with_interface(interface: Ipv4Addr) -> Result<Self> {
         let socket = UdpSocket::bind(SocketAddr::new(IpAddr::V4(interface), 0))
             .await
             .map_err(DiscoveryError::NetworkError)?;
@@ -596,7 +596,7 @@ mod tests {
 
     #[tokio::test]
     async fn discovery_sends_to_configured_interface_and_receives_reply() {
-        let scanner = GatewayScanner::new_with_interface(Ipv4Addr::LOCALHOST)
+        let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
             .unwrap();
         let options = socket2::SockRef::from(&scanner.socket);
@@ -689,7 +689,7 @@ mod tests {
 
     #[tokio::test]
     async fn discovery_continues_when_one_send_fails() {
-        let scanner = GatewayScanner::new_with_interface(Ipv4Addr::LOCALHOST)
+        let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
             .unwrap();
         let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
@@ -715,7 +715,7 @@ mod tests {
 
     #[tokio::test]
     async fn discovery_rejects_malformed_dibs_and_datagram_lengths() {
-        let scanner = GatewayScanner::new_with_interface(Ipv4Addr::LOCALHOST)
+        let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
             .unwrap();
         let source = "127.0.0.1:13671".parse().unwrap();
@@ -750,7 +750,7 @@ mod tests {
         let server = TunnelServer::bind("127.0.0.1:0".parse().unwrap(), address)
             .await
             .unwrap();
-        let scanner = GatewayScanner::new().await.unwrap();
+        let scanner = GatewayScanner::try_new().await.unwrap();
         let gateways = scanner
             .discover_to(
                 Duration::from_millis(200),
@@ -801,7 +801,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let scanner = GatewayScanner::new().await.unwrap();
+        let scanner = GatewayScanner::try_new().await.unwrap();
         let info = scanner
             .describe(server.local_addr(), Duration::from_secs(1))
             .await
@@ -814,7 +814,7 @@ mod tests {
 
     #[tokio::test]
     async fn unicast_description_selects_query_by_core_version() {
-        let scanner = GatewayScanner::new_with_interface(Ipv4Addr::LOCALHOST)
+        let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
             .unwrap();
         for core_version in [1, 2] {

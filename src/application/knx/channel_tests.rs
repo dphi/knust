@@ -82,7 +82,7 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
         .downcast_ref::<Tunnel>()
         .unwrap()
         .local_addr();
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -182,7 +182,7 @@ async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     use crate::protocol::cemi::MessageCode;
     use crate::protocol::dpt::DPTSwitch;
 
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -395,7 +395,7 @@ async fn udp_send_ignores_foreign_and_stale_acknowledgements() {
         .downcast_ref::<Tunnel>()
         .unwrap()
         .local_addr();
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -457,7 +457,7 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
         .downcast_ref::<Tunnel>()
         .unwrap()
         .local_addr();
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -531,7 +531,7 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
         .downcast_ref::<Tunnel>()
         .unwrap()
         .local_addr();
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -623,7 +623,7 @@ async fn shutdown_keeps_receiver_alive_until_queued_send_is_acknowledged() {
         .downcast_ref::<Tunnel>()
         .unwrap()
         .local_addr();
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })

@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Timeout: {:?}", basic_config.timeout);
     println!("   Auto-reconnect: {}", basic_config.auto_reconnect);
 
-    let _basic_knx = Knx::new(basic_config).await?;
+    let _basic_knx = Knx::try_new(basic_config).await?;
     println!("✅ Basic Knx instance created");
 
     // Example 2: Routing Configuration
@@ -66,7 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("   Auto-reconnect: {}", routing_config.auto_reconnect);
 
-    let _routing_knx = Knx::new(routing_config).await?;
+    let _routing_knx = Knx::try_new(routing_config).await?;
     println!("✅ Routing Knx instance created");
 
     // Example 3: Advanced Configuration with Custom Backoff
@@ -110,7 +110,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         advanced_config.reconnect_backoff.max_attempts
     );
 
-    let _advanced_knx = Knx::new(advanced_config).await?;
+    let _advanced_knx = Knx::try_new(advanced_config).await?;
     println!("✅ Advanced Knx instance created");
 
     // Example 4: Secure Configuration
@@ -141,7 +141,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Security: Enabled");
     println!("   Extended timeout: {:?}", secure_config.timeout);
 
-    let _secure_knx = Knx::new(secure_config).await?;
+    let _secure_knx = Knx::try_new(secure_config).await?;
     println!("✅ Secure Knx instance created");
 
     // Example 5: Group Address Layout

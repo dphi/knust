@@ -187,7 +187,7 @@ proptest! {
                 },
                 ConnectionType::Routing => {
                     // Test that routing connection can be created
-                    match RoutingConnection::new(config.local_ip).await {
+                    match RoutingConnection::try_new(config.local_ip).await {
                         Ok(conn) => {
                             // Routing connection should be immediately connected
                             let state = conn.state();
@@ -262,7 +262,7 @@ proptest! {
             );
 
             // Create scanner for testing
-            let Ok(scanner) = GatewayScanner::new().await else {
+            let Ok(scanner) = GatewayScanner::try_new().await else {
                 // Skip test if we can't create scanner (network issues in test environment)
                 return Ok(());
             };

@@ -70,7 +70,7 @@ fn peer() -> (Arc<Peer>, mpsc::Sender<Vec<u8>>, mpsc::Receiver<Vec<u8>>) {
 }
 
 async fn knx() -> Knx {
-    Knx::new(ConnectionConfig {
+    Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         auto_reconnect: false,
         ..Default::default()
@@ -504,7 +504,7 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
             }
         }
     });
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
         gateway: Some(gateway),
         ..Default::default()

@@ -245,7 +245,7 @@ impl KnxBuilder {
     ///
     /// # Errors
     ///
-    /// Returns the same errors as [`Knx::new_with_options`].
+    /// Returns the same errors as [`Knx::try_new_with_options`].
     pub async fn build(self) -> Result<Knx> {
         log_application!(
             LogLevel::Info,
@@ -274,7 +274,8 @@ impl KnxBuilder {
         );
 
         let knx =
-            Knx::new_with_options(self.config, self.memory_limit_mb, self.max_connections).await?;
+            Knx::try_new_with_options(self.config, self.memory_limit_mb, self.max_connections)
+                .await?;
 
         // Transfer stored callbacks to the Knx instance
         let mut successful_transfers = 0;

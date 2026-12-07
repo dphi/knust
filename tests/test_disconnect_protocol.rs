@@ -17,7 +17,7 @@ async fn test_disconnect_protocol_handling() {
         ..Default::default()
     };
 
-    let knx = Knx::new(config)
+    let knx = Knx::try_new(config)
         .await
         .expect("Failed to create Knx instance");
 
@@ -56,7 +56,7 @@ async fn test_reconnection_backoff_configuration() {
         ..Default::default()
     };
 
-    let knx = Knx::new(config)
+    let knx = Knx::try_new(config)
         .await
         .expect("Failed to create Knx instance");
 
@@ -78,7 +78,7 @@ async fn test_control_event_system() {
         ..Default::default()
     };
 
-    let _knx = Knx::new(config)
+    let _knx = Knx::try_new(config)
         .await
         .expect("Failed to create Knx instance");
 

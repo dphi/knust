@@ -49,7 +49,7 @@ async fn main() -> Result<(), KnxError> {
     };
 
     println!("Creating Knx instance with TCP connection...");
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     println!("Attempting to connect to gateway...");
     match knx.connect().await {

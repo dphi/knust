@@ -327,9 +327,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns the same errors as [`Self::new_with_options`].
-    pub async fn new(config: ConnectionConfig) -> Result<Self> {
-        Self::new_with_options(config, 64, 10).await // Default 64MB, 10 connections
+    /// Returns the same errors as [`Self::try_new_with_options`].
+    pub async fn try_new(config: ConnectionConfig) -> Result<Self> {
+        Self::try_new_with_options(config, 64, 10).await // Default 64MB, 10 connections
     }
 
     /// Create a new Knx instance with custom memory and connection limits
@@ -337,7 +337,7 @@ impl Knx {
     /// # Errors
     ///
     /// Returns the configuration errors documented in [`ConnectionConfig::validate`].
-    pub async fn new_with_options(
+    pub async fn try_new_with_options(
         config: ConnectionConfig,
         memory_limit_mb: u64,
         max_connections: usize,
@@ -772,7 +772,7 @@ impl Knx {
                 Ok(Arc::new(tunnel))
             }
             ConnectionType::Routing => {
-                let routing_conn = RoutingConnection::new(config.local_ip).await?;
+                let routing_conn = RoutingConnection::try_new(config.local_ip).await?;
                 Ok(Arc::new(routing_conn))
             }
             ConnectionType::SecureRouting => Err(ConfigurationError::ValidationError {

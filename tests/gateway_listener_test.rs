@@ -159,7 +159,7 @@ async fn listen_for_packets(config: TestConfig) -> Result<(), Box<dyn std::error
     let packet_counter = Arc::new(AtomicUsize::new(0));
     let counter_clone = packet_counter.clone();
 
-    let knx = Knx::new(connection_config).await?;
+    let knx = Knx::try_new(connection_config).await?;
 
     // Register telegram callback after creation
     let _callback_handle = knx

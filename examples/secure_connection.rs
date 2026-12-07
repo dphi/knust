@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Auto-reconnect: Enabled");
 
     // Create Knx instance with secure configuration
-    let secure_knx = Knx::new(secure_config).await?;
+    let secure_knx = Knx::try_new(secure_config).await?;
 
     // Attempt secure connection
     println!("\n🔐 Attempting secure connection...");

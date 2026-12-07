@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     // Create Knx instance
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // Set up signal handler for graceful shutdown
     let knx_clone = knx.clone();

@@ -84,7 +84,7 @@ async fn secure_connection_requires_the_secure_feature() {
         ..Default::default()
     };
     assert!(matches!(
-        Knx::new(config).await,
+        Knx::try_new(config).await,
         Err(KnxError::Configuration(knust::error::ConfigurationError::ValidationError { details }))
             if details.contains("requires the `secure` feature")
     ));
@@ -234,7 +234,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
         reconnect_backoff: BackoffConfig::default(),
     };
 
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // 1. Switch on the living room light's group address
     let result = time::timeout(
@@ -311,7 +311,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         ..Default::default()
     };
 
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     let addresses = vec![
         RawGroupAddress::from_parts(1, 1, 1)?,
@@ -446,7 +446,7 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
     };
 
     // This should fail to connect
-    let result = time::timeout(Duration::from_secs(5), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(5), Knx::try_new(config)).await;
 
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with invalid gateway"),
@@ -473,7 +473,7 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
 
         ..Default::default()
     };
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
     let addr = RawGroupAddress::from_parts(1, 1, 1)?;
 
     let result = time::timeout(
@@ -514,7 +514,7 @@ async fn test_configuration_validation() {
     };
 
     // This should be handled gracefully
-    let result = time::timeout(Duration::from_secs(2), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(2), Knx::try_new(config)).await;
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with incomplete config"),
         Ok(Err(e)) => println!("✓ Expected error with incomplete config: {e}"),
@@ -538,7 +538,7 @@ async fn test_resource_cleanup() -> Result<(), KnxError> {
 
     // Create and destroy multiple Knx instances
     for i in 0u8..5 {
-        let knx = Knx::new(config.clone()).await?;
+        let knx = Knx::try_new(config.clone()).await?;
         let addr = RawGroupAddress::from_parts(1, 1, i + 1)?;
 
         // Simulate some operations

@@ -68,7 +68,7 @@ impl RoutingConnection {
     /// Returns [`TransportError::InvalidConfiguration`] for an IPv6 interface.
     /// Returns [`TransportError::SocketError`] if the outbound interface cannot
     /// be determined or the UDP sockets cannot be opened.
-    pub async fn new(local_addr: Option<IpAddr>) -> Result<Self> {
+    pub async fn try_new(local_addr: Option<IpAddr>) -> Result<Self> {
         let interface = match local_addr {
             Some(IpAddr::V4(ip)) => ip,
             Some(IpAddr::V6(_)) => {
@@ -79,7 +79,7 @@ impl RoutingConnection {
             }
             None => Ipv4Addr::UNSPECIFIED,
         };
-        Self::new_with_interface(interface).await
+        Self::try_new_with_interface(interface).await
     }
 
     /// Create a new routing connection with specific interface
@@ -89,7 +89,7 @@ impl RoutingConnection {
     /// Returns [`TransportError::SocketError`] if binding or configuring the UDP
     /// socket, querying its local address, or joining the KNX multicast group on
     /// `interface_addr` fails.
-    pub async fn new_with_interface(interface_addr: Ipv4Addr) -> Result<Self> {
+    pub async fn try_new_with_interface(interface_addr: Ipv4Addr) -> Result<Self> {
         let multicast_addr = SocketAddr::from((Self::MULTICAST_ADDR, Self::MULTICAST_PORT));
         let (send_socket, receive_socket, local_addr, interface) = async {
             let interface = if interface_addr.is_unspecified() {
@@ -483,10 +483,10 @@ mod health_tests {
     #[tokio::test]
     async fn routing_peers_exchange_multicast_without_receiving_their_own_frames() {
         let interface = Ipv4Addr::LOCALHOST;
-        let first = RoutingConnection::new(Some(interface.into()))
+        let first = RoutingConnection::try_new(Some(interface.into()))
             .await
             .unwrap();
-        let second = RoutingConnection::new_with_interface(interface)
+        let second = RoutingConnection::try_new_with_interface(interface)
             .await
             .unwrap();
         assert_eq!(first.local_addr().ip(), IpAddr::V4(interface));

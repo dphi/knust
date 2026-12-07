@@ -89,7 +89,7 @@ proptest! {
             let tracker_clone = tracker.clone();
 
             // Create Knx instance
-            let Ok(knx) = Knx::new(config.clone()).await else {
+            let Ok(knx) = Knx::try_new(config.clone()).await else {
                 // Configuration validation failure is acceptable
                 return Ok(());
             };
@@ -159,7 +159,7 @@ proptest! {
         let rt = tokio::runtime::Runtime::new().unwrap();
 
         rt.block_on(async {
-            let Ok(knx) = Knx::new(config).await else {
+            let Ok(knx) = Knx::try_new(config).await else {
                 return Ok(());
             };
             let handles: Vec<_> = (0..num_operations).map(|_| {
@@ -193,7 +193,7 @@ mod unit_tests {
             reconnect_backoff: BackoffConfig::default(),
         };
 
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
         assert_eq!(knx.state(), ConnectionState::Disconnected);
     }
 
@@ -210,7 +210,7 @@ mod unit_tests {
             reconnect_backoff: BackoffConfig::default(),
         };
 
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         // Initial state should be Disconnected
         assert_eq!(knx.state(), ConnectionState::Disconnected);
@@ -243,7 +243,7 @@ mod unit_tests {
             reconnect_backoff: BackoffConfig::default(),
         };
 
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         // Cancel connect after very short time
         let _result = time::timeout(Duration::from_millis(1), knx.connect()).await;
@@ -289,7 +289,7 @@ mod unit_tests {
             reconnect_backoff: BackoffConfig::default(),
         };
 
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         // Initially not shutting down
         assert!(!knx.is_shutting_down());
@@ -312,7 +312,7 @@ mod unit_tests {
             reconnect_backoff: BackoffConfig::default(),
         };
 
-        let knx = Knx::new(config.clone()).await.unwrap();
+        let knx = Knx::try_new(config.clone()).await.unwrap();
 
         // Verify config is accessible
         assert_eq!(knx.config().connection_type, ConnectionType::Routing);
@@ -337,7 +337,7 @@ mod unit_tests {
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
         };
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let switch = knx.group_address::<DPTSwitch>(ga).unwrap();
@@ -398,7 +398,7 @@ mod unit_tests {
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
         };
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         let switch_ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let scaling_ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 4);
@@ -471,7 +471,7 @@ mod unit_tests {
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
         };
-        let knx = Knx::new(config).await.unwrap();
+        let knx = Knx::try_new(config).await.unwrap();
 
         let csv = "\"Group name\";\"Address\";\"DatapointType\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"DPST-9-1\"\n\

@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fallible `Knx`, `RoutingConnection`, and `GatewayScanner` constructors use
+  `try_new` and `try_new_with_*` names.
+
 - `TransportKind` is non-exhaustive so new transport kinds can be added.
 
 - Create receive limiters with `ReceiveLimiterChannel::new`, which returns

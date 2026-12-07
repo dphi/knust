@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     // Create Knx instance
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // Connect to KNX network
     knx.connect().await?;

@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         individual_address: "1.1.240".parse()?,
         ..Default::default()
     };
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
     knx.connect().await?;
     knx.start().await?;
 

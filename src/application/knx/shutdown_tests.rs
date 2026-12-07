@@ -51,7 +51,7 @@ impl Connection for BlockingConnection {
 }
 
 async fn knx_without_cleanup() -> Knx {
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })
@@ -133,7 +133,7 @@ impl Drop for Completed {
 
 #[tokio::test]
 async fn dropping_last_client_cancels_its_background_tasks() {
-    let knx = Knx::new(ConnectionConfig {
+    let knx = Knx::try_new(ConnectionConfig {
         connection_type: ConnectionType::Routing,
         ..Default::default()
     })

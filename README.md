@@ -295,7 +295,7 @@ Automatically discover KNX/IP gateways on your network:
 ```rust
 use knust::transport::GatewayScanner;
 
-let scanner = GatewayScanner::new().await?;
+let scanner = GatewayScanner::try_new().await?;
 let gateways = scanner.discover(Duration::from_secs(10)).await?;
 
 for gateway in gateways {

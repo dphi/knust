@@ -233,7 +233,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Packet counter for display
     let packet_counter = Arc::new(AtomicUsize::new(0));
 
-    let knx = Knx::new(connection_config).await?;
+    let knx = Knx::try_new(connection_config).await?;
 
     // Use the configured instance
     run_listener(knx, config, packet_counter).await

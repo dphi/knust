@@ -708,8 +708,7 @@ impl TunnelServer {
                     Ok(telegram) => {
                         let _ = self.telegram_tx.send(telegram);
                         let server = self.clone();
-                        let session = session.clone();
-                        let raw_cemi = request.raw_cemi.clone();
+                        let raw_cemi = request.raw_cemi;
                         tokio::spawn(async move {
                             if let Err(error) =
                                 server.send_cemi_confirmation(&session, &raw_cemi).await
@@ -739,8 +738,7 @@ impl TunnelServer {
                 );
                 self.send_tunnel_ack(ack, &session.link).await?;
                 let server = self.clone();
-                let session = session.clone();
-                let raw_cemi = request.raw_cemi.clone();
+                let raw_cemi = request.raw_cemi;
                 tokio::spawn(async move {
                     if let Err(error) = server.send_cemi_confirmation(&session, &raw_cemi).await {
                         log_transport!(
@@ -1199,7 +1197,7 @@ mod tests {
                 if source.kind() == ErrorKind::AlreadyExists
         ));
 
-        let scanner = GatewayScanner::new_with_interface(Ipv4Addr::LOCALHOST)
+        let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
             .unwrap();
         let gateways = scanner.discover(Duration::from_millis(250)).await.unwrap();
