@@ -389,7 +389,9 @@ impl DeviceManagementConnection {
     /// fails, a timeout if no response arrives, or a protocol/connection error
     /// for a malformed or rejected response.
     pub async fn connect_tcp(gateway: SocketAddr, timeout: Duration) -> Result<Self> {
-        let (transport, _) = TcpFrameTransport::connect(gateway, timeout).await?;
+        let transport = TcpFrameTransport::connect(gateway, timeout)
+            .await?
+            .transport;
         let hpai = Hpai::new_tcp_route_back();
         Self::establish(
             ManagementTransport::Tcp(transport),
@@ -414,7 +416,9 @@ impl DeviceManagementConnection {
         security: &SecurityConfig,
         timeout: Duration,
     ) -> Result<Self> {
-        let (transport, _) = TcpFrameTransport::connect(gateway, timeout).await?;
+        let transport = TcpFrameTransport::connect(gateway, timeout)
+            .await?
+            .transport;
         let local_hpai = Hpai::new_tcp_route_back();
         let transport = secure_management_transport(
             PlainManagementTransport::Tcp(transport),

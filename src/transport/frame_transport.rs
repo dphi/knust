@@ -66,6 +66,15 @@ pub(crate) fn try_extract_frame(buf: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
     Ok(Some(buf.drain(..total_length).collect()))
 }
 
+/// A connected frame transport and the local socket address it uses.
+#[non_exhaustive]
+pub struct ConnectedFrameTransport<T> {
+    /// Connected transport.
+    pub transport: T,
+    /// Local address selected for the connection.
+    pub local_addr: SocketAddr,
+}
+
 /// UDP frame transport over a socket connected to the gateway.
 pub struct UdpFrameTransport {
     socket: std::sync::Arc<UdpSocket>,
@@ -82,14 +91,14 @@ impl UdpFrameTransport {
     ///
     /// Returns [`TransportError::SocketError`] if binding, connecting, or
     /// querying the local address of the UDP socket fails.
-    pub async fn connect(gateway_addr: SocketAddr) -> Result<(Self, SocketAddr)> {
+    pub async fn connect(gateway_addr: SocketAddr) -> Result<ConnectedFrameTransport<Self>> {
         Self::connect_from(gateway_addr, None).await
     }
 
     pub(super) async fn connect_from(
         gateway_addr: SocketAddr,
         local_ip: Option<IpAddr>,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         let local_ip = local_ip.unwrap_or_else(|| match gateway_addr {
             SocketAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
             SocketAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
@@ -113,12 +122,12 @@ impl UdpFrameTransport {
                 operation: "get_local_addr".to_string(),
                 source: e,
             })?;
-        Ok((
-            Self {
+        Ok(ConnectedFrameTransport {
+            transport: Self {
                 socket: std::sync::Arc::new(socket),
             },
             local_addr,
-        ))
+        })
     }
 }
 
@@ -177,7 +186,7 @@ impl TcpFrameTransport {
     pub async fn connect(
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         Self::connect_from(gateway_addr, connect_timeout, None).await
     }
 
@@ -185,7 +194,7 @@ impl TcpFrameTransport {
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
         local_ip: Option<IpAddr>,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         let socket = match gateway_addr {
             SocketAddr::V4(_) => TcpSocket::new_v4(),
             SocketAddr::V6(_) => TcpSocket::new_v6(),
@@ -216,8 +225,8 @@ impl TcpFrameTransport {
                 source: e,
             })?;
         let (read_half, write_half) = stream.into_split();
-        Ok((
-            Self {
+        Ok(ConnectedFrameTransport {
+            transport: Self {
                 write: tokio::sync::Mutex::new(write_half),
                 read: tokio::sync::Mutex::new(TcpReader {
                     half: read_half,
@@ -225,7 +234,7 @@ impl TcpFrameTransport {
                 }),
             },
             local_addr,
-        ))
+        })
     }
 
     /// Wrap an already-accepted TCP stream (server side of a connection),

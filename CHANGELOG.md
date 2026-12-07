@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Frame transport connection methods return `ConnectedFrameTransport` with
+  named `transport` and `local_addr` fields.
+
 - AES-CTR helpers return `CtrOutput` with named `payload` and `mac` fields.
 
 - Group address snapshots return `GroupAddressBinding` records with named

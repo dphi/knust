@@ -253,18 +253,18 @@ impl Tunnel {
     async fn establish_transport(&self) -> Result<Arc<dyn FrameTransport>> {
         let (transport, local): (Arc<dyn FrameTransport>, SocketAddr) = match self.kind {
             TransportKind::Udp => {
-                let (t, l) =
+                let connected =
                     UdpFrameTransport::connect_from(self.gateway_addr, self.local_ip).await?;
-                (Arc::new(t), l)
+                (Arc::new(connected.transport), connected.local_addr)
             }
             TransportKind::Tcp => {
-                let (t, l) = TcpFrameTransport::connect_from(
+                let connected = TcpFrameTransport::connect_from(
                     self.gateway_addr,
                     self.connection_timeout,
                     self.local_ip,
                 )
                 .await?;
-                (Arc::new(t), l)
+                (Arc::new(connected.transport), connected.local_addr)
             }
         };
         *self

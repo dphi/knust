@@ -57,7 +57,9 @@ pub use discovery::{
     TunnelingSlotStatus,
 };
 pub use frame_router::FrameRouter;
-pub use frame_transport::{FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport};
+pub use frame_transport::{
+    ConnectedFrameTransport, FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport,
+};
 pub use jittered_backoff::JitteredBackoff;
 pub use queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use rate_limit::{RateLimitConfig, RateLimiter};
