@@ -9,7 +9,7 @@ use crate::logging::LogLevel;
 /// Configuration for rate limiting.
 #[derive(Debug, Clone)]
 pub struct RateLimitConfig {
-    /// Maximum telegrams per second
+    /// Maximum telegrams per second. Zero disables token replenishment.
     pub max_per_second: u32,
     /// Burst allowance (tokens above steady-state)
     pub burst: u32,
@@ -47,7 +47,7 @@ impl RateLimiter {
         let now = Instant::now();
         let elapsed = now.duration_since(self.last_refill).as_secs_f64();
         self.tokens += elapsed * f64::from(self.config.max_per_second);
-        let max_tokens = f64::from(self.config.max_per_second + self.config.burst);
+        let max_tokens = f64::from(self.config.max_per_second) + f64::from(self.config.burst);
         if self.tokens > max_tokens {
             self.tokens = max_tokens;
         }
@@ -70,13 +70,16 @@ impl RateLimiter {
                 LogLevel::Warn,
                 "Rate limiter: telegram throttled, tokens={:.1}/{}",
                 self.tokens,
-                self.config.max_per_second + self.config.burst
+                u64::from(self.config.max_per_second) + u64::from(self.config.burst)
             );
             false
         }
     }
 
     /// Acquire a token, waiting if necessary.
+    ///
+    /// If the configured rate is zero, no new tokens are added and this
+    /// future remains pending after the initial burst has been exhausted.
     pub async fn acquire(&mut self) {
         loop {
             self.refill();
@@ -88,6 +91,9 @@ impl RateLimiter {
                     self.tokens
                 );
                 return;
+            }
+            if self.config.max_per_second == 0 {
+                std::future::pending::<()>().await;
             }
             let wait_ms =
                 ((1.0 - self.tokens) / f64::from(self.config.max_per_second) * 1000.0) as u64;
@@ -121,6 +127,29 @@ mod tests {
         for _ in 0..5 {
             assert!(limiter.try_acquire());
         }
+    }
+
+    #[test]
+    fn large_rate_and_burst_do_not_overflow() {
+        let mut limiter = RateLimiter::new(RateLimitConfig {
+            max_per_second: u32::MAX,
+            burst: 1,
+        });
+        assert!(limiter.try_acquire());
+    }
+
+    #[tokio::test]
+    async fn zero_rate_waits_after_initial_burst() {
+        let mut limiter = RateLimiter::new(RateLimitConfig {
+            max_per_second: 0,
+            burst: 1,
+        });
+        limiter.acquire().await;
+        assert!(
+            time::timeout(Duration::from_millis(10), limiter.acquire())
+                .await
+                .is_err()
+        );
     }
 
     #[test]
