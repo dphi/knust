@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- AES-CTR helpers return `CtrOutput` with named `payload` and `mac` fields.
+
 - Group address snapshots return `GroupAddressBinding` records with named
   `address` and `dpt` fields instead of tuples.
 

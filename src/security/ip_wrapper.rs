@@ -42,8 +42,10 @@ impl SecureWrapper {
             plaintext,
             &self.block(payload_length.to_be_bytes()),
         )?;
-        let (ciphertext, mac) =
-            primitives::encrypt_ctr(key, &self.block([0xff, 0x00]), &mac, plaintext)?;
+        let primitives::CtrOutput {
+            payload: ciphertext,
+            mac,
+        } = primitives::encrypt_ctr(key, &self.block([0xff, 0x00]), &mac, plaintext)?;
         let mut packet = Vec::with_capacity(length.into());
         packet.extend_from_slice(&header);
         packet.extend_from_slice(&self.sequence);
@@ -75,8 +77,10 @@ impl SecureWrapper {
         wrapper.serial_number.copy_from_slice(&packet[14..20]);
         wrapper.message_tag.copy_from_slice(&packet[20..22]);
         let (ciphertext, mac) = packet[PAYLOAD_OFFSET..].split_at(packet.len() - OVERHEAD);
-        let (plaintext, received_mac) =
-            primitives::decrypt_ctr(key, &wrapper.block([0xff, 0x00]), mac, ciphertext)?;
+        let primitives::CtrOutput {
+            payload: plaintext,
+            mac: received_mac,
+        } = primitives::decrypt_ctr(key, &wrapper.block([0xff, 0x00]), mac, ciphertext)?;
         let payload_length = u16::try_from(plaintext.len())
             .map_err(|_| wrapper_error("decrypt", "SecureWrapper payload too large"))?;
         let expected_mac = primitives::calculate_mac_cbc(

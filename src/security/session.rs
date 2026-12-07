@@ -189,7 +189,7 @@ impl SecureSession {
             let mac_cbc =
                 primitives::calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
 
-            let (_, mac_tr) =
+            let primitives::CtrOutput { mac: mac_tr, .. } =
                 primitives::decrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, server_mac, &[])?;
 
             if mac_cbc != mac_tr {
@@ -237,7 +237,7 @@ impl SecureSession {
         let mac_cbc =
             primitives::calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
 
-        let (_, mac) =
+        let primitives::CtrOutput { mac, .. } =
             primitives::encrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
 
         Ok(mac)
@@ -305,7 +305,8 @@ impl SecureSession {
 
         let mac_cbc =
             primitives::calculate_mac_cbc(device_auth, &additional_data, &[], &[0u8; 16])?;
-        let (_, mac) = primitives::encrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
+        let primitives::CtrOutput { mac, .. } =
+            primitives::encrypt_ctr(device_auth, &COUNTER_0_HANDSHAKE, &mac_cbc, &[])?;
 
         Ok(mac)
     }
@@ -357,7 +358,7 @@ impl SecureSession {
 
         let mac_cbc =
             primitives::calculate_mac_cbc(&self.user_password, &additional_data, &[], &[0u8; 16])?;
-        let (_, mac_tr) =
+        let primitives::CtrOutput { mac: mac_tr, .. } =
             primitives::decrypt_ctr(&self.user_password, &COUNTER_0_HANDSHAKE, received_mac, &[])?;
 
         if mac_cbc != mac_tr {

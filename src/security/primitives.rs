@@ -141,21 +141,27 @@ pub fn calculate_mac_cbc(
     Ok(y.to_vec())
 }
 
+/// Payload and message authentication code transformed by AES-CTR.
+///
+/// Decryption does not verify the MAC; callers must authenticate it separately.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CtrOutput {
+    /// Transformed payload bytes.
+    pub payload: Vec<u8>,
+    /// Transformed message authentication code.
+    pub mac: Vec<u8>,
+}
+
 /// Decrypt data using AES-CTR mode.
 ///
-/// Returns a tuple of (`decrypted_data`, `decrypted_mac`).
 /// The MAC is decrypted first with counter 0.
 ///
 /// # Errors
 ///
 /// Returns [`SecurityError::InvalidCredentials`] if `key` is not 16 bytes, or
 /// [`SecurityError::CryptographicError`] if `counter_0` is not 16 bytes.
-pub fn decrypt_ctr(
-    key: &[u8],
-    counter_0: &[u8],
-    mac: &[u8],
-    payload: &[u8],
-) -> Result<(Vec<u8>, Vec<u8>)> {
+pub fn decrypt_ctr(key: &[u8], counter_0: &[u8], mac: &[u8], payload: &[u8]) -> Result<CtrOutput> {
     if key.len() != KEY_LENGTH {
         return Err(SecurityError::InvalidCredentials {
             details: format!("Key must be {} bytes, got {}", KEY_LENGTH, key.len()),
@@ -193,12 +199,14 @@ pub fn decrypt_ctr(
     let mut decrypted_data = payload.to_vec();
     cipher.apply_keystream(&mut decrypted_data);
 
-    Ok((decrypted_data, mac_decrypted))
+    Ok(CtrOutput {
+        payload: decrypted_data,
+        mac: mac_decrypted,
+    })
 }
 
 /// Encrypt data using AES-CTR mode.
 ///
-/// Returns a tuple of (`encrypted_data`, `encrypted_mac`).
 /// The MAC is encrypted first with counter 0.
 ///
 /// # Errors
@@ -210,7 +218,7 @@ pub fn encrypt_ctr(
     counter_0: &[u8],
     mac_cbc: &[u8],
     payload: &[u8],
-) -> Result<(Vec<u8>, Vec<u8>)> {
+) -> Result<CtrOutput> {
     if key.len() != KEY_LENGTH {
         return Err(SecurityError::InvalidCredentials {
             details: format!("Key must be {} bytes, got {}", KEY_LENGTH, key.len()),
@@ -248,7 +256,10 @@ pub fn encrypt_ctr(
     let mut encrypted_data = payload.to_vec();
     cipher.apply_keystream(&mut encrypted_data);
 
-    Ok((encrypted_data, mac_encrypted))
+    Ok(CtrOutput {
+        payload: encrypted_data,
+        mac: mac_encrypted,
+    })
 }
 
 /// Derive device authentication password using PBKDF2-SHA256.

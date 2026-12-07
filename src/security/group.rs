@@ -117,8 +117,10 @@ fn encrypt_group_payload(
     let counter_0 = build_counter_0(seq_bytes, address_fields);
 
     let mac = primitives::calculate_mac_cbc(key.as_bytes(), &[0x10], payload, &block_0)?;
-    let (encrypted_payload, encrypted_mac) =
-        primitives::encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
+    let primitives::CtrOutput {
+        payload: encrypted_payload,
+        mac: encrypted_mac,
+    } = primitives::encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
 
     let mut result = Vec::with_capacity(SEQ_LENGTH + encrypted_payload.len() + MAC_LENGTH);
     result.extend_from_slice(&seq_bytes);
@@ -184,8 +186,10 @@ fn decrypt_group_payload(
         destination.raw() as u8,
     ];
     let counter_0 = build_counter_0(seq_bytes, address_fields);
-    let (decrypted_payload, decrypted_mac) =
-        primitives::decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
+    let primitives::CtrOutput {
+        payload: decrypted_payload,
+        mac: decrypted_mac,
+    } = primitives::decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
 
     let block_0 = build_block_0(seq_bytes, frame, address_fields, decrypted_payload.len())?;
     let expected_mac =

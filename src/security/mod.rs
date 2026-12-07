@@ -15,7 +15,8 @@ mod tests;
 pub use group::{decrypt_group_frame, encrypt_group_frame};
 pub use keys::{KeyRing, SecurityCredentials, SecurityKey};
 pub use primitives::{
-    byte_pad, bytes_xor, calculate_mac_cbc, decrypt_ctr, derive_device_authentication_password,
-    derive_user_password, encrypt_ctr, generate_ecdh_key_pair, generate_password, sha256_hash,
+    CtrOutput, byte_pad, bytes_xor, calculate_mac_cbc, decrypt_ctr,
+    derive_device_authentication_password, derive_user_password, encrypt_ctr,
+    generate_ecdh_key_pair, generate_password, sha256_hash,
 };
 pub use session::{SecureSession, SecureSessionState, SessionConfig};
