@@ -80,7 +80,8 @@ pub fn sha256_hash(data: &[u8]) -> Vec<u8> {
 /// # Errors
 ///
 /// Returns [`SecurityError::InvalidCredentials`] if `key` is not 16 bytes, or
-/// [`SecurityError::CryptographicError`] if `block_0` is not 16 bytes.
+/// [`SecurityError::CryptographicError`] if `block_0` is not 16 bytes or
+/// `additional_data` exceeds the 16-bit length prefix.
 ///
 /// # Panics
 ///
@@ -109,7 +110,12 @@ pub fn calculate_mac_cbc(
     }
 
     // Build the input blocks: block_0 + length(additional_data) + additional_data + payload
-    let ad_len = (additional_data.len() as u16).to_be_bytes();
+    let ad_len = u16::try_from(additional_data.len())
+        .map_err(|_| SecurityError::CryptographicError {
+            operation: "MAC calculation".to_owned(),
+            reason: "Additional data exceeds the 16-bit length limit".to_owned(),
+        })?
+        .to_be_bytes();
     let mut blocks = Vec::with_capacity(block_0.len() + 2 + additional_data.len() + payload.len());
     blocks.extend_from_slice(block_0);
     blocks.extend_from_slice(&ad_len);
@@ -326,7 +332,7 @@ impl EcdhKeyPair {
     }
 }
 
-/// Generate an ECDH key pair and return (`private_key_handle`, `public_key_bytes`).
+/// Generate an ECDH key pair with an opaque private key and public key bytes.
 #[must_use]
 pub fn generate_ecdh_key_pair() -> EcdhKeyPair {
     EcdhKeyPair::generate()

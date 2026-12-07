@@ -468,3 +468,13 @@ fn secure_tunnel_options_reject_reserved_users_and_invalid_keepalive_intervals()
             .is_ok()
     );
 }
+
+#[test]
+fn mac_rejects_additional_data_that_does_not_fit_length_prefix() {
+    let key = [0; 16];
+    let block = [0; 16];
+    let largest = vec![0; usize::from(u16::MAX)];
+    assert!(primitives::calculate_mac_cbc(&key, &largest, &[], &block).is_ok());
+    let oversized = vec![0; usize::from(u16::MAX) + 1];
+    assert!(primitives::calculate_mac_cbc(&key, &oversized, &[], &block).is_err());
+}
