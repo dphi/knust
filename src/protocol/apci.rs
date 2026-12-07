@@ -24,6 +24,31 @@ pub enum GroupValueService {
     Write(Vec<u8>),
 }
 
+/// A group-value service borrowing its payload for encoding.
+#[derive(Debug)]
+pub(super) enum GroupValueServiceRef<'payload> {
+    Read,
+    Response(&'payload [u8]),
+    Write(&'payload [u8]),
+}
+
+impl GroupValueServiceRef<'_> {
+    pub(super) fn encode(self, encoding: PayloadEncoding) -> Vec<u8> {
+        let result = match self {
+            Self::Read => vec![0x00],
+            Self::Response(payload) => encode_payload(0x40, payload, encoding),
+            Self::Write(payload) => encode_payload(0x80, payload, encoding),
+        };
+        log_protocol!(
+            LogLevel::Trace,
+            "APCI encode: {:?} \u{2192} {} bytes",
+            self,
+            result.len()
+        );
+        result
+    }
+}
+
 impl GroupValueService {
     /// Encode this group service into CEMI APCI/data bytes.
     ///
@@ -38,18 +63,12 @@ impl GroupValueService {
     /// Compact encoding is only appropriate for DPT 1–3.
     #[must_use]
     pub fn encode_with_payload_encoding(&self, encoding: PayloadEncoding) -> Vec<u8> {
-        let result = match self {
-            Self::Read => vec![0x00],
-            Self::Response(payload) => encode_payload(0x40, payload, encoding),
-            Self::Write(payload) => encode_payload(0x80, payload, encoding),
+        let service = match self {
+            Self::Read => GroupValueServiceRef::Read,
+            Self::Response(payload) => GroupValueServiceRef::Response(payload),
+            Self::Write(payload) => GroupValueServiceRef::Write(payload),
         };
-        log_protocol!(
-            LogLevel::Trace,
-            "APCI encode: {:?} \u{2192} {} bytes",
-            self,
-            result.len()
-        );
-        result
+        service.encode(encoding)
     }
 
     /// Decode a group service from CEMI TPCI and APCI/data bytes.

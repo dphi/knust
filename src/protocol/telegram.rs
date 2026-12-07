@@ -1,5 +1,6 @@
 //! KNX telegram representation and handling.
 
+use super::apci::GroupValueServiceRef;
 use super::{CemiFrame, GroupValueService, PayloadEncoding, TpciFrame};
 use crate::error::{ProtocolError, Result};
 use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
@@ -183,9 +184,9 @@ impl Telegram {
             return self.payload.clone();
         }
         let service = match self.telegram_type {
-            TelegramType::GroupValueRead => GroupValueService::Read,
-            TelegramType::GroupValueResponse => GroupValueService::Response(self.payload.clone()),
-            TelegramType::GroupValueWrite => GroupValueService::Write(self.payload.clone()),
+            TelegramType::GroupValueRead => GroupValueServiceRef::Read,
+            TelegramType::GroupValueResponse => GroupValueServiceRef::Response(&self.payload),
+            TelegramType::GroupValueWrite => GroupValueServiceRef::Write(&self.payload),
             TelegramType::IndividualData | TelegramType::IndividualControl => {
                 unreachable!("handled above")
             }
@@ -195,7 +196,7 @@ impl Telegram {
         } else {
             PayloadEncoding::Separate
         };
-        service.encode_with_payload_encoding(encoding)
+        service.encode(encoding)
     }
 
     /// Build an outgoing connectionless APDU for an individual address.
@@ -447,6 +448,35 @@ mod staleness_tests {
 
     fn ga() -> RawGroupAddress {
         RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3)
+    }
+
+    #[test]
+    fn group_apdu_encoding_matches_owned_service() {
+        for payload in [vec![], vec![0x21], vec![0x12, 0x34]] {
+            for encoding in [PayloadEncoding::Compact, PayloadEncoding::Separate] {
+                for telegram_type in [
+                    TelegramType::GroupValueRead,
+                    TelegramType::GroupValueResponse,
+                    TelegramType::GroupValueWrite,
+                ] {
+                    let mut telegram = Telegram::group_write(ga(), payload.clone());
+                    telegram.telegram_type = telegram_type;
+                    telegram.compact_payload = encoding == PayloadEncoding::Compact;
+                    let service = match telegram_type {
+                        TelegramType::GroupValueRead => GroupValueService::Read,
+                        TelegramType::GroupValueResponse => {
+                            GroupValueService::Response(payload.clone())
+                        }
+                        TelegramType::GroupValueWrite => GroupValueService::Write(payload.clone()),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        telegram.encode_apdu(),
+                        service.encode_with_payload_encoding(encoding)
+                    );
+                }
+            }
+        }
     }
 
     #[test]
