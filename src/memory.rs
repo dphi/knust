@@ -310,61 +310,51 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
     /// [`MemoryMonitor::allocate`] if accounting for the new connection's
     /// memory exceeds the limit.
     pub async fn get_connection(&self) -> Result<PooledConnection<T>, MemoryError> {
-        // Try to get an available connection first
-        {
-            let mut available = self.available.write().await;
-            if let Some(conn) = available.pop() {
-                let mut active = self.active.write().await;
-                active.push(conn.clone());
+        // Keep the available and active locks in this order while deciding
+        // whether to reuse or create a connection. This reserves capacity
+        // until the new connection has been accounted for and inserted.
+        let mut available = self.available.write().await;
+        let mut active = self.active.write().await;
+        if let Some(conn) = available.pop() {
+            active.push(conn.clone());
 
-                log_application!(
-                    LogLevel::Trace,
-                    "Reused connection from pool (active: {}, available: {})",
-                    active.len(),
-                    available.len()
-                );
+            log_application!(
+                LogLevel::Trace,
+                "Reused connection from pool (active: {}, available: {})",
+                active.len(),
+                available.len()
+            );
 
-                return Ok(PooledConnection::new(
-                    conn,
-                    self.available.clone(),
-                    self.active.clone(),
-                ));
-            }
+            return Ok(PooledConnection::new(
+                conn,
+                self.available.clone(),
+                self.active.clone(),
+            ));
         }
 
-        // Check if we can create a new connection
-        {
-            let active = self.active.read().await;
-            if active.len() >= self.max_size {
-                return Err(MemoryError::PoolExhausted {
-                    max_size: self.max_size,
-                    current_size: active.len(),
-                });
-            }
+        if active.len() >= self.max_size {
+            return Err(MemoryError::PoolExhausted {
+                max_size: self.max_size,
+                current_size: active.len(),
+            });
         }
 
-        // Create a new connection
         let conn = (self.create_fn)().map_err(|e| MemoryError::ConnectionCreationFailed {
             reason: e.to_string(),
         })?;
 
-        // Estimate memory usage for the connection (use a fixed size since T is ?Sized)
-        let conn_size = 1024u64; // Estimated overhead for connection management
+        // Estimate memory usage for the connection (use a fixed size since T is ?Sized).
         self.memory_monitor
-            .allocate(Component::Transport, conn_size)
+            .allocate(Component::Transport, 1024)
             .await?;
+        active.push(conn.clone());
 
-        {
-            let mut active = self.active.write().await;
-            active.push(conn.clone());
-
-            log_application!(
-                LogLevel::Debug,
-                "Created new connection (active: {}, available: {})",
-                active.len(),
-                0
-            );
-        }
+        log_application!(
+            LogLevel::Debug,
+            "Created new connection (active: {}, available: {})",
+            active.len(),
+            available.len()
+        );
 
         Ok(PooledConnection::new(
             conn,
@@ -456,17 +446,13 @@ impl<T: ?Sized + Send + Sync + 'static> Drop for PooledConnection<T> {
             let active = self.active.clone();
 
             tokio::spawn(async move {
-                // Remove from active
-                {
-                    let mut active_guard = active.write().await;
-                    active_guard.retain(|c| !Arc::ptr_eq(c, &conn));
+                // Transfer atomically using the same lock order as checkout.
+                let mut available_guard = available.write().await;
+                let mut active_guard = active.write().await;
+                if let Some(index) = active_guard.iter().position(|c| Arc::ptr_eq(c, &conn)) {
+                    active_guard.swap_remove(index);
                 }
-
-                // Add to available
-                {
-                    let mut available_guard = available.write().await;
-                    available_guard.push(conn);
-                }
+                available_guard.push(conn);
             });
         }
     }
@@ -758,6 +744,87 @@ mod tests {
 
         let stats = pool.stats().await;
         assert_eq!(stats.max_size, 3);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_checkouts_respect_pool_capacity() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::sync::Notify;
+
+        let monitor = Arc::new(MemoryMonitor::new(10));
+        // Delay the first checkout while it accounts for its new connection.
+        let usage_guard = monitor.component_usage.write().await;
+        let creations = Arc::new(AtomicUsize::new(0));
+        let created = Arc::new(Notify::new());
+        let pool = Arc::new(ConnectionPool::new(
+            1,
+            {
+                let creations = creations.clone();
+                let created = created.clone();
+                move || {
+                    creations.fetch_add(1, Ordering::SeqCst);
+                    created.notify_one();
+                    Ok(Arc::new(()))
+                }
+            },
+            monitor.clone(),
+        ));
+        let first = tokio::spawn({
+            let pool = pool.clone();
+            async move { pool.get_connection().await }
+        });
+        created.notified().await;
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let second = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                let _ = started_tx.send(());
+                pool.get_connection().await
+            }
+        });
+        started_rx.await.unwrap();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(creations.load(Ordering::SeqCst), 1);
+        drop(usage_guard);
+
+        let _first_connection = first.await.unwrap().unwrap();
+        assert!(matches!(
+            second.await.unwrap(),
+            Err(MemoryError::PoolExhausted { max_size: 1, .. })
+        ));
+        assert_eq!(pool.stats().await.total_connections, 1);
+    }
+
+    #[tokio::test]
+    async fn returning_one_shared_connection_keeps_other_checkout_active() {
+        let connection = Arc::new(());
+        let pool = ConnectionPool::new(
+            2,
+            move || Ok(connection.clone()),
+            Arc::new(MemoryMonitor::new(10)),
+        );
+        let first = pool.get_connection().await.unwrap();
+        let second = pool.get_connection().await.unwrap();
+        drop(first);
+        tokio::time::timeout(Duration::from_secs(1), async {
+            loop {
+                if pool.stats().await.available_connections == 1 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("returned connection becomes available");
+        let stats = pool.stats().await;
+        assert_eq!(stats.active_connections, 1);
+        assert_eq!(stats.total_connections, 2);
+        let third = pool.get_connection().await.unwrap();
+        assert!(matches!(
+            pool.get_connection().await,
+            Err(MemoryError::PoolExhausted { max_size: 2, .. })
+        ));
+        drop((second, third));
     }
 
     #[tokio::test]
