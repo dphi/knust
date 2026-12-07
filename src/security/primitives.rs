@@ -30,6 +30,10 @@ const PBKDF2_ITERATIONS: u32 = 65536;
 const KEY_LENGTH: usize = 16;
 
 /// Pad data with zeros to a multiple of `block_size`.
+///
+/// # Panics
+///
+/// Panics if `block_size` is zero.
 #[must_use]
 pub fn byte_pad(data: &[u8], block_size: usize) -> Vec<u8> {
     let remainder = data.len() % block_size;
