@@ -2,6 +2,13 @@
 
 use super::{P2pAcknowledgement, P2pConnection, ProgrammingMode, WriteVerification};
 use crate::error::{ProtocolError, Result};
+use crate::protocol::management;
+use crate::protocol::management::{
+    AuthorizeRequest, AuthorizeResponse, DeviceDescriptorRead, DeviceDescriptorResponse,
+    MemoryRead, MemoryResponse, MemoryWrite, PropertyDescriptionRead, PropertyDescriptionResponse,
+    PropertyValueRead, PropertyValueResponse, PropertyValueWrite, RestartMasterReset,
+    RestartMasterResetResponse, UserMemoryRead, UserMemoryResponse, UserMemoryWrite,
+};
 use std::time::Duration;
 
 /// One interface object and its discovered property descriptions.
@@ -13,7 +20,7 @@ pub struct ScannedInterfaceObject {
     /// KNX interface object type reported by the device.
     pub object_type: u16,
     /// Property descriptions discovered for this object.
-    pub properties: Vec<crate::protocol::management::PropertyDescriptionResponse>,
+    pub properties: Vec<PropertyDescriptionResponse>,
 }
 
 impl P2pConnection {
@@ -25,13 +32,13 @@ impl P2pConnection {
     /// if the response is malformed or identifies a different property range.
     pub async fn read_property_value(
         &mut self,
-        request: crate::protocol::management::PropertyValueRead,
+        request: PropertyValueRead,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::PropertyValueResponse> {
+    ) -> Result<PropertyValueResponse> {
         let response = self
             .request(request.encode()?, [0x03, 0xD6], timeout)
             .await?;
-        let response = crate::protocol::management::PropertyValueResponse::decode(&response)?;
+        let response = PropertyValueResponse::decode(&response)?;
         if response.object_index != request.object_index
             || response.property_id != request.property_id
             || response.start_index != request.start_index
@@ -53,7 +60,7 @@ impl P2pConnection {
     /// also fail; see [`Self::read_property_value`].
     pub async fn read_property_values(
         &mut self,
-        request: crate::protocol::management::PropertyValueRead,
+        request: PropertyValueRead,
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
@@ -87,7 +94,7 @@ impl P2pConnection {
             let chunk_count = remaining.min(max_elements_per_chunk);
             let response = self
                 .read_property_value(
-                    crate::protocol::management::PropertyValueRead {
+                    PropertyValueRead {
                         object_index: request.object_index,
                         property_id: request.property_id,
                         count: chunk_count,
@@ -142,13 +149,13 @@ impl P2pConnection {
     /// if the response is malformed or identifies a different property range.
     pub async fn write_property_value(
         &mut self,
-        request: crate::protocol::management::PropertyValueWrite,
+        request: PropertyValueWrite,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::PropertyValueResponse> {
+    ) -> Result<PropertyValueResponse> {
         let response = self
             .request(request.encode()?, [0x03, 0xD6], timeout)
             .await?;
-        let response = crate::protocol::management::PropertyValueResponse::decode(&response)?;
+        let response = PropertyValueResponse::decode(&response)?;
         if response.object_index != request.object_index
             || response.property_id != request.property_id
             || response.start_index != request.start_index
@@ -180,7 +187,7 @@ impl P2pConnection {
         let value = u8::from(enabled == ProgrammingMode::Enabled);
         let response = self
             .write_property_value(
-                crate::protocol::management::PropertyValueWrite {
+                PropertyValueWrite {
                     object_index: 0,
                     property_id: 54,
                     count: 1,
@@ -219,7 +226,7 @@ impl P2pConnection {
     /// [`ProtocolError::InvalidFrame`] if the returned bytes differ from `expected`.
     pub async fn verify_property_values(
         &mut self,
-        request: crate::protocol::management::PropertyValueRead,
+        request: PropertyValueRead,
         expected: &[u8],
         max_apdu_length: usize,
         timeout: Duration,
@@ -249,7 +256,7 @@ impl P2pConnection {
     /// [`Self::write_property_value`].
     pub async fn write_property_values(
         &mut self,
-        request: crate::protocol::management::PropertyValueWrite,
+        request: PropertyValueWrite,
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
@@ -293,7 +300,7 @@ impl P2pConnection {
             let chunk_size = usize::from(chunk_count) * element_size;
             let response = self
                 .write_property_value(
-                    crate::protocol::management::PropertyValueWrite {
+                    PropertyValueWrite {
                         object_index: request.object_index,
                         property_id: request.property_id,
                         count: chunk_count,
@@ -328,13 +335,13 @@ impl P2pConnection {
     /// if the response is malformed or has a different address.
     pub async fn read_memory(
         &mut self,
-        request: crate::protocol::management::MemoryRead,
+        request: MemoryRead,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::MemoryResponse> {
+    ) -> Result<MemoryResponse> {
         let response = self
             .request(request.encode()?, [0x02, 0x40], timeout)
             .await?;
-        let response = crate::protocol::management::MemoryResponse::decode(&response)?;
+        let response = MemoryResponse::decode(&response)?;
         if response.address != request.address {
             return Err(ProtocolError::InvalidFrame {
                 details: "MemoryResponse address does not match the request".to_owned(),
@@ -352,10 +359,7 @@ impl P2pConnection {
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, data length,
     /// or address range, or an error from encoding or sending the request.
-    pub async fn write_memory(
-        &mut self,
-        request: crate::protocol::management::MemoryWrite,
-    ) -> Result<()> {
+    pub async fn write_memory(&mut self, request: MemoryWrite) -> Result<()> {
         if request.count == 0
             || request.data.len() != usize::from(request.count)
             || request.data.len() > 0x1_0000 - usize::from(request.address)
@@ -387,7 +391,7 @@ impl P2pConnection {
     ) -> Result<()> {
         let response = self
             .read_memory(
-                crate::protocol::management::MemoryRead {
+                MemoryRead {
                     address: 0x0060,
                     count: 1,
                 },
@@ -405,7 +409,7 @@ impl P2pConnection {
             return Ok(());
         }
         let value = current ^ 0x81;
-        self.write_memory(crate::protocol::management::MemoryWrite {
+        self.write_memory(MemoryWrite {
             address: 0x0060,
             count: 1,
             data: vec![value],
@@ -414,7 +418,7 @@ impl P2pConnection {
         if verify == WriteVerification::Verify {
             let response = self
                 .read_memory(
-                    crate::protocol::management::MemoryRead {
+                    MemoryRead {
                         address: 0x0060,
                         count: 1,
                     },
@@ -439,13 +443,13 @@ impl P2pConnection {
     /// if the response is malformed or has a different address.
     pub async fn read_user_memory(
         &mut self,
-        request: crate::protocol::management::UserMemoryRead,
+        request: UserMemoryRead,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::UserMemoryResponse> {
+    ) -> Result<UserMemoryResponse> {
         let response = self
             .request(request.encode()?, [0x02, 0xC1], timeout)
             .await?;
-        let response = crate::protocol::management::UserMemoryResponse::decode(&response)?;
+        let response = UserMemoryResponse::decode(&response)?;
         if response.address != request.address {
             return Err(ProtocolError::InvalidFrame {
                 details: "UserMemoryResponse address does not match the request".to_owned(),
@@ -463,10 +467,7 @@ impl P2pConnection {
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, data length,
     /// or address range, or an error from encoding or sending the request.
-    pub async fn write_user_memory(
-        &mut self,
-        request: crate::protocol::management::UserMemoryWrite,
-    ) -> Result<()> {
+    pub async fn write_user_memory(&mut self, request: UserMemoryWrite) -> Result<()> {
         if request.count == 0
             || request.data.len() != usize::from(request.count)
             || request.address > 0x0F_FFFF
@@ -508,7 +509,7 @@ impl P2pConnection {
             let chunk_count = (count - data.len()).min(chunk_limit);
             let response = self
                 .read_memory(
-                    crate::protocol::management::MemoryRead {
+                    MemoryRead {
                         address: current_address as u16,
                         count: chunk_count as u8,
                     },
@@ -562,7 +563,7 @@ impl P2pConnection {
             let chunk_count = (count - data.len()).min(chunk_limit);
             let response = self
                 .read_user_memory(
-                    crate::protocol::management::UserMemoryRead {
+                    UserMemoryRead {
                         address: current_address,
                         count: chunk_count as u8,
                     },
@@ -610,7 +611,7 @@ impl P2pConnection {
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];
             let current_address = usize::from(address) + offset;
-            self.write_memory(crate::protocol::management::MemoryWrite {
+            self.write_memory(MemoryWrite {
                 address: current_address as u16,
                 count: chunk.len() as u8,
                 data: chunk.to_vec(),
@@ -668,7 +669,7 @@ impl P2pConnection {
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];
             let current_address = address + offset as u32;
-            self.write_user_memory(crate::protocol::management::UserMemoryWrite {
+            self.write_user_memory(UserMemoryWrite {
                 address: current_address,
                 count: chunk.len() as u8,
                 data: chunk.to_vec(),
@@ -698,13 +699,13 @@ impl P2pConnection {
     /// is malformed or does not identify the requested object and property.
     pub async fn read_property_description(
         &mut self,
-        request: crate::protocol::management::PropertyDescriptionRead,
+        request: PropertyDescriptionRead,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::PropertyDescriptionResponse> {
+    ) -> Result<PropertyDescriptionResponse> {
         let response = self
             .request(request.encode(), [0x03, 0xD9], timeout)
             .await?;
-        let response = crate::protocol::management::PropertyDescriptionResponse::decode(&response)?;
+        let response = PropertyDescriptionResponse::decode(&response)?;
         if response.object_index != request.object_index
             || (request.property_id != 0 && response.property_id != request.property_id)
             || response.property_index != request.property_index
@@ -722,19 +723,11 @@ impl P2pConnection {
     /// # Errors
     ///
     /// Returns a request error or an error decoding the authorization response.
-    pub async fn authorize(
-        &mut self,
-        key: u32,
-        timeout: Duration,
-    ) -> Result<crate::protocol::management::AuthorizeResponse> {
+    pub async fn authorize(&mut self, key: u32, timeout: Duration) -> Result<AuthorizeResponse> {
         let response = self
-            .request(
-                crate::protocol::management::AuthorizeRequest { key }.encode(),
-                [0x03, 0xD2],
-                timeout,
-            )
+            .request(AuthorizeRequest { key }.encode(), [0x03, 0xD2], timeout)
             .await?;
-        crate::protocol::management::AuthorizeResponse::decode(&response)
+        AuthorizeResponse::decode(&response)
     }
 
     /// Try free access and the configured key, returning the better access level.
@@ -744,7 +737,7 @@ impl P2pConnection {
     /// Returns an error if either call to [`Self::authorize`] fails.
     pub async fn authorize_best(&mut self, client_key: u32, timeout: Duration) -> Result<u8> {
         let free_level = self
-            .authorize(crate::protocol::management::FREE_ACCESS_KEY, timeout)
+            .authorize(management::FREE_ACCESS_KEY, timeout)
             .await?
             .level;
         let client_level = self.authorize(client_key, timeout).await?.level;
@@ -762,7 +755,7 @@ impl P2pConnection {
         &mut self,
         descriptor: u8,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::DeviceDescriptorResponse> {
+    ) -> Result<DeviceDescriptorResponse> {
         if descriptor > 0x3F {
             return Err(ProtocolError::InvalidFrame {
                 details: format!("Device descriptor type {descriptor} exceeds six bits"),
@@ -771,12 +764,12 @@ impl P2pConnection {
         }
         let response = self
             .request(
-                crate::protocol::management::DeviceDescriptorRead { descriptor }.encode(),
+                DeviceDescriptorRead { descriptor }.encode(),
                 [0x03, 0x40],
                 timeout,
             )
             .await?;
-        let response = crate::protocol::management::DeviceDescriptorResponse::decode(&response)?;
+        let response = DeviceDescriptorResponse::decode(&response)?;
         if response.descriptor != descriptor {
             return Err(ProtocolError::InvalidFrame {
                 details: "DeviceDescriptorResponse type does not match the request".to_owned(),
@@ -878,7 +871,7 @@ impl P2pConnection {
         erase_code: u8,
         channel_number: u8,
         timeout: Duration,
-    ) -> Result<crate::protocol::management::RestartMasterResetResponse> {
+    ) -> Result<RestartMasterResetResponse> {
         if !(1..=8).contains(&erase_code) {
             return Err(ProtocolError::InvalidFrame {
                 details: format!("Master Reset erase code {erase_code} is not defined"),
@@ -887,7 +880,7 @@ impl P2pConnection {
         }
         let response = self
             .request(
-                crate::protocol::management::RestartMasterReset {
+                RestartMasterReset {
                     erase_code,
                     channel_number,
                 }
@@ -896,7 +889,7 @@ impl P2pConnection {
                 timeout,
             )
             .await?;
-        let response = crate::protocol::management::RestartMasterResetResponse::decode(&response)?;
+        let response = RestartMasterResetResponse::decode(&response)?;
         if response.error_code != 0 {
             return Err(ProtocolError::InvalidFrame {
                 details: format!(
@@ -923,7 +916,7 @@ impl P2pConnection {
         for object_index in 0..=u8::MAX {
             let first_property = self
                 .read_property_description(
-                    crate::protocol::management::PropertyDescriptionRead {
+                    PropertyDescriptionRead {
                         object_index,
                         property_id: 0,
                         property_index: 0,
@@ -937,7 +930,7 @@ impl P2pConnection {
 
             let object_type = self
                 .read_property_values(
-                    crate::protocol::management::PropertyValueRead {
+                    PropertyValueRead {
                         object_index,
                         property_id: 1,
                         count: 1,
@@ -961,7 +954,7 @@ impl P2pConnection {
             for property_index in 0..=u8::MAX {
                 let property = self
                     .read_property_description(
-                        crate::protocol::management::PropertyDescriptionRead {
+                        PropertyDescriptionRead {
                             object_index,
                             property_id: 0,
                             property_index,
