@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fallible version, RF mode, and generic datapoint constructors now use `try_new`.
+
 - Fallible structured datapoint constructors now use `try_new`.
 
 - Fallible numeric and heating/cooling mode datapoint constructors now use

@@ -139,7 +139,7 @@ impl DPTRFModeInfo {
     /// # Errors
     ///
     /// Returns an error if `asynchronous` is false.
-    pub fn new(value: RFModeInfo) -> Result<Self> {
+    pub fn try_new(value: RFModeInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -169,7 +169,7 @@ impl DptValue for DPTRFModeInfo {
 }
 impl WriteValue<DPTRFModeInfo> for RFModeInfo {
     fn resolve(self, _: DptType) -> Result<DPTRFModeInfo> {
-        DPTRFModeInfo::new(self)
+        DPTRFModeInfo::try_new(self)
     }
 }
 status!(GeneralStatus,DPTStatusGen,1,"21.001","general_status",out_of_service:0,fault:1,overridden:2,in_alarm:3,alarm_un_ack:4);

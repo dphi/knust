@@ -134,7 +134,7 @@ fn rf_mode_info_decodes_invalid_received_flag_but_rejects_writes() {
         if raw & 1 == 0 {
             assert!(typed.encode().is_err());
             assert!(registry.encode("21.1000", &typed).is_err());
-            assert!(DPTRFModeInfo::new(value).is_err());
+            assert!(DPTRFModeInfo::try_new(value).is_err());
             assert!(dpt.encode(&payload).is_err());
             assert!(dpt.parse(&view.formatted(dpt)).is_err());
             assert!(

@@ -623,7 +623,7 @@ fn test_power_encode_decode() {
 #[test]
 fn test_dpt_wrapper() {
     let switch = Switch::new(true);
-    let dpt_switch = Dpt::new(switch.clone()).unwrap();
+    let dpt_switch = Dpt::try_new(switch.clone()).unwrap();
 
     assert_eq!(dpt_switch.value(), &switch);
 

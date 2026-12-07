@@ -19,7 +19,7 @@ fn version_wire_vectors_and_sentinel() {
             version_number,
             revision_number,
         };
-        let typed = DPTVersion::new(value).unwrap();
+        let typed = DPTVersion::try_new(value).unwrap();
         assert_eq!(typed.as_bytes(), raw);
         assert_eq!(typed.value(), value);
         assert_eq!(
@@ -36,7 +36,9 @@ fn version_wire_vectors_and_sentinel() {
         assert_eq!(value.is_invalid(), raw == [0xff, 0xff]);
     }
     assert_eq!(
-        DPTVersion::new(KnxVersion::invalid()).unwrap().as_bytes(),
+        DPTVersion::try_new(KnxVersion::invalid())
+            .unwrap()
+            .as_bytes(),
         [0xff, 0xff]
     );
 }
@@ -87,7 +89,7 @@ fn version_rejects_malformed_values_and_registers_typed_writes() {
             revision_number: 255,
         },
     ] {
-        assert!(DPTVersion::new(value).is_err());
+        assert!(DPTVersion::try_new(value).is_err());
         assert!(
             DptType::Version
                 .encode(&DptPayload::Version(value))

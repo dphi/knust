@@ -101,7 +101,7 @@ impl Version {
     /// # Errors
     ///
     /// Returns an error for components outside their 5/5/6-bit ranges.
-    pub fn new(value: KnxVersion) -> Result<Self> {
+    pub fn try_new(value: KnxVersion) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
 
@@ -139,7 +139,7 @@ impl DptValue for Version {
 
 impl WriteValue<Version> for KnxVersion {
     fn resolve(self, _dpt: super::DptType) -> Result<Version> {
-        Version::new(self)
+        Version::try_new(self)
     }
 }
 

@@ -254,7 +254,7 @@ impl<T: DptValue> Dpt<T> {
     /// # Errors
     ///
     /// Returns an error if `value.validate()` fails.
-    pub fn new(value: T) -> Result<Self> {
+    pub fn try_new(value: T) -> Result<Self> {
         value.validate()?;
         Ok(Self { value })
     }
@@ -282,9 +282,9 @@ impl<T: DptValue> Dpt<T> {
     ///
     /// # Errors
     ///
-    /// Returns the same errors as [`DptValue::decode`] and [`Self::new`].
+    /// Returns the same errors as [`DptValue::decode`] and [`Self::try_new`].
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         let value = T::decode(bytes)?;
-        Self::new(value)
+        Self::try_new(value)
     }
 }
