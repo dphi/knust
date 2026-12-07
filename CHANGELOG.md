@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Checked datapoint aliases expose only `try_new` for fallible construction.
+
 - Fallible version, RF mode, and generic datapoint constructors now use `try_new`.
 
 - Fallible structured datapoint constructors now use `try_new`.
@@ -42,9 +44,9 @@ All notable changes to this project are documented in this file.
   repeated addresses with different DPTs are rejected before registration.
 - `ColorXYY::new_with_validity` and `TariffActiveEnergy::new_with_validity`
   take named validity records instead of adjacent boolean arguments.
-- `SceneControl::new` takes `SceneCommand::Activate` or `SceneCommand::Learn`;
+- `SceneControl::try_new` takes `SceneCommand::Activate` or `SceneCommand::Learn`;
   use `scene_number()` and `command()` to inspect a value.
-- `ControlDimming::new` and `ControlBlinds::new` take a `DimmingDirection`
+- `ControlDimming::try_new` and `ControlBlinds::try_new` take a `DimmingDirection`
   and `BlindsDirection` respectively instead of a boolean direction bit.
 - `BinaryControl` and DPT 2 aliases use `ControlBit::Active` or
   `ControlBit::Inactive` for the control bit instead of a boolean. DPT 2

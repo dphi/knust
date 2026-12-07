@@ -78,7 +78,7 @@ fn bounded_alias_writes_report_invalid_values() {
     assert!(Telegram::group_write_value::<DPTHVACMode>(address, 5u8).is_err());
     assert!(Telegram::group_write_value::<DPTHVACMode>(address, 4u8).is_ok());
     assert!(DPTHVACContrMode::try_new(18).is_err());
-    assert!(DPTHVACContrMode::new(18).is_err());
+    assert!(DPTHVACContrMode::try_new(18).is_err());
     assert!(DPTHVACContrMode::try_from(18u8).is_err());
     assert_eq!(
         DPTHVACContrMode::try_from(20u8)

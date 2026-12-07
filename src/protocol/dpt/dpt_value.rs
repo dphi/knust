@@ -81,15 +81,7 @@ macro_rules! dpt_alias {
                 .expect("infallible DPT alias base must accept every input"))
         }
     };
-    (@constructor $base:ty, checked) => {
-        /// Creates a value from the underlying representation.
-        ///
-        /// # Errors
-        /// Returns an error if the value is outside the datapoint type's range.
-        pub fn new(value: <$base as $crate::protocol::dpt::DptInnerType>::InnerType) -> $crate::error::Result<Self> {
-            Self::try_new(value)
-        }
-    };
+    (@constructor $base:ty, checked) => {};
     (@conversion $name:ident, $base:ty) => {
         impl From<<$base as $crate::protocol::dpt::DptInnerType>::InnerType> for $name {
             fn from(value: <$base as $crate::protocol::dpt::DptInnerType>::InnerType) -> Self {
