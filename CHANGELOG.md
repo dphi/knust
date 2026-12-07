@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `TransportKind` is non-exhaustive so new transport kinds can be added.
+
 - Create receive limiters with `ReceiveLimiterChannel::new`, which returns
   named `limiter` and `receiver` fields.
 
