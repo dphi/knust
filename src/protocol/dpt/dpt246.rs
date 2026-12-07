@@ -83,7 +83,7 @@ impl DPTBatteryInfo {
     /// # Errors
     ///
     /// Returns an error if the charge level is the reserved value 255.
-    pub fn new(value: BatteryInfo) -> Result<Self> {
+    pub fn try_new(value: BatteryInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -110,7 +110,7 @@ impl DptValue for DPTBatteryInfo {
 }
 impl WriteValue<DPTBatteryInfo> for BatteryInfo {
     fn resolve(self, _: DptType) -> Result<DPTBatteryInfo> {
-        DPTBatteryInfo::new(self)
+        DPTBatteryInfo::try_new(self)
     }
 }
 

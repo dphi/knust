@@ -40,7 +40,7 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
                 );
                 let canonical = [first, 0x50, methods & 0xfc, 1, 0xfe, 255];
                 assert_eq!(
-                    DPTConverterTestResult::new(value).unwrap().as_bytes(),
+                    DPTConverterTestResult::try_new(value).unwrap().as_bytes(),
                     canonical
                 );
                 assert_eq!(
@@ -63,7 +63,10 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
         partial_duration_test_charge_level: Some(254),
     };
     let raw = [0x12, 0x30, 0x60, 0, 42, 254];
-    assert_eq!(DPTConverterTestResult::new(value).unwrap().as_bytes(), raw);
+    assert_eq!(
+        DPTConverterTestResult::try_new(value).unwrap().as_bytes(),
+        raw
+    );
     assert_eq!(
         Telegram::group_write_value::<DPTConverterTestResult>(
             RawGroupAddress::try_from_raw(1).unwrap(),
@@ -75,14 +78,14 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
     );
     assert!(registry.decode("245.600", &raw).is_ok());
     assert!(
-        DPTConverterTestResult::new(ConverterTestResult {
+        DPTConverterTestResult::try_new(ConverterTestResult {
             duration_test_discharge_time: 511,
             ..value
         })
         .is_err()
     );
     assert!(
-        DPTConverterTestResult::new(ConverterTestResult {
+        DPTConverterTestResult::try_new(ConverterTestResult {
             partial_duration_test_charge_level: Some(255),
             ..value
         })

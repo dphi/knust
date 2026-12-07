@@ -139,7 +139,7 @@ macro_rules! forecast {
             ///
             /// Returns an error if the delay is zero, the probability exceeds 100, the minimum exceeds the
             /// maximum, or a bound cannot be represented by the underlying datapoint.
-            pub fn new(value: Forecast) -> Result<Self> {
+            pub fn try_new(value: Forecast) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }
             #[must_use]
@@ -168,7 +168,7 @@ macro_rules! forecast {
         }
         impl WriteValue<$name> for Forecast {
             fn resolve(self, _: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
     };

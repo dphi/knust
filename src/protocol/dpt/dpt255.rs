@@ -58,7 +58,7 @@ impl DPTGeographicalLocation {
     ///
     /// Returns an error if longitude is outside -180..=180 or latitude is outside -90..=90.
     /// Non-finite values are rejected.
-    pub fn new(value: GeographicalLocation) -> Result<Self> {
+    pub fn try_new(value: GeographicalLocation) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -91,7 +91,7 @@ impl DptValue for DPTGeographicalLocation {
 }
 impl WriteValue<DPTGeographicalLocation> for GeographicalLocation {
     fn resolve(self, _: DptType) -> Result<DPTGeographicalLocation> {
-        DPTGeographicalLocation::new(self)
+        DPTGeographicalLocation::try_new(self)
     }
 }
 

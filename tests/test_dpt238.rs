@@ -23,8 +23,8 @@ fn scene_configuration_and_dali_diagnostics_round_trip_all_octets() {
         };
         assert_eq!(DPTSceneConfig::decode(&raw).unwrap().value(), scene);
         assert_eq!(DPTDALIDiagnostics::decode(&raw).unwrap().value(), dali);
-        assert_eq!(DPTSceneConfig::new(scene).unwrap().as_bytes(), raw);
-        assert_eq!(DPTDALIDiagnostics::new(dali).unwrap().as_bytes(), raw);
+        assert_eq!(DPTSceneConfig::try_new(scene).unwrap().as_bytes(), raw);
+        assert_eq!(DPTDALIDiagnostics::try_new(dali).unwrap().as_bytes(), raw);
         for (dpt, payload, number) in [
             (
                 DptType::SceneConfig,
@@ -58,7 +58,7 @@ fn scene_configuration_and_dali_diagnostics_round_trip_all_octets() {
         );
     }
     assert!(
-        DPTSceneConfig::new(SceneConfig {
+        DPTSceneConfig::try_new(SceneConfig {
             scene_number: 0,
             scene_active: true,
             storage_enabled: true
@@ -66,7 +66,7 @@ fn scene_configuration_and_dali_diagnostics_round_trip_all_octets() {
         .is_err()
     );
     assert!(
-        DPTDALIDiagnostics::new(DALIDiagnostics {
+        DPTDALIDiagnostics::try_new(DALIDiagnostics {
             address: 64,
             lamp_failure: false,
             ballast_failure: false

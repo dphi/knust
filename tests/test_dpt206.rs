@@ -48,7 +48,7 @@ fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
         mode: Some(4),
         delay_time: Some(12),
     };
-    let typed = DPTHVACModeNext::new(value).unwrap();
+    let typed = DPTHVACModeNext::try_new(value).unwrap();
     assert_eq!(typed.as_bytes(), [0, 12, 4]);
     assert_eq!(
         DPTHVACModeNext::decode(typed.as_bytes()).unwrap().value(),
@@ -64,7 +64,7 @@ fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
         typed.as_bytes()
     );
     assert!(
-        DPTHVACModeNext::new(ModeNext {
+        DPTHVACModeNext::try_new(ModeNext {
             mode: Some(0),
             delay_time: None
         })

@@ -43,7 +43,10 @@ fn battery_info_decodes_unknown_levels_and_reserved_flags() {
         let view = DptType::BatteryInfo.decode_ref(&bytes).unwrap();
         assert_eq!(DptPayload::from(view), DptPayload::BatteryInfo(value));
         let canonical = [bytes[0] & 7, bytes[1]];
-        assert_eq!(DPTBatteryInfo::new(value).unwrap().as_bytes(), canonical);
+        assert_eq!(
+            DPTBatteryInfo::try_new(value).unwrap().as_bytes(),
+            canonical
+        );
         assert_eq!(
             DptType::BatteryInfo.parse(&value.to_string()).unwrap(),
             canonical
@@ -65,7 +68,7 @@ fn battery_info_decodes_unknown_levels_and_reserved_flags() {
         [2, 255]
     );
     assert!(
-        DPTBatteryInfo::new(BatteryInfo {
+        DPTBatteryInfo::try_new(BatteryInfo {
             charge_level: Some(255),
             ..value
         })

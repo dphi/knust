@@ -68,7 +68,7 @@ impl DPTPrioritisedModeControl {
     /// # Errors
     ///
     /// Returns an error if the priority exceeds 7 or the mode exceeds 15.
-    pub fn new(value: PrioritisedModeControl) -> Result<Self> {
+    pub fn try_new(value: PrioritisedModeControl) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
     #[must_use]
@@ -102,7 +102,7 @@ impl DptValue for DPTPrioritisedModeControl {
 }
 impl WriteValue<DPTPrioritisedModeControl> for PrioritisedModeControl {
     fn resolve(self, _: DptType) -> Result<DPTPrioritisedModeControl> {
-        DPTPrioritisedModeControl::new(self)
+        DPTPrioritisedModeControl::try_new(self)
     }
 }
 

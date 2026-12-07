@@ -113,7 +113,7 @@ impl DPTColorXYYTransition {
     ///
     /// Returns an error if the fade time is outside 0..=6553.5 or a specified color coordinate
     /// is outside 0..=1. Non-finite values are rejected.
-    pub fn new(value: XYYColorTransition) -> Result<Self> {
+    pub fn try_new(value: XYYColorTransition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -140,7 +140,7 @@ impl DptValue for DPTColorXYYTransition {
 }
 impl WriteValue<DPTColorXYYTransition> for XYYColorTransition {
     fn resolve(self, _: DptType) -> Result<DPTColorXYYTransition> {
-        DPTColorXYYTransition::new(self)
+        DPTColorXYYTransition::try_new(self)
     }
 }
 

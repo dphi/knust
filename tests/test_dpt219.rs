@@ -30,7 +30,7 @@ fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
                     DptPayload::AlarmInfo(value)
                 );
                 assert_eq!(
-                    DPTAlarmInfo::new(value).unwrap().as_bytes(),
+                    DPTAlarmInfo::try_new(value).unwrap().as_bytes(),
                     [7, priority, area, 42, 15, 7]
                 );
                 assert_eq!(
@@ -54,7 +54,7 @@ fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
         locked: true,
     };
     assert_eq!(
-        DPTAlarmInfo::new(value).unwrap().as_bytes(),
+        DPTAlarmInfo::try_new(value).unwrap().as_bytes(),
         [1, 3, 10, 255, 1, 5]
     );
     assert_eq!(

@@ -24,7 +24,7 @@ fn blind_positions_use_independent_validity_bits() {
                 height_position: (mask & 1 != 0).then_some(percent),
                 slats_position: (mask & 2 != 0).then_some(100 - percent),
             };
-            let typed = DPTCombinedPosition::new(value).unwrap();
+            let typed = DPTCombinedPosition::try_new(value).unwrap();
             assert_eq!(typed.as_bytes()[2], mask);
             assert_eq!(
                 DPTCombinedPosition::decode(typed.as_bytes())
@@ -62,7 +62,7 @@ fn blind_positions_use_independent_validity_bits() {
         height_position: Some(101),
         slats_position: None,
     };
-    assert!(DPTCombinedPosition::new(invalid).is_err());
+    assert!(DPTCombinedPosition::try_new(invalid).is_err());
     assert!(
         Telegram::group_write_value::<DPTCombinedPosition>(
             RawGroupAddress::try_from_raw(1).unwrap(),

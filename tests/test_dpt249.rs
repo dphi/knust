@@ -36,7 +36,7 @@ fn color_temperature_transition_tracks_validity_and_rounding() {
             DptPayload::from(view),
             DptPayload::ColorTemperatureTransition(value)
         );
-        let canonical = DPTColorTemperatureTransition::new(value).unwrap();
+        let canonical = DPTColorTemperatureTransition::try_new(value).unwrap();
         assert_eq!(canonical.as_bytes()[5], flags & 7);
         assert_eq!(
             DptType::ColorTemperatureTransition
@@ -51,7 +51,7 @@ fn color_temperature_transition_tracks_validity_and_rounding() {
         brightness: Some(255),
     };
     assert_eq!(
-        DPTColorTemperatureTransition::new(value)
+        DPTColorTemperatureTransition::try_new(value)
             .unwrap()
             .as_bytes(),
         [0, 2, 255, 255, 255, 7]
@@ -67,7 +67,7 @@ fn color_temperature_transition_tracks_validity_and_rounding() {
     );
     for fade in [-1.0, 6553.6, f64::NAN, f64::INFINITY] {
         assert!(
-            DPTColorTemperatureTransition::new(ColorTemperatureTransition {
+            DPTColorTemperatureTransition::try_new(ColorTemperatureTransition {
                 fade_time: Some(fade),
                 ..value
             })

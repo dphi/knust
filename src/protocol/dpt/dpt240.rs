@@ -70,7 +70,7 @@ impl DPTCombinedPosition {
     /// # Errors
     ///
     /// Returns an error if a specified height or slats position exceeds 100 percent.
-    pub fn new(value: CombinedPosition) -> Result<Self> {
+    pub fn try_new(value: CombinedPosition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -97,7 +97,7 @@ impl DptValue for DPTCombinedPosition {
 }
 impl WriteValue<DPTCombinedPosition> for CombinedPosition {
     fn resolve(self, _: DptType) -> Result<DPTCombinedPosition> {
-        DPTCombinedPosition::new(self)
+        DPTCombinedPosition::try_new(self)
     }
 }
 

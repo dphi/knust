@@ -85,7 +85,7 @@ impl DPTDALIControlGearDiagnostic {
     /// # Errors
     ///
     /// Returns an error if the DALI address exceeds 15 for a group or 63 for a device.
-    pub fn new(value: DALIControlGearDiagnostic) -> Result<Self> {
+    pub fn try_new(value: DALIControlGearDiagnostic) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -118,7 +118,7 @@ impl DptValue for DPTDALIControlGearDiagnostic {
 }
 impl WriteValue<DPTDALIControlGearDiagnostic> for DALIControlGearDiagnostic {
     fn resolve(self, _: DptType) -> Result<DPTDALIControlGearDiagnostic> {
-        DPTDALIControlGearDiagnostic::new(self)
+        DPTDALIControlGearDiagnostic::try_new(self)
     }
 }
 

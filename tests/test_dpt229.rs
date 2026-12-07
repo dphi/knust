@@ -31,7 +31,10 @@ fn metering_values_validate_unit_codes_and_status_flags() {
                 assert_eq!(value.counter_value, i32::MIN + 1);
                 assert_eq!(value.fault, flags & 2 != 0);
                 let canonical = [0x80, 0, 0, 1, code, flags & 31];
-                assert_eq!(DPTMeteringValue::new(value).unwrap().as_bytes(), canonical);
+                assert_eq!(
+                    DPTMeteringValue::try_new(value).unwrap().as_bytes(),
+                    canonical
+                );
                 assert_eq!(
                     DptPayload::from(view.unwrap()),
                     DptPayload::MeteringValue(value)
@@ -55,7 +58,7 @@ fn metering_values_validate_unit_codes_and_status_flags() {
         alarm_un_ack: false,
     };
     assert_eq!(
-        DPTMeteringValue::new(value).unwrap().as_bytes(),
+        DPTMeteringValue::try_new(value).unwrap().as_bytes(),
         [0, 0, 0, 123, 0, 0]
     );
     assert_eq!(
@@ -68,7 +71,7 @@ fn metering_values_validate_unit_codes_and_status_flags() {
         [0, 0, 0, 123, 0, 0]
     );
     assert!(
-        DPTMeteringValue::new(MeteringValue {
+        DPTMeteringValue::try_new(MeteringValue {
             exponent: 7,
             ..value
         })

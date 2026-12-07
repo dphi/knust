@@ -21,7 +21,7 @@ fn access_data_encodes_decimal_digits_and_validates() {
                 encrypted: flags & 16 != 0,
                 index: flags & 15,
             };
-            let typed = DPTAccessData::new(value).unwrap();
+            let typed = DPTAccessData::try_new(value).unwrap();
             let raw = typed.as_bytes();
             assert_eq!(raw[3], flags);
             assert_eq!(DPTAccessData::decode(raw).unwrap().value(), value);
@@ -40,15 +40,15 @@ fn access_data_encodes_decimal_digits_and_validates() {
         index: 3,
     };
     assert_eq!(
-        DPTAccessData::new(value).unwrap().as_bytes(),
+        DPTAccessData::try_new(value).unwrap().as_bytes(),
         [0x12, 0x34, 0x56, 0xa3]
     );
     assert!(!format!("{value:?}").contains("123456"));
-    assert!(!format!("{:?}", DPTAccessData::new(value).unwrap()).contains("123456"));
+    assert!(!format!("{:?}", DPTAccessData::try_new(value).unwrap()).contains("123456"));
     assert!(DPTAccessData::decode(&[0xfa, 0, 0, 0]).is_err());
     assert!(DptType::AccessData.decode_ref(&[0, 0x0a, 0, 0]).is_err());
     assert!(
-        DPTAccessData::new(AccessData {
+        DPTAccessData::try_new(AccessData {
             access_code: 1_000_000,
             ..value
         })

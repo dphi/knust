@@ -127,7 +127,7 @@ impl DPTAlarmInfo {
     /// # Errors
     ///
     /// Returns an error if the alarm priority or application area is not a defined value.
-    pub fn new(value: AlarmInfo) -> Result<Self> {
+    pub fn try_new(value: AlarmInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -160,7 +160,7 @@ impl DptValue for DPTAlarmInfo {
 }
 impl WriteValue<DPTAlarmInfo> for AlarmInfo {
     fn resolve(self, _: DptType) -> Result<DPTAlarmInfo> {
-        DPTAlarmInfo::new(self)
+        DPTAlarmInfo::try_new(self)
     }
 }
 

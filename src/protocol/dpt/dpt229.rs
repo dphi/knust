@@ -170,7 +170,7 @@ impl DPTMeteringValue {
     /// # Errors
     ///
     /// Returns an error if the unit and exponent do not correspond to a defined metering code.
-    pub fn new(value: MeteringValue) -> Result<Self> {
+    pub fn try_new(value: MeteringValue) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -203,7 +203,7 @@ impl DptValue for DPTMeteringValue {
 }
 impl WriteValue<DPTMeteringValue> for MeteringValue {
     fn resolve(self, _: DptType) -> Result<DPTMeteringValue> {
-        DPTMeteringValue::new(self)
+        DPTMeteringValue::try_new(self)
     }
 }
 

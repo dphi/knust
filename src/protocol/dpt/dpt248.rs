@@ -149,7 +149,7 @@ impl DPTConverterInfoFix {
     ///
     /// Returns an error if the information-validity code exceeds 2 or an emergency level is the
     /// reserved value 255.
-    pub fn new(value: ConverterInfoFix) -> Result<Self> {
+    pub fn try_new(value: ConverterInfoFix) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -182,7 +182,7 @@ impl DptValue for DPTConverterInfoFix {
 }
 impl WriteValue<DPTConverterInfoFix> for ConverterInfoFix {
     fn resolve(self, _: DptType) -> Result<DPTConverterInfoFix> {
-        DPTConverterInfoFix::new(self)
+        DPTConverterInfoFix::try_new(self)
     }
 }
 

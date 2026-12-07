@@ -123,7 +123,7 @@ impl DPTConverterTestResult {
     ///
     /// Returns an error if a test result exceeds 5, a start method exceeds 2, the discharge time
     /// exceeds 510, or the charge level is the reserved value 255.
-    pub fn new(value: ConverterTestResult) -> Result<Self> {
+    pub fn try_new(value: ConverterTestResult) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -156,7 +156,7 @@ impl DptValue for DPTConverterTestResult {
 }
 impl WriteValue<DPTConverterTestResult> for ConverterTestResult {
     fn resolve(self, _: DptType) -> Result<DPTConverterTestResult> {
-        DPTConverterTestResult::new(self)
+        DPTConverterTestResult::try_new(self)
     }
 }
 

@@ -37,7 +37,7 @@ fn converter_status_validates_enums_and_ignores_reserved_bits() {
             );
             let canonical = [bytes[0] & 0xf3, bytes[1]];
             assert_eq!(
-                DPTConverterStatus::new(value).unwrap().as_bytes(),
+                DPTConverterStatus::try_new(value).unwrap().as_bytes(),
                 canonical
             );
             assert_eq!(
@@ -56,7 +56,7 @@ fn converter_status_validates_enums_and_ignores_reserved_bits() {
         failure: 2,
     };
     assert_eq!(
-        DPTConverterStatus::new(value).unwrap().as_bytes(),
+        DPTConverterStatus::try_new(value).unwrap().as_bytes(),
         [0x51, 0x92]
     );
     assert_eq!(
@@ -68,6 +68,6 @@ fn converter_status_validates_enums_and_ignores_reserved_bits() {
         .payload,
         [0x51, 0x92]
     );
-    assert!(DPTConverterStatus::new(ConverterStatus { mode: 10, ..value }).is_err());
+    assert!(DPTConverterStatus::try_new(ConverterStatus { mode: 10, ..value }).is_err());
     assert!(DPTConverterStatus::decode(&[0]).is_err());
 }

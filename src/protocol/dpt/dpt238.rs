@@ -105,7 +105,7 @@ macro_rules! datapoint {
             /// # Errors
             ///
             /// Returns an error if the scene number or DALI address is outside the range for this subtype.
-            pub fn new(value: $value) -> Result<Self> {
+            pub fn try_new(value: $value) -> Result<Self> {
                 Ok(Self([value.encode()?]))
             }
             #[must_use]
@@ -135,7 +135,7 @@ macro_rules! datapoint {
         }
         impl WriteValue<$name> for $value {
             fn resolve(self, _: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
     };

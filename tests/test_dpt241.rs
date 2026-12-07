@@ -34,7 +34,7 @@ fn shutter_status_bits_and_position_validity_round_trip() {
         for (bit, flag) in flags.into_iter().enumerate() {
             assert_eq!(flag, bits & (1 << bit) != 0);
         }
-        let encoded = DPTStatusSAB::new(value).unwrap();
+        let encoded = DPTStatusSAB::try_new(value).unwrap();
         assert_eq!(&encoded.as_bytes()[2..], &(bits & 0xc7ff).to_be_bytes());
         let view = DptType::StatusSAB.decode_ref(&raw).unwrap();
         assert_eq!(DptPayload::from(view), DptPayload::StatusSAB(value));

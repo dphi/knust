@@ -33,7 +33,7 @@ fn fixed_converter_info_validity_levels_and_feature_bits() {
                     DptPayload::from(view.unwrap()),
                     DptPayload::ConverterInfoFix(value)
                 );
-                assert_eq!(DPTConverterInfoFix::new(value).unwrap().as_bytes(), raw);
+                assert_eq!(DPTConverterInfoFix::try_new(value).unwrap().as_bytes(), raw);
                 assert_eq!(
                     DptType::ConverterInfoFix.parse(&value.to_string()).unwrap(),
                     raw
@@ -55,7 +55,7 @@ fn fixed_converter_info_validity_levels_and_feature_bits() {
     );
     assert!(registry.decode("248.600", &raw).is_ok());
     assert!(
-        DPTConverterInfoFix::new(ConverterInfoFix {
+        DPTConverterInfoFix::try_new(ConverterInfoFix {
             emergency_min_level: Some(255),
             ..value
         })

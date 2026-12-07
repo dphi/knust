@@ -96,7 +96,7 @@ impl DPTConverterStatus {
     /// # Errors
     ///
     /// Returns an error if the converter mode exceeds 9 or a test-pending or failure code exceeds 2.
-    pub fn new(value: ConverterStatus) -> Result<Self> {
+    pub fn try_new(value: ConverterStatus) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -129,7 +129,7 @@ impl DptValue for DPTConverterStatus {
 }
 impl WriteValue<DPTConverterStatus> for ConverterStatus {
     fn resolve(self, _: DptType) -> Result<DPTConverterStatus> {
-        DPTConverterStatus::new(self)
+        DPTConverterStatus::try_new(self)
     }
 }
 

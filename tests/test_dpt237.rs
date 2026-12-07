@@ -57,7 +57,7 @@ fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {
         ballast_failure: false,
         converter_error: false,
     };
-    assert!(DPTDALIControlGearDiagnostic::new(invalid).is_err());
+    assert!(DPTDALIControlGearDiagnostic::try_new(invalid).is_err());
     assert!(
         Telegram::group_write_value::<DPTDALIControlGearDiagnostic>(
             RawGroupAddress::try_from_raw(1).unwrap(),

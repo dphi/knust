@@ -30,7 +30,9 @@ fn prioritised_mode_round_trips_every_octet() {
             value
         );
         assert_eq!(
-            DPTPrioritisedModeControl::new(value).unwrap().as_bytes(),
+            DPTPrioritisedModeControl::try_new(value)
+                .unwrap()
+                .as_bytes(),
             raw
         );
         let view = DptType::PrioritisedModeControl.decode_ref(&raw).unwrap();
@@ -54,7 +56,7 @@ fn prioritised_mode_round_trips_every_octet() {
         assert_eq!(telegram.payload, raw);
     }
     assert!(
-        DPTPrioritisedModeControl::new(PrioritisedModeControl {
+        DPTPrioritisedModeControl::try_new(PrioritisedModeControl {
             priority_level: 8,
             mode_level: 0,
             deactivate_priority: false
@@ -62,7 +64,7 @@ fn prioritised_mode_round_trips_every_octet() {
         .is_err()
     );
     assert!(
-        DPTPrioritisedModeControl::new(PrioritisedModeControl {
+        DPTPrioritisedModeControl::try_new(PrioritisedModeControl {
             priority_level: 0,
             mode_level: 16,
             deactivate_priority: false

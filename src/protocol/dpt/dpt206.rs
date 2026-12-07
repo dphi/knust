@@ -76,7 +76,7 @@ macro_rules! mode {
             /// # Errors
             ///
             /// Returns an error if the delay is zero or the mode is invalid for this datapoint subtype.
-            pub fn new(value: ModeNext) -> Result<Self> {
+            pub fn try_new(value: ModeNext) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }
             #[must_use]
@@ -105,7 +105,7 @@ macro_rules! mode {
         }
         impl WriteValue<$name> for ModeNext {
             fn resolve(self, _: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
     };

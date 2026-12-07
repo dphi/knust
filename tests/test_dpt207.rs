@@ -47,7 +47,7 @@ fn actuator_subtypes_validate_percentages_and_masks() {
         stage_1_active: false,
         stage_2_active: true,
     };
-    let typed = DPTStatusBUC::new(value).unwrap();
+    let typed = DPTStatusBUC::try_new(value).unwrap();
     assert_eq!(typed.as_bytes(), [75, 11]);
     assert_eq!(
         DPTStatusBUC::decode(typed.as_bytes()).unwrap().value(),
@@ -63,7 +63,7 @@ fn actuator_subtypes_validate_percentages_and_masks() {
         typed.as_bytes()
     );
     assert!(
-        DPTStatusBUC::new(BurnerControllerStatus {
+        DPTStatusBUC::try_new(BurnerControllerStatus {
             relative_power: Some(101),
             ..value
         })

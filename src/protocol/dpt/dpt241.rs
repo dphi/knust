@@ -133,7 +133,7 @@ impl DPTStatusSAB {
     /// # Errors
     ///
     /// Returns an error if a specified height or slats position exceeds 100 percent.
-    pub fn new(value: StatusSAB) -> Result<Self> {
+    pub fn try_new(value: StatusSAB) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -160,7 +160,7 @@ impl DptValue for DPTStatusSAB {
 }
 impl WriteValue<DPTStatusSAB> for StatusSAB {
     fn resolve(self, _: DptType) -> Result<DPTStatusSAB> {
-        DPTStatusSAB::new(self)
+        DPTStatusSAB::try_new(self)
     }
 }
 

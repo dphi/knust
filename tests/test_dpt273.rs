@@ -58,7 +58,7 @@ fn forecast_validity_sentinels_and_subtype_ranges() {
         maximum_value: Some(1.0),
         minimum_value: Some(2.0),
     };
-    assert!(DPTForecastTemperature::new(invalid).is_err());
+    assert!(DPTForecastTemperature::try_new(invalid).is_err());
     let below_zero = Forecast {
         delay_time: None,
         probability: None,
@@ -81,7 +81,7 @@ fn forecast_validity_sentinels_and_subtype_ranges() {
         maximum_value: Some(10.0),
         minimum_value: Some(10.0),
     };
-    let raw = DPTForecastTemperature::new(value).unwrap();
+    let raw = DPTForecastTemperature::try_new(value).unwrap();
     assert_eq!(
         DPTForecastTemperature::decode(raw.as_bytes())
             .unwrap()

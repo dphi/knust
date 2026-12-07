@@ -30,7 +30,7 @@ fn xyy_transition_validity_rounding_and_bounds() {
             DptPayload::from(view),
             DptPayload::XYYColorTransition(value)
         );
-        let canonical = DPTColorXYYTransition::new(value).unwrap();
+        let canonical = DPTColorXYYTransition::try_new(value).unwrap();
         assert_eq!(canonical.as_bytes()[7], flags & 3);
         assert_eq!(
             DptType::XYYColorTransition
@@ -45,7 +45,7 @@ fn xyy_transition_validity_rounding_and_bounds() {
         brightness: Some(255),
     };
     assert_eq!(
-        DPTColorXYYTransition::new(value).unwrap().as_bytes(),
+        DPTColorXYYTransition::try_new(value).unwrap().as_bytes(),
         [0, 2, 128, 0, 255, 255, 255, 3]
     );
     assert_eq!(
@@ -75,7 +75,7 @@ fn xyy_transition_validity_rounding_and_bounds() {
             ..value
         },
     ] {
-        assert!(DPTColorXYYTransition::new(invalid).is_err());
+        assert!(DPTColorXYYTransition::try_new(invalid).is_err());
     }
     assert!(
         DptType::XYYColorTransition

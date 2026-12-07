@@ -90,7 +90,7 @@ impl DPTColorTemperatureTransition {
     /// # Errors
     ///
     /// Returns an error if the specified fade time is outside 0..=6553.5 or is non-finite.
-    pub fn new(value: ColorTemperatureTransition) -> Result<Self> {
+    pub fn try_new(value: ColorTemperatureTransition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -117,7 +117,7 @@ impl DptValue for DPTColorTemperatureTransition {
 }
 impl WriteValue<DPTColorTemperatureTransition> for ColorTemperatureTransition {
     fn resolve(self, _: DptType) -> Result<DPTColorTemperatureTransition> {
-        DPTColorTemperatureTransition::new(self)
+        DPTColorTemperatureTransition::try_new(self)
     }
 }
 

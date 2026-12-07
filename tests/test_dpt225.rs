@@ -56,11 +56,11 @@ fn scaling_times_validate_writes_but_decode_zero_wire_values() {
         percent: 50,
     };
     assert_eq!(
-        DPTScalingSpeed::new(value).unwrap().as_bytes(),
+        DPTScalingSpeed::try_new(value).unwrap().as_bytes(),
         [0, 10, 128]
     );
     assert_eq!(
-        DPTScalingStepTime::new(value).unwrap().as_bytes(),
+        DPTScalingStepTime::try_new(value).unwrap().as_bytes(),
         [3, 232, 128]
     );
     assert_eq!(

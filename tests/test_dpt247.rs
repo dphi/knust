@@ -24,7 +24,7 @@ fn converter_test_info_reuses_date_time_flags_and_encodes_updated_fields() {
         automated_test_interval: 65535,
         test_execution_time: 42,
     };
-    let typed = DPTConverterTestInfo::new(value.clone()).unwrap();
+    let typed = DPTConverterTestInfo::try_new(value.clone()).unwrap();
     assert_eq!(
         typed.as_bytes(),
         [125, 11, 15, 0xcb, 20, 30, 0, 0, 255, 255, 0, 42]
@@ -58,7 +58,7 @@ fn converter_test_info_reuses_date_time_flags_and_encodes_updated_fields() {
     );
     let mut invalid = value;
     invalid.test_start.month = 13;
-    assert!(DPTConverterTestInfo::new(invalid).is_err());
+    assert!(DPTConverterTestInfo::try_new(invalid).is_err());
     let mut raw = typed.as_bytes().to_vec();
     raw[1] = 13;
     assert!(DPTConverterTestInfo::decode(&raw).is_err());

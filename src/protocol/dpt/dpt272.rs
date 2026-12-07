@@ -99,7 +99,7 @@ impl DPTConverterInfo {
     ///
     /// Returns an error if the information-validity code exceeds 2, the short address exceeds 63,
     /// or the emergency level is the reserved value 255.
-    pub fn new(value: ConverterInfo) -> Result<Self> {
+    pub fn try_new(value: ConverterInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -132,7 +132,7 @@ impl DptValue for DPTConverterInfo {
 }
 impl WriteValue<DPTConverterInfo> for ConverterInfo {
     fn resolve(self, _: DptType) -> Result<DPTConverterInfo> {
-        DPTConverterInfo::new(self)
+        DPTConverterInfo::try_new(self)
     }
 }
 

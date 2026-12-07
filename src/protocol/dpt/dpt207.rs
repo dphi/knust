@@ -102,7 +102,7 @@ macro_rules! actuator {
             /// # Errors
             ///
             /// Returns an error if the percentage is greater than 100.
-            pub fn new(value: $value) -> Result<Self> { Ok(Self(value.encode()?)) }
+            pub fn try_new(value: $value) -> Result<Self> { Ok(Self(value.encode()?)) }
             #[must_use] pub fn value(&self) -> $value { $value::decode(self.0).expect("validated percentage") }
         }
         impl DptValue for $dpt {
@@ -112,7 +112,7 @@ macro_rules! actuator {
             fn validate(&self) -> Result<()> { $value::decode(self.0).map(|_|()) }
             fn value_range() -> (f64,f64) { (0.0,0.0) }
         }
-        impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { $dpt::new(self) } }
+        impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { $dpt::try_new(self) } }
     };
 }
 

@@ -58,16 +58,16 @@ fn optional_temperature_fields_and_subtype_bounds() {
         standby: None,
         economy: None,
     };
-    assert!(DPTRoomTemperatureSetpoints3::new(delta).is_err());
-    assert!(DPTRoomTemperatureSetpointShifts3::new(delta).is_ok());
+    assert!(DPTRoomTemperatureSetpoints3::try_new(delta).is_err());
+    assert!(DPTRoomTemperatureSetpointShifts3::try_new(delta).is_ok());
     let delta4 = RoomTemperatureSetpoints4 {
         comfort: Some(-300.0),
         standby: None,
         economy: None,
         building_protection: None,
     };
-    assert!(DPTRoomTemperatureSetpoints4::new(delta4).is_err());
-    assert!(DPTRoomTemperatureSetpointShifts4::new(delta4).is_ok());
+    assert!(DPTRoomTemperatureSetpoints4::try_new(delta4).is_err());
+    assert!(DPTRoomTemperatureSetpointShifts4::try_new(delta4).is_ok());
     assert!(
         DptType::RoomTemperatureSetpoints3
             .parse("NaN,none,none")
@@ -87,7 +87,7 @@ fn optional_temperature_fields_and_subtype_bounds() {
             economy: fields[2],
             building_protection: fields[3],
         };
-        let typed = DPTRoomTemperatureSetpoints4::new(value).unwrap();
+        let typed = DPTRoomTemperatureSetpoints4::try_new(value).unwrap();
         assert_eq!(typed.value(), value);
         for (bit, &field) in typed.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             assert_eq!(field == [0x7f, 0xff], fields[bit].is_none());
@@ -97,6 +97,6 @@ fn optional_temperature_fields_and_subtype_bounds() {
     let telegram = Telegram::group_write_value::<DPTRoomTemperatureSetpoints4>(address, b).unwrap();
     assert_eq!(
         telegram.payload,
-        DPTRoomTemperatureSetpoints4::new(b).unwrap().as_bytes()
+        DPTRoomTemperatureSetpoints4::try_new(b).unwrap().as_bytes()
     );
 }

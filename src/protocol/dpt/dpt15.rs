@@ -117,7 +117,7 @@ impl DPTAccessData {
     /// # Errors
     ///
     /// Returns an error if the access code exceeds 999,999 or the index exceeds 15.
-    pub fn new(value: AccessData) -> Result<Self> {
+    pub fn try_new(value: AccessData) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -150,7 +150,7 @@ impl DptValue for DPTAccessData {
 }
 impl WriteValue<DPTAccessData> for AccessData {
     fn resolve(self, _: DptType) -> Result<DPTAccessData> {
-        DPTAccessData::new(self)
+        DPTAccessData::try_new(self)
     }
 }
 

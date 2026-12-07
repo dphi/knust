@@ -104,7 +104,7 @@ macro_rules! datapoint {
             ///
             /// Returns an error if a specified setpoint is invalid for the datapoint subtype or cannot be
             /// represented as a KNX two-byte float.
-            pub fn new(value: $value) -> Result<Self> {
+            pub fn try_new(value: $value) -> Result<Self> {
                 Ok(Self(value.encode($shift)?.try_into().expect("fixed size")))
             }
             #[must_use]
@@ -133,7 +133,7 @@ macro_rules! datapoint {
         }
         impl WriteValue<$name> for $value {
             fn resolve(self, _: DptType) -> Result<$name> {
-                $name::new(self)
+                $name::try_new(self)
             }
         }
     };

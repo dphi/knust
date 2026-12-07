@@ -35,7 +35,7 @@ fn converter_info_validates_enums_addresses_and_unknown_levels() {
                     DptPayload::from(view.unwrap()),
                     DptPayload::ConverterInfo(value)
                 );
-                assert_eq!(DPTConverterInfo::new(value).unwrap().as_bytes(), raw);
+                assert_eq!(DPTConverterInfo::try_new(value).unwrap().as_bytes(), raw);
                 assert_eq!(
                     DptType::ConverterInfo.parse(&value.to_string()).unwrap(),
                     raw
@@ -51,7 +51,7 @@ fn converter_info_validates_enums_addresses_and_unknown_levels() {
         short_address: 63,
     };
     let raw = [1, 0, 0, 255, 255, 254, 63];
-    assert_eq!(DPTConverterInfo::new(value).unwrap().as_bytes(), raw);
+    assert_eq!(DPTConverterInfo::try_new(value).unwrap().as_bytes(), raw);
     assert_eq!(
         Telegram::group_write_value::<DPTConverterInfo>(
             RawGroupAddress::try_from_raw(1).unwrap(),
@@ -63,7 +63,7 @@ fn converter_info_validates_enums_addresses_and_unknown_levels() {
     );
     assert!(registry.decode("272.600", &raw).is_ok());
     assert!(
-        DPTConverterInfo::new(ConverterInfo {
+        DPTConverterInfo::try_new(ConverterInfo {
             emergency_level: Some(255),
             ..value
         })

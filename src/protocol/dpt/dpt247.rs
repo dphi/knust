@@ -80,7 +80,7 @@ impl DPTConverterTestInfo {
     /// # Errors
     ///
     /// Returns an error if the test start date and time fail validation.
-    pub fn new(value: ConverterTestInfo) -> Result<Self> {
+    pub fn try_new(value: ConverterTestInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
     #[must_use]
@@ -113,7 +113,7 @@ impl DptValue for DPTConverterTestInfo {
 }
 impl WriteValue<DPTConverterTestInfo> for ConverterTestInfo {
     fn resolve(self, _: DptType) -> Result<DPTConverterTestInfo> {
-        DPTConverterTestInfo::new(self)
+        DPTConverterTestInfo::try_new(self)
     }
 }
 

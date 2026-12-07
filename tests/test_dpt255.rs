@@ -23,7 +23,7 @@ fn coordinates_validate_and_round_trip_wire_values() {
             longitude,
             latitude,
         };
-        let typed = DPTGeographicalLocation::new(value).unwrap();
+        let typed = DPTGeographicalLocation::try_new(value).unwrap();
         let mut raw = longitude.to_be_bytes().to_vec();
         raw.extend(latitude.to_be_bytes());
         assert_eq!(typed.as_bytes(), raw);
@@ -68,7 +68,7 @@ fn coordinates_validate_and_round_trip_wire_values() {
             latitude: -91.0,
         },
     ] {
-        assert!(DPTGeographicalLocation::new(value).is_err());
+        assert!(DPTGeographicalLocation::try_new(value).is_err());
         let mut raw = value.longitude.to_be_bytes().to_vec();
         raw.extend(value.latitude.to_be_bytes());
         assert!(DptType::GeographicalLocation.decode_ref(&raw).is_err());
