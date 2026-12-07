@@ -2511,16 +2511,12 @@ impl Knx {
         let mut cemi = Self::cemi_frame_for_telegram(telegram, connection);
         if let Address::Group(destination) = telegram.destination {
             let keyring = keyring.read().await;
-            if keyring
+            if let Some(keys) = keyring
                 .as_ref()
-                .is_some_and(|keys| keys.group_key(&destination).is_some())
+                .filter(|keys| keys.group_key(&destination).is_some())
             {
                 let sequence_number = next_data_secure_sequence(sequence)?;
-                cemi = crate::security::encrypt_group_frame(
-                    keyring.as_ref().expect("checked above"),
-                    &cemi,
-                    sequence_number,
-                )?;
+                cemi = crate::security::encrypt_group_frame(keys, &cemi, sequence_number)?;
             }
         }
         Self::serialize_outgoing_cemi(cemi, connection)
