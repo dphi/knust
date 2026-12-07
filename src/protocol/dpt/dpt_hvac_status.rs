@@ -12,6 +12,7 @@ fn bad(number: &str) -> crate::error::KnxError {
 }
 macro_rules! status {
     ($value:ident,$dpt:ident,$length:expr,$number:literal,$kind:literal,$($field:ident:$bit:expr),+) => {
+        #[doc = concat!("Decoded flags for KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
         pub struct $value { $(pub $field: bool,)+ }
         impl $value {
@@ -36,6 +37,7 @@ macro_rules! status {
                 if bytes.next().is_some() { return Err(bad($number)); } Ok(result)
             }
         }
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8; $length]);
         impl $dpt {
             #[must_use] pub fn new(value: $value) -> Self { Self(value.encode()) }

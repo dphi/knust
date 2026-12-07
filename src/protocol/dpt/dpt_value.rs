@@ -12,6 +12,8 @@ use std::ops::RangeInclusive;
 #[macro_export]
 macro_rules! dpt_alias {
     ($name:ident, $main:literal, $sub:literal, $base:ty, $value_type:literal, $unit:expr, $ha_class:expr $(, $checked:ident)?) => {
+        #[doc = concat!("KNX datapoint ", stringify!($main), ".", stringify!($sub),
+            " (", $value_type, "), represented by `", stringify!($base), "`.")]
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name($base);
 
@@ -30,6 +32,7 @@ macro_rules! dpt_alias {
                 Ok(Self(value))
             }
 
+            /// Return the underlying value, cloning it when necessary.
             #[must_use]
             pub fn value(&self) -> <$base as $crate::protocol::dpt::DptInnerType>::InnerType {
                 self.0.clone().into_inner()
