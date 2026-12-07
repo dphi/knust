@@ -4,6 +4,10 @@ use super::DptValue;
 use crate::error::{ProtocolError, Result};
 
 /// DPT 10.001 - Time of Day
+///
+/// The encoded bytes are captured when the value is constructed or decoded.
+/// Mutating public fields later does not update [`DptValue::as_bytes`]; use
+/// [`Self::try_new`] to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TimeOfDay {
     pub day: u8,    // 0-7 (0=no day, 1=Monday, ..., 7=Sunday)

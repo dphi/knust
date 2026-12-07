@@ -3,7 +3,11 @@
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
 
-/// DPT 19.001 - Date and Time
+/// DPT 19.001 date and time.
+///
+/// The encoded bytes are captured when the value is constructed or decoded.
+/// Mutating public fields later does not update [`DptValue::as_bytes`]; construct
+/// a new value with [`Self::try_new_with_flags`] to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DateTime {
     pub year: u8,
@@ -26,6 +30,11 @@ pub struct DateTime {
     data: [u8; 8],
 }
 
+/// Calendar and clock fields for [`DateTime::try_new_with_flags`].
+///
+/// A zero day of week means unspecified; 1 through 7 represent Monday through
+/// Sunday. The `year` is the raw DPT 19 year byte. Valid ranges for the other
+/// fields are documented on the constructor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct DateTimeParts {
     pub year: u8,
@@ -37,6 +46,11 @@ pub struct DateTimeParts {
     pub second: u8,
 }
 
+/// Status and validity flags for [`DateTime::try_new_with_flags`].
+///
+/// The `no_*` fields mark the corresponding values as absent. Absent year,
+/// date, day-of-week, and time fields are encoded as zero and are not range
+/// checked. All flags default to `false`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct DateTimeFlags {
     pub fault: bool,
@@ -52,6 +66,8 @@ pub struct DateTimeFlags {
 }
 
 impl DateTime {
+    /// Construct a date and time with all status flags cleared.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `month`, `day`, `day_of_week`,
@@ -80,11 +96,14 @@ impl DateTime {
         )
     }
 
+    /// Construct a date and time with explicit status and validity flags.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if, for fields not marked absent by
     /// the corresponding `no_*` flag: `month` is 0 or > 12, `day` is 0 or > 31,
     /// `day_of_week > 7`, `hour > 24`, `minute > 59`, or `second > 59`.
+    /// An hour of 24 requires both minute and second to be zero.
     pub fn try_new_with_flags(parts: DateTimeParts, flags: DateTimeFlags) -> Result<Self> {
         let mut value = Self {
             year: parts.year,
