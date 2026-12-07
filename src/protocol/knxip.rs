@@ -100,16 +100,34 @@ impl KnxIpHeader {
     ///
     /// # Panics
     ///
-    /// Panics if adding the six-byte header overflows `u16` when overflow checks
-    /// are enabled.
+    /// Panics if the body and header exceed the 16-bit frame length limit.
     #[must_use]
     pub fn new(service_type: ServiceType, body_length: u16) -> Self {
-        Self {
+        Self::try_new(service_type, usize::from(body_length))
+            .expect("KNX/IP frame length must fit in 16 bits")
+    }
+
+    /// Create a version 1.0 header after checking the total frame length.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::InvalidFrame`] if the body and header exceed
+    /// the 16-bit frame length limit.
+    pub fn try_new(service_type: ServiceType, body_length: usize) -> Result<Self> {
+        let total_length = body_length
+            .checked_add(Self::LENGTH)
+            .and_then(|length| u16::try_from(length).ok())
+            .ok_or_else(|| ProtocolError::InvalidFrame {
+                details: format!(
+                    "KNX/IP body length {body_length} exceeds the 16-bit frame length limit"
+                ),
+            })?;
+        Ok(Self {
             header_length: Self::LENGTH as u8,
-            protocol_version: 0x10, // KNX/IP version 1.0
+            protocol_version: 0x10,
             service_type,
-            total_length: Self::LENGTH as u16 + body_length,
-        }
+            total_length,
+        })
     }
 
     /// # Errors
@@ -694,10 +712,26 @@ pub struct KnxIpFrame {
 }
 
 impl KnxIpFrame {
+    /// Create a KNX/IP frame.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the body and header exceed the 16-bit frame length limit. Use
+    /// [`Self::try_new`] for lengths that have not already been validated.
     #[must_use]
     pub fn new(service_type: ServiceType, body: Vec<u8>) -> Self {
-        let header = KnxIpHeader::new(service_type, body.len() as u16);
-        Self { header, body }
+        Self::try_new(service_type, body).expect("KNX/IP frame length must fit in 16 bits")
+    }
+
+    /// Create a KNX/IP frame after checking its total length.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::InvalidFrame`] if the body and header exceed
+    /// the 16-bit frame length limit.
+    pub fn try_new(service_type: ServiceType, body: Vec<u8>) -> Result<Self> {
+        let header = KnxIpHeader::try_new(service_type, body.len())?;
+        Ok(Self { header, body })
     }
 
     /// # Errors
@@ -1400,6 +1434,17 @@ impl TunnellingAck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_construction_checks_the_full_16_bit_length() {
+        let max_body = usize::from(u16::MAX) - KnxIpHeader::LENGTH;
+        let frame = KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; max_body]).unwrap();
+        assert_eq!(frame.header.total_length, u16::MAX);
+        assert_eq!(frame.serialize().len(), usize::from(u16::MAX));
+        assert!(KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; max_body + 1]).is_err());
+        assert!(KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; 1 << 16]).is_err());
+        assert!(KnxIpHeader::try_new(ServiceType::SearchRequest, usize::MAX).is_err());
+    }
 
     #[test]
     fn service_type_conversions_preserve_known_wire_codes() {

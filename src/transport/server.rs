@@ -885,7 +885,7 @@ impl TunnelServer {
         body: &[u8],
         link: &ClientLink,
     ) -> Result<()> {
-        let frame = KnxIpFrame::new(service_type, body.to_vec()).serialize();
+        let frame = KnxIpFrame::try_new(service_type, body.to_vec())?.serialize();
         self.send_session_frame(&frame, link).await
     }
 
@@ -895,7 +895,7 @@ impl TunnelServer {
         let seq = session.send_seq.load(Ordering::SeqCst);
         let request = TunnellingRequest::new(session.channel_id, seq, cemi.to_vec());
         let frame =
-            KnxIpFrame::new(ServiceType::TunnellingRequest, request.serialize()).serialize();
+            KnxIpFrame::try_new(ServiceType::TunnellingRequest, request.serialize())?.serialize();
         if matches!(session.link, ClientLink::Tcp { .. }) {
             self.send_session_frame(&frame, &session.link).await?;
             session

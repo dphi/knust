@@ -2492,13 +2492,13 @@ impl Knx {
                 tunneling_conn.next_sequence(),
                 raw_cemi,
             );
-            return Ok(KnxIpFrame::new(
+            return Ok(KnxIpFrame::try_new(
                 ServiceType::TunnellingRequest,
                 tunnelling_request.serialize(),
-            )
+            )?
             .serialize());
         }
-        Ok(KnxIpFrame::new(ServiceType::RoutingIndication, raw_cemi).serialize())
+        Ok(KnxIpFrame::try_new(ServiceType::RoutingIndication, raw_cemi)?.serialize())
     }
 
     #[cfg(feature = "secure")]

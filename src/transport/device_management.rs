@@ -629,8 +629,9 @@ impl DeviceManagementConnection {
 
         let sequence = self.send_sequence;
         let request = TunnellingRequest::new(self.channel_id, sequence, cemi.to_vec());
-        let frame = KnxIpFrame::new(ServiceType::DeviceConfigurationRequest, request.serialize())
-            .serialize();
+        let frame =
+            KnxIpFrame::try_new(ServiceType::DeviceConfigurationRequest, request.serialize())?
+                .serialize();
         let mut response = None;
         let mut acknowledged = false;
 

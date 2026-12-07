@@ -237,7 +237,7 @@ impl RoutingConnection {
     ///
     /// Returns an error if the connection is closed or sending the datagram fails.
     pub async fn send_routing_indication(&self, cemi_data: &[u8]) -> Result<()> {
-        let frame = KnxIpFrame::new(ServiceType::RoutingIndication, cemi_data.to_vec());
+        let frame = KnxIpFrame::try_new(ServiceType::RoutingIndication, cemi_data.to_vec())?;
         Connection::send(self, &frame.serialize()).await
     }
 
