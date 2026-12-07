@@ -45,7 +45,10 @@ impl KeyringConfig {
         self.build_data_secure_keyring(None)
     }
 
-    /// Build the Data Secure keyring for a particular receiver interface.
+    /// Build a Data Secure keyring with group keys assigned to `receiver`.
+    ///
+    /// Sender sequence counters are initialized from all interface assignments
+    /// and devices, including those unrelated to `receiver`.
     #[must_use]
     pub fn to_data_secure_keyring_for(&self, receiver: IndividualAddress) -> KeyRing {
         self.build_data_secure_keyring(Some(receiver))
@@ -176,8 +179,8 @@ impl KeyringParser {
     ///
     /// # Errors
     ///
-    /// Returns a parse error if the password, signature, or encrypted group keys
-    /// are invalid.
+    /// Returns [`ConfigurationError::ParseError`] if the file cannot be read,
+    /// or the same errors as [`Self::parse_bytes_with_password`] for its contents.
     pub async fn parse_file_with_password<P: AsRef<Path>>(
         path: P,
         password: &str,
@@ -195,8 +198,9 @@ impl KeyringParser {
     ///
     /// # Errors
     ///
-    /// Returns a parse error if the password, signature, or encrypted group keys
-    /// are invalid.
+    /// Returns [`ConfigurationError::ParseError`] if the input is not valid
+    /// UTF-8 or keyring XML, the creation timestamp or signature is missing, or
+    /// the password, signature, or encrypted group keys are invalid.
     pub fn parse_bytes_with_password(data: &[u8], password: &str) -> Result<KeyringConfig> {
         let xml = std::str::from_utf8(data).map_err(|e| ConfigurationError::ParseError {
             file: "keyring XML".to_string(),
@@ -251,8 +255,9 @@ impl KeyringParser {
     /// # Errors
     ///
     /// Returns [`ConfigurationError::ParseError`] if `data` matches neither
-    /// the XML nor the binary `.knxkeys` format (binary parsing is not yet
-    /// implemented, so it always falls through to this error).
+    /// the XML nor the binary `.knxkeys` format, or if encrypted group keys
+    /// require a password. Binary parsing is not yet implemented and always
+    /// falls through to this error.
     pub fn parse_bytes(data: &[u8]) -> Result<KeyringConfig> {
         // Try to parse as XML first (most common format)
         if let Ok(config) = Self::parse_xml_keyring(data) {
