@@ -21,7 +21,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an encoding or request error, or [`ProtocolError::InvalidFrame`]
+    /// if the response is malformed or identifies a different property range.
     pub async fn read_property_value(
         &mut self,
         request: crate::protocol::management::PropertyValueRead,
@@ -47,7 +48,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid range or APDU limit,
+    /// or for inconsistent response counts or data lengths. Individual reads can
+    /// also fail; see [`Self::read_property_value`].
     pub async fn read_property_values(
         &mut self,
         request: crate::protocol::management::PropertyValueRead,
@@ -135,7 +138,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an encoding or request error, or [`ProtocolError::InvalidFrame`]
+    /// if the response is malformed or identifies a different property range.
     pub async fn write_property_value(
         &mut self,
         request: crate::protocol::management::PropertyValueWrite,
@@ -164,7 +168,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from [`Self::write_property_value`] or
+    /// [`ProtocolError::InvalidFrame`] if the response count is incorrect or
+    /// verification is requested and the value is not echoed.
     pub async fn switch_programming_mode_property(
         &mut self,
         enabled: ProgrammingMode,
@@ -209,7 +215,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from [`Self::read_property_values`] or
+    /// [`ProtocolError::InvalidFrame`] if the returned bytes differ from `expected`.
     pub async fn verify_property_values(
         &mut self,
         request: crate::protocol::management::PropertyValueRead,
@@ -237,7 +244,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid range, APDU limit,
+    /// element data, or response count. Individual writes can also fail; see
+    /// [`Self::write_property_value`].
     pub async fn write_property_values(
         &mut self,
         request: crate::protocol::management::PropertyValueWrite,
@@ -315,7 +324,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an encoding or request error, or [`ProtocolError::InvalidFrame`]
+    /// if the response is malformed or has a different address.
     pub async fn read_memory(
         &mut self,
         request: crate::protocol::management::MemoryRead,
@@ -340,7 +350,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, data length,
+    /// or address range, or an error from encoding or sending the request.
     pub async fn write_memory(
         &mut self,
         request: crate::protocol::management::MemoryWrite,
@@ -365,7 +376,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from [`Self::read_memory`] or [`Self::write_memory`], or
+    /// [`ProtocolError::InvalidFrame`] if the initial read or optional read-back
+    /// does not contain the expected byte.
     pub async fn switch_programming_mode_memory(
         &mut self,
         enabled: ProgrammingMode,
@@ -422,7 +435,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an encoding or request error, or [`ProtocolError::InvalidFrame`]
+    /// if the response is malformed or has a different address.
     pub async fn read_user_memory(
         &mut self,
         request: crate::protocol::management::UserMemoryRead,
@@ -447,7 +461,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, data length,
+    /// or address range, or an error from encoding or sending the request.
     pub async fn write_user_memory(
         &mut self,
         request: crate::protocol::management::UserMemoryWrite,
@@ -470,7 +485,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
+    /// address range, or response length. Individual reads can also fail; see
+    /// [`Self::read_memory`].
     pub async fn read_memory_range(
         &mut self,
         address: u16,
@@ -517,7 +534,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
+    /// address range, or response length. Individual reads can also fail; see
+    /// [`Self::read_user_memory`].
     pub async fn read_user_memory_range(
         &mut self,
         address: u32,
@@ -569,7 +588,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for invalid data, APDU limit,
+    /// address range, or a mismatched read-back. Individual operations can also
+    /// fail; see [`Self::write_memory`] and [`Self::read_memory_range`].
     pub async fn write_memory_range(
         &mut self,
         address: u16,
@@ -620,7 +641,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] for invalid data, APDU limit,
+    /// address range, or a mismatched read-back. Individual operations can also
+    /// fail; see [`Self::write_user_memory`] and [`Self::read_user_memory_range`].
     pub async fn write_user_memory_range(
         &mut self,
         address: u32,
@@ -671,7 +694,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a request error or [`ProtocolError::InvalidFrame`] if the response
+    /// is malformed or does not identify the requested object and property.
     pub async fn read_property_description(
         &mut self,
         request: crate::protocol::management::PropertyDescriptionRead,
@@ -697,7 +721,7 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a request error or an error decoding the authorization response.
     pub async fn authorize(
         &mut self,
         key: u32,
@@ -717,7 +741,7 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if either call to [`Self::authorize`] fails.
     pub async fn authorize_best(&mut self, client_key: u32, timeout: Duration) -> Result<u8> {
         let free_level = self
             .authorize(crate::protocol::management::FREE_ACCESS_KEY, timeout)
@@ -731,7 +755,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if `descriptor` exceeds six bits or
+    /// the response is malformed or identifies a different descriptor. Sending
+    /// the request or waiting for the response can also fail.
     pub async fn read_device_descriptor(
         &mut self,
         descriptor: u8,
@@ -764,7 +790,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns errors from [`Self::read_device_descriptor`] or
+    /// [`ProtocolError::InvalidFrame`] if its data is not two bytes long.
     pub async fn read_mask_version(&mut self, timeout: Duration) -> Result<u16> {
         let response = self.read_device_descriptor(0, timeout).await?;
         if response.data.len() != 2 {
@@ -782,7 +809,10 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if the mask version is unknown or if reading it or switching
+    /// the mode fails. See [`Self::read_mask_version`],
+    /// [`Self::switch_programming_mode_memory`], and
+    /// [`Self::switch_programming_mode_property`].
     pub async fn switch_programming_mode(
         &mut self,
         enabled: ProgrammingMode,
@@ -827,7 +857,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if sending the restart telegram fails. The restart itself
+    /// is unconfirmed.
     pub async fn restart(&mut self) -> Result<()> {
         self.send_data(vec![0x03, 0x80], P2pAcknowledgement::Skip)
             .await
@@ -839,7 +870,9 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns [`ProtocolError::InvalidFrame`] if the erase code is outside 1..=8,
+    /// the response is malformed, or the device reports a reset error. Sending
+    /// the request or waiting for the response can also fail.
     pub async fn master_reset(
         &mut self,
         erase_code: u8,
@@ -880,7 +913,8 @@ impl P2pConnection {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns an error if a property read fails, an object type is not two bytes,
+    /// or an object or property list has no terminator.
     pub async fn scan_interface_objects(
         &mut self,
         timeout: Duration,
