@@ -11,6 +11,13 @@ use super::{
 };
 
 #[test]
+fn wire_temperature_can_require_separate_validation() {
+    let encoded = Temperature::try_new(-300.0).unwrap();
+    let decoded = Temperature::from_bytes(encoded.as_bytes()).unwrap();
+    assert!(decoded.validate().is_err());
+}
+
+#[test]
 fn value_ranges_include_both_bounds() {
     assert_eq!(Switch::value_range(), 0.0..=1.0);
     assert_eq!(DPTSwitch::value_range(), Switch::value_range());

@@ -121,7 +121,7 @@ pub trait DptInnerType {
     fn into_inner(self) -> Self::InnerType;
 }
 
-/// True zero-copy DPT trait - works directly with byte slice views
+/// A KNX datapoint value with access to its encoded bytes.
 pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 'static {
     /// DPT number as const generic identifier
     const DPT_NUMBER: &'static str;
@@ -134,16 +134,18 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
     /// Byte length of encoded value as const generic
     const BYTE_LENGTH: usize;
 
-    /// Parse directly from byte slice - true zero-copy
+    /// Construct a value from encoded bytes.
+    ///
+    /// Implementations may accept wire values outside the range allowed for
+    /// writing. Call [`Self::validate`] when that distinction matters.
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`]
-    /// if `bytes` has the wrong length for this DPT or encodes an
-    /// out-of-range value.
+    /// Returns [`ProtocolError::DptError`] for an invalid payload length or a
+    /// value that the implementation cannot decode.
     fn from_bytes(bytes: &[u8]) -> Result<Self>;
 
-    /// Get byte representation - returns view into internal data (true zero-copy)
+    /// Borrow the encoded representation held by this value.
     #[must_use]
     fn as_bytes(&self) -> &[u8];
 
@@ -155,7 +157,10 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
     /// if the value violates this DPT's range or format constraints.
     fn validate(&self) -> Result<()>;
 
-    /// Get the inclusive value range for this DPT.
+    /// Get the inclusive numeric value range for this DPT.
+    ///
+    /// Structured and other non-numeric datapoints may return `0.0..=0.0`
+    /// as a placeholder rather than a meaningful range.
     #[must_use]
     fn value_range() -> RangeInclusive<f64>;
 
@@ -163,12 +168,13 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
     ///
     /// # Errors
     ///
-    /// Returns the same errors as [`Self::from_bytes`].
+    /// By default, returns the same errors as [`Self::from_bytes`]; an
+    /// overriding implementation may reject additional values.
     fn decode(bytes: &[u8]) -> Result<Self> {
         Self::from_bytes(bytes)
     }
 
-    /// Convenience method for backward compatibility - allocates
+    /// Return an owned copy of the encoded representation.
     ///
     /// # Errors
     ///
