@@ -18,7 +18,7 @@ impl TimeOfDay {
     ///
     /// Returns [`ProtocolError::DptError`] if `day > 7`, `hour > 23`,
     /// `minute > 59`, or `second > 59`.
-    pub fn new(day: u8, hour: u8, minute: u8, second: u8) -> Result<Self> {
+    pub fn try_new(day: u8, hour: u8, minute: u8, second: u8) -> Result<Self> {
         let value = Self {
             day,
             hour,
@@ -54,7 +54,7 @@ impl DptValue for TimeOfDay {
         let minute = bytes[1] & 0x3F;
         let second = bytes[2] & 0x3F;
 
-        Self::new(day, hour, minute, second)
+        Self::try_new(day, hour, minute, second)
     }
 
     fn validate(&self) -> Result<()> {

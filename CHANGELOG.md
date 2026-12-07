@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Fallible `TimeOfDay`, `Date`, and `DateTime` constructors use `try_new`
+  and `try_new_with_flags`.
+
 - Fallible `Knx`, `RoutingConnection`, and `GatewayScanner` constructors use
   `try_new` and `try_new_with_*` names.
 

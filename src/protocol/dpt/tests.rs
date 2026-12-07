@@ -765,7 +765,7 @@ fn test_hvac_controller_mode_python_parity() {
 
 #[test]
 fn test_time_of_day_python_parity() {
-    let time = TimeOfDay::new(1, 23, 59, 58).unwrap();
+    let time = TimeOfDay::try_new(1, 23, 59, 58).unwrap();
     assert_eq!(time.as_bytes(), &[(1 << 5) | 0x17, 59, 58]);
 
     let decoded = TimeOfDay::from_bytes(&[(7 << 5) | 0x0c, 34, 56]).unwrap();
@@ -782,7 +782,7 @@ fn test_time_of_day_python_parity() {
 
 #[test]
 fn test_date_python_parity() {
-    let date = Date::new(31, 12, 89).unwrap();
+    let date = Date::try_new(31, 12, 89).unwrap();
     assert_eq!(date.as_bytes(), &[31, 12, 89]);
 
     let decoded = Date::from_bytes(&[1, 1, 24]).unwrap();
@@ -798,7 +798,7 @@ fn test_date_python_parity() {
 
 #[test]
 fn test_datetime_python_parity_encode_midnight() {
-    let datetime = DateTime::new(24, 1, 1, 0, 0, 0, 0).unwrap();
+    let datetime = DateTime::try_new(24, 1, 1, 0, 0, 0, 0).unwrap();
 
     assert_eq!(datetime.as_bytes(), &[24, 1, 1, 0, 0, 0, 0, 0]);
 }
@@ -817,7 +817,7 @@ fn test_datetime_python_parity_decode_external_sync_source_reliable() {
 
 #[test]
 fn test_datetime_python_parity_invalid_group_flags() {
-    let datetime = DateTime::new_with_flags(
+    let datetime = DateTime::try_new_with_flags(
         DateTimeParts {
             year: 24,
             month: 1,

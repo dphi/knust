@@ -17,7 +17,7 @@ fn converter_test_info_reuses_date_time_flags_and_encodes_updated_fields() {
             .unwrap(),
         "247.600"
     );
-    let mut date = DateTime::new(125, 11, 15, 6, 10, 20, 30).unwrap();
+    let mut date = DateTime::try_new(125, 11, 15, 6, 10, 20, 30).unwrap();
     date.hour = 11;
     let value = ConverterTestInfo {
         test_start: date,

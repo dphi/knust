@@ -17,7 +17,7 @@ impl Date {
     ///
     /// Returns [`ProtocolError::DptError`] if `day` is 0 or > 31, `month` is
     /// 0 or > 12, or `year > 99`.
-    pub fn new(day: u8, month: u8, year: u8) -> Result<Self> {
+    pub fn try_new(day: u8, month: u8, year: u8) -> Result<Self> {
         let value = Self {
             day,
             month,
@@ -51,7 +51,7 @@ impl DptValue for Date {
         let month = bytes[1] & 0x0F;
         let year = bytes[2] & 0x7F;
 
-        Self::new(day, month, year)
+        Self::try_new(day, month, year)
     }
 
     fn validate(&self) -> Result<()> {

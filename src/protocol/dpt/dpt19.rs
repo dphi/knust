@@ -56,8 +56,8 @@ impl DateTime {
     ///
     /// Returns [`ProtocolError::DptError`] if `month`, `day`, `day_of_week`,
     /// `hour`, `minute`, or `second` is out of its valid range (see
-    /// [`Self::new_with_flags`], which this delegates to with default flags).
-    pub fn new(
+    /// [`Self::try_new_with_flags`], which this delegates to with default flags).
+    pub fn try_new(
         year: u8,
         month: u8,
         day: u8,
@@ -66,7 +66,7 @@ impl DateTime {
         minute: u8,
         second: u8,
     ) -> Result<Self> {
-        Self::new_with_flags(
+        Self::try_new_with_flags(
             DateTimeParts {
                 year,
                 month,
@@ -85,7 +85,7 @@ impl DateTime {
     /// Returns [`ProtocolError::DptError`] if, for fields not marked absent by
     /// the corresponding `no_*` flag: `month` is 0 or > 12, `day` is 0 or > 31,
     /// `day_of_week > 7`, `hour > 24`, `minute > 59`, or `second > 59`.
-    pub fn new_with_flags(parts: DateTimeParts, flags: DateTimeFlags) -> Result<Self> {
+    pub fn try_new_with_flags(parts: DateTimeParts, flags: DateTimeFlags) -> Result<Self> {
         let mut value = Self {
             year: parts.year,
             month: parts.month,
