@@ -2,6 +2,7 @@
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DoubleNibble {
@@ -91,8 +92,8 @@ impl DptValue for DPTDoubleNibble {
     fn validate(&self) -> Result<()> {
         self.value().encode().map(|_| ())
     }
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 impl WriteValue<DPTDoubleNibble> for DoubleNibble {

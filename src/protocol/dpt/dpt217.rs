@@ -3,6 +3,7 @@
 use super::{DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
+use std::ops::RangeInclusive;
 
 /// KNX version components, displayed as magic.version.revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -132,8 +133,8 @@ impl DptValue for Version {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 

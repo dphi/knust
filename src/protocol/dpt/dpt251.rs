@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 251.600 - RGBW Color
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -119,7 +120,7 @@ impl DptValue for ColorRGBW {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 4_294_967_295.0) // 32-bit RGBW
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=4_294_967_295.0 // 32-bit RGBW
     }
 }

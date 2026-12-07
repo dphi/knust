@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 1.001 - Switch (Boolean) - stores raw byte
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -56,8 +57,8 @@ impl DptValue for Switch {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 1.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=1.0
     }
 }
 

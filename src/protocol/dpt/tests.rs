@@ -11,6 +11,16 @@ use super::{
 };
 
 #[test]
+fn value_ranges_include_both_bounds() {
+    assert_eq!(Switch::value_range(), 0.0..=1.0);
+    assert_eq!(DPTSwitch::value_range(), Switch::value_range());
+    let range = Temperature::value_range();
+    assert!(range.contains(&-273.0));
+    assert!(range.contains(&670_433.28));
+    assert!(!range.contains(&-274.0));
+}
+
+#[test]
 fn test_basic_zero_copy() {
     use super::dpt1::Switch;
     use super::dpt9::Temperature;

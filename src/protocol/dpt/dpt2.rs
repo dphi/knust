@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// Whether the control bit in a two-bit DPT is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -87,8 +88,8 @@ impl DptValue for BinaryControl {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 3.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=3.0
     }
 }
 

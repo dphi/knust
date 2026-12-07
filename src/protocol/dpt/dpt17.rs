@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 17.001 - Scene Number
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -78,8 +79,8 @@ impl DptValue for SceneNumber {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (1.0, 64.0)
+    fn value_range() -> RangeInclusive<f64> {
+        1.0..=64.0
     }
 }
 

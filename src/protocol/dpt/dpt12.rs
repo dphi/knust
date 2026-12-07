@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 12.001 - Value 4 Byte Unsigned
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -57,8 +58,8 @@ impl DptValue for Value4ByteUnsigned {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 4_294_967_295.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=4_294_967_295.0
     }
 }
 

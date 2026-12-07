@@ -1,6 +1,7 @@
 //! DPT 225 scaling speed and step time.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// Time period and percentage used by DPT 225 scaling values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -86,8 +87,8 @@ macro_rules! scaling_time {
             fn validate(&self) -> Result<()> {
                 Ok(())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, 0.0)
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
             }
         }
         impl WriteValue<$name> for ScalingTime {

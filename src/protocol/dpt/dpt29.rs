@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 29.010 - Active Energy (8-byte signed)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -62,8 +63,8 @@ impl DptValue for ActiveEnergy8Byte {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (i64::MIN as f64, i64::MAX as f64)
+    fn value_range() -> RangeInclusive<f64> {
+        i64::MIN as f64..=i64::MAX as f64
     }
 }
 

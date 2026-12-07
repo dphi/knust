@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 13.001 - Value 4 Byte Signed
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -57,8 +58,8 @@ impl DptValue for Value4ByteSigned {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-2_147_483_648.0, 2_147_483_647.0)
+    fn value_range() -> RangeInclusive<f64> {
+        -2_147_483_648.0..=2_147_483_647.0
     }
 }
 
@@ -118,8 +119,8 @@ impl DptValue for ActiveEnergy {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-2_147_483_648.0, 2_147_483_647.0)
+    fn value_range() -> RangeInclusive<f64> {
+        -2_147_483_648.0..=2_147_483_647.0
     }
 }
 

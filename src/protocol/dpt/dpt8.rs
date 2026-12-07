@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 8.001 - Value 2 Byte Signed
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -57,8 +58,8 @@ impl DptValue for Value2ByteSigned {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-32768.0, 32767.0)
+    fn value_range() -> RangeInclusive<f64> {
+        -32768.0..=32767.0
     }
 }
 
@@ -215,8 +216,8 @@ impl DptValue for DPTPercentV16 {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-327.68, 327.67)
+    fn value_range() -> RangeInclusive<f64> {
+        -327.68..=327.67
     }
 }
 dpt_alias!(

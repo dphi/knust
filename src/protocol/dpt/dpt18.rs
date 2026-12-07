@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// Command carried by a scene-control telegram.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -110,7 +111,7 @@ impl DptValue for SceneControl {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (1.0, 64.0)
+    fn value_range() -> RangeInclusive<f64> {
+        1.0..=64.0
     }
 }

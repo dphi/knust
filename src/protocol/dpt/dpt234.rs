@@ -1,6 +1,7 @@
 //! DPT 234 two-letter language and region codes.
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 pub(super) fn encode_code(value: &str, uppercase: bool) -> Result<[u8; 2]> {
     let bytes = value.as_bytes();
@@ -58,8 +59,8 @@ macro_rules! code {
             fn validate(&self) -> Result<()> {
                 decode_code(&self.0, $upper).map(|_| ())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, 0.0)
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
             }
         }
     };

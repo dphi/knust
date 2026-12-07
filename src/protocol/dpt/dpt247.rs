@@ -2,6 +2,7 @@
 use super::{DateTime, DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConverterTestInfo {
@@ -107,8 +108,8 @@ impl DptValue for DPTConverterTestInfo {
     fn validate(&self) -> Result<()> {
         ConverterTestInfo::decode(&self.0).map(|_| ())
     }
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 impl WriteValue<DPTConverterTestInfo> for ConverterTestInfo {

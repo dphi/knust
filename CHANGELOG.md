@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `DptValue::value_range` returns an inclusive range instead of a tuple.
+
 - Checked datapoint aliases expose only `try_new` for fallible construction.
 
 - Fallible version, RF mode, and generic datapoint constructors now use `try_new`.

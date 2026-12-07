@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 14.000 - 4-byte IEEE 754 float base type (m/s²)
 #[derive(Debug, Clone, PartialEq)]
@@ -70,8 +71,8 @@ impl DptValue for Dpt14Float {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (f64::from(f32::MIN), f64::from(f32::MAX))
+    fn value_range() -> RangeInclusive<f64> {
+        f64::from(f32::MIN)..=f64::from(f32::MAX)
     }
 }
 

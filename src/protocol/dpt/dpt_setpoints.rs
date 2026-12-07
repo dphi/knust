@@ -1,6 +1,7 @@
 //! DPT 222 and 275 room temperature setpoints and shifts.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpoints3 {
@@ -127,8 +128,8 @@ macro_rules! datapoint {
             fn validate(&self) -> Result<()> {
                 $value::decode(&self.0, $shift).map(|_| ())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, 0.0)
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
             }
         }
         impl WriteValue<$name> for $value {

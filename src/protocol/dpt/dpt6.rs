@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 6.001 - Percent V8 (-128% to 127%)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -56,8 +57,8 @@ impl DptValue for PercentV8 {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-128.0, 127.0)
+    fn value_range() -> RangeInclusive<f64> {
+        -128.0..=127.0
     }
 }
 
@@ -113,8 +114,8 @@ impl DptValue for Value1Count {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-128.0, 127.0)
+    fn value_range() -> RangeInclusive<f64> {
+        -128.0..=127.0
     }
 }
 

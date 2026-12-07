@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// Direction of a relative brightness change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -106,8 +107,8 @@ impl DptValue for ControlDimming {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 15.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=15.0
     }
 }
 
@@ -196,7 +197,7 @@ impl DptValue for ControlBlinds {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 15.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=15.0
     }
 }

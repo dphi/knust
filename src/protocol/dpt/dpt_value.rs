@@ -2,6 +2,7 @@
 
 use super::{DptMetadata, DptType};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// Creates a DPT alias that delegates to an existing datapoint value type.
 ///
@@ -65,7 +66,7 @@ macro_rules! dpt_alias {
                 self.0.validate()
             }
 
-            fn value_range() -> (f64, f64) {
+            fn value_range() -> ::core::ops::RangeInclusive<f64> {
                 <$base>::value_range()
             }
         }
@@ -154,9 +155,9 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
     /// if the value violates this DPT's range or format constraints.
     fn validate(&self) -> Result<()>;
 
-    /// Get the valid value range for this DPT (min, max)
+    /// Get the inclusive value range for this DPT.
     #[must_use]
-    fn value_range() -> (f64, f64);
+    fn value_range() -> RangeInclusive<f64>;
 
     /// Decode a value using [`Self::from_bytes`] by default.
     ///

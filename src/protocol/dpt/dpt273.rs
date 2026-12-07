@@ -1,6 +1,7 @@
 //! DPT 273 forecast values.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forecast {
@@ -162,8 +163,8 @@ macro_rules! forecast {
             fn validate(&self) -> Result<()> {
                 Forecast::decode(&self.0, $sub).map(|_| ())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, 0.0)
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
             }
         }
         impl WriteValue<$name> for Forecast {

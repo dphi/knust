@@ -2,6 +2,7 @@
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AlarmInfo {
@@ -154,8 +155,8 @@ impl DptValue for DPTAlarmInfo {
     fn validate(&self) -> Result<()> {
         AlarmInfo::decode(self.0).map(|_| ())
     }
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 impl WriteValue<DPTAlarmInfo> for AlarmInfo {

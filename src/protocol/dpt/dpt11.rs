@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 11.001 - Date
 ///
@@ -91,7 +92,7 @@ impl DptValue for Date {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 16_777_215.0) // 24-bit value
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=16_777_215.0 // 24-bit value
     }
 }

@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 5.001 - Scaling (0-100%)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -54,8 +55,8 @@ impl DptValue for Scaling {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 255.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=255.0
     }
 }
 

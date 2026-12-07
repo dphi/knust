@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 235.001 - Tariff Active Energy
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -109,7 +110,7 @@ impl DptValue for TariffActiveEnergy {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (f64::from(i32::MIN), f64::from(i32::MAX))
+    fn value_range() -> RangeInclusive<f64> {
+        f64::from(i32::MIN)..=f64::from(i32::MAX)
     }
 }

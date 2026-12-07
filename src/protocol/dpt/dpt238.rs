@@ -1,6 +1,7 @@
 //! DPT 238 scene configuration and DALI diagnostics.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SceneConfig {
@@ -129,8 +130,8 @@ macro_rules! datapoint {
             fn validate(&self) -> Result<()> {
                 Ok(())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, 0.0)
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
             }
         }
         impl WriteValue<$name> for $value {

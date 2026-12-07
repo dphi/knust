@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// KNX system error classes used by DPT 20.011.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -135,8 +136,8 @@ impl DptValue for DPTErrorClassSystem {
         ErrorClassSystem::try_from(self.0[0]).map(|_| ())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 18.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=18.0
     }
 }
 
@@ -218,8 +219,8 @@ impl DptValue for HVACMode {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 4.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=4.0
     }
 }
 
@@ -299,8 +300,8 @@ impl DptValue for HVACControllerMode {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 20.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=20.0
     }
 }
 
@@ -389,8 +390,8 @@ impl DptValue for DPTHVACStatus {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 255.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=255.0
     }
 }
 

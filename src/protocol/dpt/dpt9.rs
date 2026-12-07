@@ -2,6 +2,7 @@
 
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 9.001 - Temperature (°C) - stores raw 2-byte representation
 #[derive(Debug, Clone, PartialEq)]
@@ -75,8 +76,8 @@ impl DptValue for Temperature {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (-273.0, 670_433.28)
+    fn value_range() -> RangeInclusive<f64> {
+        -273.0..=670_433.28
     }
 }
 
@@ -222,8 +223,8 @@ macro_rules! dpt9_alias {
                     decode_wire_f64(self.0.as_bytes()),
                 )
             }
-            fn value_range() -> (f64, f64) {
-                (subtype_min(subtype_number(stringify!($sub))), 670_433.28)
+            fn value_range() -> RangeInclusive<f64> {
+                subtype_min(subtype_number(stringify!($sub)))..=670_433.28
             }
         }
     };

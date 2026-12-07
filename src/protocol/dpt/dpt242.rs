@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 242.600 - XYY Color
 #[derive(Debug, Clone, PartialEq)]
@@ -107,7 +108,7 @@ impl DptValue for ColorXYY {
         &self.data
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 16_777_215.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=16_777_215.0
     }
 }

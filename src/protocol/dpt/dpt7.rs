@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 /// DPT 7.001 - Value 2 Byte Unsigned
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -57,8 +58,8 @@ impl DptValue for Value2ByteUnsigned {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 65535.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=65535.0
     }
 }
 
@@ -118,8 +119,8 @@ impl DptValue for Brightness {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 65535.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=65535.0
     }
 }
 

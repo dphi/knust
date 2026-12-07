@@ -2,6 +2,7 @@
 
 use super::DptValue;
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 fn validate_string_length(value: &str, dpt_type: &'static str) -> Result<()> {
     if value.chars().count() > 14 {
@@ -125,8 +126,8 @@ impl DptValue for StringAscii {
         &self.payload
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 
@@ -192,8 +193,8 @@ impl DptValue for StringLatin1 {
         &self.payload
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 0.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=0.0
     }
 }
 

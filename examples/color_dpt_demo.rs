@@ -4,6 +4,7 @@
 //! for RGB and RGBW color representations in KNX systems using the modern type-safe DPT system.
 
 use knust::protocol::dpt::DptValue;
+use std::ops::RangeInclusive;
 
 // Create simple RGB and RGBW color types for demonstration
 #[derive(Debug, Clone, PartialEq)]
@@ -49,8 +50,8 @@ impl DptValue for RgbColor {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 16_777_215.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=16_777_215.0
     }
 }
 
@@ -99,8 +100,8 @@ impl DptValue for RgbwColor {
         Ok(())
     }
 
-    fn value_range() -> (f64, f64) {
-        (0.0, 4_294_967_295.0)
+    fn value_range() -> RangeInclusive<f64> {
+        0.0..=4_294_967_295.0
     }
 }
 

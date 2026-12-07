@@ -1,6 +1,7 @@
 //! Relative colour controls built from DPT 3 dimming steps.
 use super::{ControlDimming, DimmingDirection, DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 fn bad() -> crate::error::KnxError {
     ProtocolError::DptError {
@@ -88,7 +89,7 @@ macro_rules! relative {
             fn from_bytes(bytes: &[u8]) -> Result<Self> { Ok(Self(bytes.try_into().map_err(|_|bad())?)) }
             fn as_bytes(&self) -> &[u8] { &self.0 }
             fn validate(&self) -> Result<()> { Ok(()) }
-            fn value_range() -> (f64,f64) { (0.0,0.0) }
+            fn value_range() -> RangeInclusive<f64> { 0.0..=0.0 }
         }
         impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { Ok($dpt::new(self)) } }
     };

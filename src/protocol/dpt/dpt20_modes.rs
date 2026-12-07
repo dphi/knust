@@ -2,6 +2,7 @@
 
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
+use std::ops::RangeInclusive;
 
 macro_rules! mode {
     ($name:ident, $number:literal, $kind:literal, $max:literal) => {
@@ -52,8 +53,8 @@ macro_rules! mode {
             fn validate(&self) -> Result<()> {
                 Self::try_new(self.0[0]).map(|_| ())
             }
-            fn value_range() -> (f64, f64) {
-                (0.0, f64::from($max))
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=f64::from($max)
             }
         }
 
