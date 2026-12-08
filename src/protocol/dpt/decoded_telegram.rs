@@ -1,5 +1,5 @@
+use super::dpt_payload::DptPayload;
 use super::dpt_type::DptType;
-use super::payload::DptPayload;
 use super::unit::Unit;
 use super::view::DptView;
 use crate::error::{ProtocolError, Result};

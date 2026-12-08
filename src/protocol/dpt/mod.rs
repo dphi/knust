@@ -5,12 +5,12 @@
 //! module. Use [`DptType::decode_ref`] when the datapoint number is known at runtime.
 
 mod decoded_telegram;
+mod dpt_payload;
+mod dpt_registry;
 mod dpt_type;
 mod dpt_value;
-mod group_registry;
+mod group_address_registry;
 mod parse;
-mod payload;
-mod registry;
 mod unit;
 mod view;
 
@@ -78,6 +78,8 @@ mod tests;
 // Re-export all DPT types for convenience
 pub use decoded_telegram::{DecodedTelegram, decode_telegram};
 pub use dpt_hvac_status::*;
+pub use dpt_payload::DptPayload;
+pub use dpt_registry::{DptMetadata, DptRegistry};
 pub use dpt_relative_color::*;
 pub use dpt_setpoints::*;
 pub use dpt_type::DptType;
@@ -135,10 +137,8 @@ pub use dpt251::*;
 pub use dpt255::*;
 pub use dpt272::*;
 pub use dpt273::*;
-pub use group_registry::{GroupAddressBinding, GroupAddressRegistry, GroupAddressState};
-pub(crate) use group_registry::{GroupValueUpdate, GroupWritePermit};
-pub use payload::DptPayload;
-pub use registry::{DptMetadata, DptRegistry};
+pub use group_address_registry::{GroupAddressBinding, GroupAddressRegistry, GroupAddressState};
+pub(crate) use group_address_registry::{GroupValueUpdate, GroupWritePermit};
 pub use unit::{ParseUnitError, Unit};
 pub use view::{
     BoolView, Control2View, ControlView, DateTimeView, DateView, DptView, EnumView, Float2ByteView,

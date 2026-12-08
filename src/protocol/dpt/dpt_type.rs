@@ -1,5 +1,5 @@
+use super::dpt_payload::DptPayload;
 use super::dpt246::BatteryInfoView;
-use super::payload::DptPayload;
 use super::unit::Unit;
 use super::{
     AccessDataView, ActuatorView, AlarmInfoView, BoolView, ChannelActivation8View,
