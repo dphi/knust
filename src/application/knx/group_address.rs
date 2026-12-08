@@ -9,7 +9,7 @@ use crate::protocol::dpt::{
     WriteValue,
 };
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
-use crate::transport::queue::OutgoingTelegram;
+use crate::transport::telegram_queue::OutgoingTelegram;
 use std::marker::PhantomData;
 use std::time::Duration;
 

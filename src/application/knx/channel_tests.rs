@@ -8,7 +8,7 @@ use crate::protocol::knxip::{
     TunnellingAck, TunnellingRequest,
 };
 use crate::protocol::{RawGroupAddress, Telegram};
-use crate::transport::queue::TelegramQueue;
+use crate::transport::telegram_queue::TelegramQueue;
 use crate::transport::{Connection, ConnectionConfig, ConnectionType, Tunnel};
 use std::sync::Arc;
 use tokio::net::UdpSocket;

@@ -19,7 +19,7 @@ use crate::protocol::knxip::KnxIpFrame;
 use crate::protocol::{Address, IndividualAddress, RawGroupAddress, Telegram, TelegramType};
 #[cfg(feature = "secure")]
 use crate::security::KeyRing;
-use crate::transport::queue::{OutgoingTelegram, SendReceipt, TelegramQueue};
+use crate::transport::telegram_queue::{OutgoingTelegram, QueueStats, SendReceipt, TelegramQueue};
 use crate::transport::{
     Connection, ConnectionConfig, ConnectionHealth, ConnectionType, ReceiveLimitConfig,
     ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats, RoutingConnection,
@@ -1762,7 +1762,7 @@ impl Knx {
     }
 
     /// Get telegram queue statistics
-    pub async fn telegram_queue_stats(&self) -> crate::transport::queue::QueueStats {
+    pub async fn telegram_queue_stats(&self) -> QueueStats {
         self.telegram_queue.stats().await
     }
 

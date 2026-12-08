@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - The `transport::rate_limit` module is now named `transport::rate_limiter`.
+- The `transport::queue` module is now named `transport::telegram_queue`.
 
 - `sha256_hash` returns a fixed 32-byte array instead of an allocated vector.
 

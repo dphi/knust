@@ -28,12 +28,12 @@ pub mod frame_router;
 pub mod frame_transport;
 pub mod heartbeat;
 pub mod jittered_backoff;
-pub mod queue;
 pub mod rate_limiter;
 pub mod receive_limiter;
 pub mod routing;
 #[cfg(feature = "server")]
 pub mod server;
+pub mod telegram_queue;
 pub mod tunnel;
 
 #[cfg(test)]
@@ -61,7 +61,6 @@ pub use frame_transport::{
     ConnectedFrameTransport, FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport,
 };
 pub use jittered_backoff::JitteredBackoff;
-pub use queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use rate_limiter::{RateLimitConfig, RateLimiter};
 pub use receive_limiter::{
     ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats,
@@ -70,4 +69,5 @@ pub use routing::RoutingConnection;
 pub use security_config::SecurityConfig;
 #[cfg(feature = "server")]
 pub use server::{DeviceManagementHandler, TunnelServer};
+pub use telegram_queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use tunnel::{SequenceValidationResult, Tunnel};
