@@ -355,7 +355,7 @@ impl ConnectionRequestInfo {
     pub const TUNNEL_LINKLAYER: u8 = 0x02;
 
     #[must_use]
-    pub fn new_tunnel() -> Self {
+    pub fn new_with_tunnel() -> Self {
         Self {
             connection_type: Self::TUNNEL_CONNECTION,
             knx_layer: Self::TUNNEL_LINKLAYER,
@@ -366,7 +366,7 @@ impl ConnectionRequestInfo {
 
     /// Build a CRI for a KNXnet/IP device-management connection.
     #[must_use]
-    pub fn new_device_management() -> Self {
+    pub fn new_with_device_management() -> Self {
         Self {
             connection_type: Self::DEVICE_MANAGEMENT_CONNECTION,
             knx_layer: 0,
@@ -483,7 +483,7 @@ impl ConnectRequest {
         Self {
             control_endpoint: Hpai::new(control_addr),
             data_endpoint: Hpai::new(data_addr),
-            cri: ConnectionRequestInfo::new_tunnel(),
+            cri: ConnectionRequestInfo::new_with_tunnel(),
         }
     }
 
@@ -492,7 +492,7 @@ impl ConnectRequest {
         Self {
             control_endpoint: Hpai::new_with_tcp_route_back(),
             data_endpoint: Hpai::new_with_tcp_route_back(),
-            cri: ConnectionRequestInfo::new_tunnel(),
+            cri: ConnectionRequestInfo::new_with_tunnel(),
         }
     }
 
@@ -503,7 +503,7 @@ impl ConnectRequest {
         Self {
             control_endpoint: Hpai::new_with_route_back(),
             data_endpoint: Hpai::new_with_route_back(),
-            cri: ConnectionRequestInfo::new_tunnel(),
+            cri: ConnectionRequestInfo::new_with_tunnel(),
         }
     }
 
@@ -1364,12 +1364,12 @@ impl TunnellingAck {
     }
 
     #[must_use]
-    pub fn new_ok(communication_channel_id: u8, sequence_counter: u8) -> Self {
+    pub fn new_with_ok_status(communication_channel_id: u8, sequence_counter: u8) -> Self {
         Self::new(communication_channel_id, sequence_counter, Self::STATUS_OK)
     }
 
     #[must_use]
-    pub fn new_sequence_error(communication_channel_id: u8, sequence_counter: u8) -> Self {
+    pub fn new_with_sequence_error(communication_channel_id: u8, sequence_counter: u8) -> Self {
         Self::new(
             communication_channel_id,
             sequence_counter,
@@ -1594,7 +1594,7 @@ mod tests {
         );
         assert!(Hpai::try_from(&encoded_endpoint[..2]).is_err());
 
-        let body = TunnellingAck::new_ok(2, 7).serialize();
+        let body = TunnellingAck::new_with_ok_status(2, 7).serialize();
         assert_eq!(
             TunnellingAck::try_from(body.as_slice())
                 .unwrap()
@@ -1688,7 +1688,7 @@ mod tests {
     fn device_management_cri_uses_two_byte_connection_type() {
         let addr: SocketAddr = "192.168.1.10:3671".parse().unwrap();
         let mut req = ConnectRequest::new(addr, addr);
-        req.cri = ConnectionRequestInfo::new_device_management();
+        req.cri = ConnectionRequestInfo::new_with_device_management();
         let cri = cri_bytes(&req);
         assert_eq!(cri, [0x02, 0x03]);
 

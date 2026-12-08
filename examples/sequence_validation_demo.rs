@@ -134,8 +134,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("    Total frame size: {} bytes", frame_data.len());
 
     // Create TunnellingAck responses
-    let ack_ok = TunnellingAck::new_ok(1, 42);
-    let ack_error = TunnellingAck::new_sequence_error(1, 42);
+    let ack_ok = TunnellingAck::new_with_ok_status(1, 42);
+    let ack_error = TunnellingAck::new_with_sequence_error(1, 42);
 
     println!("\n  TunnellingAck (OK):");
     println!("    Channel ID: {}", ack_ok.communication_channel_id);

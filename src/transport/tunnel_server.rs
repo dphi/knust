@@ -636,7 +636,7 @@ impl TunnelServer {
                     ClientLink::Tcp { .. } => Hpai::new_with_tcp_route_back(),
                     ClientLink::Udp { .. } => Hpai::new(self.local_addr),
                 },
-                ConnectionRequestInfo::new_device_management().serialize(),
+                ConnectionRequestInfo::new_with_device_management().serialize(),
                 None,
             ),
         };
@@ -701,7 +701,7 @@ impl TunnelServer {
 
         match session.validate_recv_seq(request.sequence_counter) {
             SequenceValidationResult::Valid => {
-                let ack = TunnellingAck::new_ok(
+                let ack = TunnellingAck::new_with_ok_status(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );
@@ -734,7 +734,7 @@ impl TunnelServer {
                 }
             }
             SequenceValidationResult::Duplicate => {
-                let ack = TunnellingAck::new_ok(
+                let ack = TunnellingAck::new_with_ok_status(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );
@@ -759,7 +759,7 @@ impl TunnelServer {
                     expected,
                     received
                 );
-                let ack = TunnellingAck::new_sequence_error(
+                let ack = TunnellingAck::new_with_sequence_error(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );
@@ -1326,7 +1326,8 @@ mod tests {
         let frame = KnxIpFrame::parse(&data).unwrap();
         assert_eq!(frame.header.service_type, ServiceType::TunnellingRequest);
         let req = TunnellingRequest::parse(&frame.body).unwrap();
-        let ack = TunnellingAck::new_ok(req.communication_channel_id, req.sequence_counter);
+        let ack =
+            TunnellingAck::new_with_ok_status(req.communication_channel_id, req.sequence_counter);
         let ack_frame = KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize();
         tunnel.send_frame(&ack_frame).await.unwrap();
     }
@@ -1394,7 +1395,7 @@ mod tests {
                 .unwrap();
             let first_frame = KnxIpFrame::parse(&first).unwrap();
             let first_request = TunnellingRequest::parse(&first_frame.body).unwrap();
-            let wrong_ack = TunnellingAck::new_ok(
+            let wrong_ack = TunnellingAck::new_with_ok_status(
                 first_request.communication_channel_id,
                 first_request.sequence_counter.wrapping_add(1),
             );
@@ -1417,7 +1418,7 @@ mod tests {
             );
             assert_eq!(retry_request.raw_cemi, first_request.raw_cemi);
 
-            let ack = TunnellingAck::new_ok(
+            let ack = TunnellingAck::new_with_ok_status(
                 retry_request.communication_channel_id,
                 retry_request.sequence_counter,
             );

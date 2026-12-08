@@ -450,7 +450,7 @@ impl DeviceManagementConnection {
         let connect = ConnectRequest {
             control_endpoint,
             data_endpoint,
-            cri: ConnectionRequestInfo::new_device_management(),
+            cri: ConnectionRequestInfo::new_with_device_management(),
         };
         let frame = KnxIpFrame::new(ServiceType::ConnectRequest, connect.serialize()).serialize();
         transport.send(gateway, &frame).await?;
@@ -1027,7 +1027,7 @@ mod tests {
                 .send_to(
                     &KnxIpFrame::new(
                         ServiceType::DeviceConfigurationAck,
-                        TunnellingAck::new_ok(5, 1).serialize(),
+                        TunnellingAck::new_with_ok_status(5, 1).serialize(),
                     )
                     .serialize(),
                     client,
@@ -1052,7 +1052,7 @@ mod tests {
                 .send_to(
                     &KnxIpFrame::new(
                         ServiceType::DeviceConfigurationAck,
-                        TunnellingAck::new_ok(5, 0).serialize(),
+                        TunnellingAck::new_with_ok_status(5, 0).serialize(),
                     )
                     .serialize(),
                     client,
@@ -1145,7 +1145,7 @@ mod tests {
                 .send_to(
                     &KnxIpFrame::new(
                         ServiceType::DeviceConfigurationAck,
-                        TunnellingAck::new_ok(5, 1).serialize(),
+                        TunnellingAck::new_with_ok_status(5, 1).serialize(),
                     )
                     .serialize(),
                     client,
@@ -1319,7 +1319,7 @@ mod tests {
                 .send_frame(
                     &KnxIpFrame::new(
                         ServiceType::DeviceConfigurationAck,
-                        TunnellingAck::new_ok(7, 0).serialize(),
+                        TunnellingAck::new_with_ok_status(7, 0).serialize(),
                     )
                     .serialize(),
                 )
@@ -1375,7 +1375,7 @@ mod tests {
                 .send_frame(
                     &KnxIpFrame::new(
                         ServiceType::DeviceConfigurationAck,
-                        TunnellingAck::new_ok(7, 1).serialize(),
+                        TunnellingAck::new_with_ok_status(7, 1).serialize(),
                     )
                     .serialize(),
                 )
@@ -1626,7 +1626,7 @@ mod tests {
                 peer,
                 &session,
                 ServiceType::DeviceConfigurationAck,
-                TunnellingAck::new_ok(9, 0).serialize(),
+                TunnellingAck::new_with_ok_status(9, 0).serialize(),
             )
             .await;
             let response = CemiPropertyReadResponse {

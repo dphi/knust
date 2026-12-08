@@ -63,7 +63,7 @@ impl TunnelServer {
 
         match session.validate_recv_seq(request.sequence_counter) {
             SequenceValidationResult::Valid => {
-                let ack = TunnellingAck::new_ok(
+                let ack = TunnellingAck::new_with_ok_status(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );
@@ -99,7 +99,7 @@ impl TunnelServer {
                 });
             }
             SequenceValidationResult::Duplicate => {
-                let ack = TunnellingAck::new_ok(
+                let ack = TunnellingAck::new_with_ok_status(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );
@@ -138,7 +138,7 @@ impl TunnelServer {
                 }
             }
             SequenceValidationResult::Invalid { .. } => {
-                let ack = TunnellingAck::new_sequence_error(
+                let ack = TunnellingAck::new_with_sequence_error(
                     request.communication_channel_id,
                     request.sequence_counter,
                 );

@@ -180,7 +180,7 @@ async fn test_tunnelling_request_parsing() {
 #[tokio::test]
 async fn test_tunnelling_ack_parsing() {
     // Test TunnellingAck parsing
-    let ack = TunnellingAck::new_ok(1, 5);
+    let ack = TunnellingAck::new_with_ok_status(1, 5);
 
     // Serialize and parse back
     let serialized = ack.serialize();
@@ -192,7 +192,7 @@ async fn test_tunnelling_ack_parsing() {
     assert!(parsed.is_success());
 
     // Test error ACK
-    let error_ack = TunnellingAck::new_sequence_error(2, 10);
+    let error_ack = TunnellingAck::new_with_sequence_error(2, 10);
     let error_serialized = error_ack.serialize();
     let error_parsed = TunnellingAck::parse(&error_serialized).unwrap();
 
@@ -232,7 +232,7 @@ async fn test_knxip_frame_with_tunnelling_request() {
 #[tokio::test]
 async fn test_knxip_frame_with_tunnelling_ack() {
     // Test complete KNX/IP frame with TunnellingAck
-    let ack = TunnellingAck::new_ok(1, 5);
+    let ack = TunnellingAck::new_with_ok_status(1, 5);
     let ack_body = ack.serialize();
     let frame = KnxIpFrame::new(ServiceType::TunnellingAck, ack_body);
 

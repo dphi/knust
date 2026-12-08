@@ -101,7 +101,8 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
 
     let first = TunnellingRequest::parse(&receive(&peer).await.body).unwrap();
     assert_eq!(CemiFrame::parse(&first.raw_cemi).unwrap().apci_data, [0x81]);
-    let ack = TunnellingAck::new_ok(first.communication_channel_id, first.sequence_counter);
+    let ack =
+        TunnellingAck::new_with_ok_status(first.communication_channel_id, first.sequence_counter);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -134,7 +135,8 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
         CemiFrame::parse(&second.raw_cemi).unwrap().apci_data,
         [0x82]
     );
-    let ack = TunnellingAck::new_ok(second.communication_channel_id, second.sequence_counter);
+    let ack =
+        TunnellingAck::new_with_ok_status(second.communication_channel_id, second.sequence_counter);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -150,7 +152,8 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
     let third_frame = KnxIpFrame::parse(&bytes[..len]).unwrap();
     let third = TunnellingRequest::parse(&third_frame.body).unwrap();
     assert_eq!(CemiFrame::parse(&third.raw_cemi).unwrap().apci_data, [0x83]);
-    let ack = TunnellingAck::new_ok(third.communication_channel_id, third.sequence_counter);
+    let ack =
+        TunnellingAck::new_with_ok_status(third.communication_channel_id, third.sequence_counter);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -211,7 +214,10 @@ async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     let request = TunnellingRequest::parse(&receive(&peer).await.body).unwrap();
     let group = "1/2/3".parse().unwrap();
     assert!(knx.unregister_group_address(group).is_err());
-    let ack = TunnellingAck::new_ok(request.communication_channel_id, request.sequence_counter);
+    let ack = TunnellingAck::new_with_ok_status(
+        request.communication_channel_id,
+        request.sequence_counter,
+    );
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -418,7 +424,7 @@ async fn udp_send_ignores_foreign_and_stale_acknowledgements() {
             ServiceType::TunnellingRequest
         );
         for (channel, ack_sequence) in [(8, sequence), (7, sequence - 1)] {
-            let ack = TunnellingAck::new_ok(channel, ack_sequence);
+            let ack = TunnellingAck::new_with_ok_status(channel, ack_sequence);
             peer.send_to(
                 &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
                 destination,
@@ -431,7 +437,7 @@ async fn udp_send_ignores_foreign_and_stale_acknowledgements() {
             !sending.is_finished(),
             "a different request's ACK confirmed this send"
         );
-        let ack = TunnellingAck::new_ok(7, sequence);
+        let ack = TunnellingAck::new_with_ok_status(7, sequence);
         peer.send_to(
             &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
             destination,
@@ -482,7 +488,7 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
         .unwrap()
         .unwrap();
     assert_eq!(&bytes[..len], first);
-    let ack = TunnellingAck::new_ok(7, 9);
+    let ack = TunnellingAck::new_with_ok_status(7, 9);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -605,7 +611,7 @@ async fn read_response_can_arrive_before_tunnelling_ack() {
     assert_eq!(response.source, IndividualAddress::new(1, 1, 1));
     assert_eq!(response.payload, [42]);
     assert!(!response.compact_payload);
-    let ack = TunnellingAck::new_ok(7, request.sequence_counter);
+    let ack = TunnellingAck::new_with_ok_status(7, request.sequence_counter);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,
@@ -647,7 +653,7 @@ async fn shutdown_keeps_receiver_alive_until_queued_send_is_acknowledged() {
         async move { knx.stop().await }
     });
     tokio::time::sleep(Duration::from_millis(150)).await;
-    let ack = TunnellingAck::new_ok(7, request.sequence_counter);
+    let ack = TunnellingAck::new_with_ok_status(7, request.sequence_counter);
     peer.send_to(
         &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
         destination,

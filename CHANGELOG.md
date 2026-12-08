@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `ConnectionRequestInfo` constructors use `new_with_tunnel` and
+  `new_with_device_management`; `TunnellingAck` convenience constructors use
+  `new_with_ok_status` and `new_with_sequence_error`.
+
 - `MemoryMonitor::try_new` validates that its MiB limit fits in bytes; a zero
   limit now reports zero usage rather than `NaN` when no memory is allocated.
 

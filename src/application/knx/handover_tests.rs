@@ -460,7 +460,7 @@ async fn repeated_reconnect_with_reused_channel_restores_both_directions() {
                             continue;
                         }
                         let request = TunnellingRequest::parse(&frame.body).unwrap();
-                        let ack = crate::protocol::knxip::TunnellingAck::new_ok(
+                        let ack = crate::protocol::knxip::TunnellingAck::new_with_ok_status(
                             request.communication_channel_id,
                             request.sequence_counter,
                         );
