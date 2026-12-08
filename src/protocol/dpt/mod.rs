@@ -44,8 +44,8 @@ pub mod dpt237;
 pub mod dpt238;
 pub mod dpt240;
 pub mod dpt241; // Shutter and sunblind actuator status
-pub mod dpt242;
-pub mod dpt243; // XYY Color
+pub mod dpt242; // XYY color
+pub mod dpt243; // XYY color transition
 pub mod dpt244;
 pub mod dpt245;
 pub mod dpt246;
@@ -53,7 +53,7 @@ pub mod dpt247;
 pub mod dpt248;
 pub mod dpt249;
 pub mod dpt25;
-pub mod dpt251;
+pub mod dpt251; // RGBW color
 pub mod dpt255;
 pub mod dpt26;
 pub mod dpt27;
@@ -67,10 +67,10 @@ pub mod dpt5; // Unsigned 8-bit
 pub mod dpt6; // Signed 8-bit
 pub mod dpt7; // Unsigned 16-bit
 pub mod dpt8; // Signed 16-bit
-pub mod dpt9;
+pub mod dpt9; // 2-byte float
 mod dpt_hvac_status;
 mod dpt_relative_color;
-mod dpt_setpoints; // 2-byte float // RGBW Color
+mod dpt_setpoints;
 
 #[cfg(test)]
 mod tests;
