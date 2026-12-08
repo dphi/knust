@@ -1444,6 +1444,198 @@ impl PropertyDescriptionRead {
     }
 }
 
+impl TryFrom<&[u8]> for IndividualAddressSerialResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyService {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for DeviceDescriptorResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyDescriptionResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for AuthorizeRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for AuthorizeResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for RestartMasterReset {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for RestartMasterResetResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryWrite {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryWrite {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueWrite {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyCommand {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyStateRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtCommand {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtStateRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyStateResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtStateResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyDescriptionRead {
+    type Error = crate::error::KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -1456,6 +1648,39 @@ mod tests {
         PropertyValueResponse, PropertyValueWrite, RestartMasterReset, RestartMasterResetResponse,
         UserMemoryRead, UserMemoryResponse, UserMemoryWrite,
     };
+
+    #[test]
+    fn byte_conversions_decode_management_services_and_reject_invalid_data() {
+        let memory = MemoryRead {
+            address: 0x1234,
+            count: 3,
+        };
+        let memory_bytes = memory.encode().unwrap();
+        assert_eq!(
+            MemoryRead::try_from(memory_bytes.as_slice()).unwrap(),
+            memory
+        );
+        assert!(MemoryRead::try_from(&memory_bytes[..2]).is_err());
+
+        let authorization = AuthorizeRequest { key: 0x1234_5678 };
+        let authorization_bytes = authorization.encode();
+        assert!(
+            AuthorizeRequest::try_from(authorization_bytes.as_slice()).unwrap() == authorization
+        );
+        assert!(AuthorizeRequest::try_from(&authorization_bytes[..2]).is_err());
+
+        let command = FunctionPropertyCommand {
+            object_index: 2,
+            property_id: 7,
+            data: vec![0xaa],
+        };
+        let command_bytes = command.encode();
+        assert_eq!(
+            FunctionPropertyCommand::try_from(command_bytes.as_slice()).unwrap(),
+            command
+        );
+        assert!(FunctionPropertyService::try_from(&command_bytes[..1]).is_err());
+    }
 
     #[test]
     fn function_property_service_dispatches_all_six_apci_codes() {
