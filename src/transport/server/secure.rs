@@ -1,6 +1,6 @@
 //! KNX IP Secure handshakes and authenticated tunnel dispatch.
 
-use super::server::{ClientLink, TunnelServer};
+use super::tunnel_server::{ClientLink, TunnelServer};
 use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;

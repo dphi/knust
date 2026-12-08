@@ -1,6 +1,8 @@
 //! Serving cEMI property requests on KNXnet/IP device-management channels.
 
-use super::server::{ACK_TIMEOUT, ClientLink, ClientSession, ClientSessionKind, TunnelServer};
+use super::tunnel_server::{
+    ACK_TIMEOUT, ClientLink, ClientSession, ClientSessionKind, TunnelServer,
+};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;

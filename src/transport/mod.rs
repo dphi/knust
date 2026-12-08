@@ -23,18 +23,18 @@ pub mod address_registry;
 pub mod connection;
 pub mod connection_health;
 pub mod device_management_connection;
-pub mod discovery;
 pub mod frame_router;
 pub mod frame_transport;
+pub mod gateway_scanner;
 pub mod heartbeat_monitor;
 pub mod jittered_backoff;
 pub mod rate_limiter;
 pub mod receive_rate_limiter;
 pub mod routing_connection;
-#[cfg(feature = "server")]
-pub mod server;
 pub mod telegram_queue;
 pub mod tunnel;
+#[cfg(feature = "server")]
+pub mod tunnel_server;
 
 #[cfg(test)]
 mod tests;
@@ -52,13 +52,13 @@ pub use connection::{Connection, ConnectionStats, TransportState};
 pub use connection_config::{ConnectionConfig, ConnectionType};
 pub use connection_health::ConnectionHealth;
 pub use device_management_connection::DeviceManagementConnection;
-pub use discovery::{
-    GatewayCapabilities, GatewayInfo, GatewayScanner, GatewayTunnelingInfo, ServiceFamily,
-    TunnelingSlotStatus,
-};
 pub use frame_router::FrameRouter;
 pub use frame_transport::{
     ConnectedFrameTransport, FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport,
+};
+pub use gateway_scanner::{
+    GatewayCapabilities, GatewayInfo, GatewayScanner, GatewayTunnelingInfo, ServiceFamily,
+    TunnelingSlotStatus,
 };
 pub use jittered_backoff::JitteredBackoff;
 pub use rate_limiter::{RateLimitConfig, RateLimiter};
@@ -67,7 +67,7 @@ pub use receive_rate_limiter::{
 };
 pub use routing_connection::RoutingConnection;
 pub use security_config::SecurityConfig;
-#[cfg(feature = "server")]
-pub use server::{DeviceManagementHandler, TunnelServer};
 pub use telegram_queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use tunnel::{SequenceValidationResult, Tunnel};
+#[cfg(feature = "server")]
+pub use tunnel_server::{DeviceManagementHandler, TunnelServer};

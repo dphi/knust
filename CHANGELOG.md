@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file.
   named `heartbeat_monitor`, `receive_rate_limiter`, and `routing_connection`.
 - The `transport::device_management` module is now named
   `transport::device_management_connection`.
+- The `transport::discovery` and `transport::server` modules are now named
+  `transport::gateway_scanner` and `transport::tunnel_server`.
 
 - `sha256_hash` returns a fixed 32-byte array instead of an allocated vector.
 

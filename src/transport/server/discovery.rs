@@ -1,6 +1,6 @@
 //! KNXnet/IP search and description replies for tunnel servers.
 
-use super::server::{ClientLink, TunnelServer};
+use super::tunnel_server::{ClientLink, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
