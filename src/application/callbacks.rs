@@ -143,20 +143,20 @@ impl Display for ConnectionState {
     }
 }
 
-/// Trait for telegram callback functions
+/// An asynchronous handler for telegram events.
 ///
-/// This trait is implemented for both sync and async functions that can handle
-/// telegram events. The trait uses `async_trait` to support async callbacks.
+/// Implement this trait for asynchronous handlers. To register a synchronous
+/// closure, use [`EventHandler::register_telegram_callback_sync`].
 #[async_trait]
 pub trait TelegramCallbackFn {
     /// Called when a telegram is received
     async fn call(&self, telegram: &Telegram);
 }
 
-/// Trait for connection state callback functions
+/// An asynchronous handler for connection state changes.
 ///
-/// This trait is implemented for both sync and async functions that can handle
-/// connection state change events.
+/// Implement this trait for asynchronous handlers. To register a synchronous
+/// closure, use [`EventHandler::register_connection_callback_sync`].
 #[async_trait]
 pub trait ConnectionCallbackFn {
     /// Called when the connection state changes
