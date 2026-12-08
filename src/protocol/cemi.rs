@@ -530,6 +530,14 @@ impl CemiFrame {
     }
 }
 
+impl TryFrom<&[u8]> for CemiFrame {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
 /// CEMI message codes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MessageCode {
@@ -1263,6 +1271,14 @@ impl AdditionalInfo {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn cemi_try_from_matches_parser_for_valid_and_invalid_bytes() {
+        let data = [0x11, 0x00, 0xbc, 0xe0, 0x12, 0x34, 0x56, 0x78, 0x00];
+        let parsed = CemiFrame::parse(&data).unwrap();
+        assert_eq!(CemiFrame::try_from(data.as_slice()).unwrap(), parsed);
+        assert!(CemiFrame::try_from(&data[..1]).is_err());
+    }
 
     #[test]
     fn message_code_byte_conversions_accept_only_known_codes() {

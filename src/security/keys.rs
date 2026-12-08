@@ -57,6 +57,14 @@ impl SecurityKey {
     }
 }
 
+impl std::str::FromStr for SecurityKey {
+    type Err = crate::error::KnxError;
+
+    fn from_str(hex: &str) -> Result<Self> {
+        Self::from_hex(hex)
+    }
+}
+
 impl std::fmt::Debug for SecurityKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Don't expose key contents in debug output

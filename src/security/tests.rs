@@ -99,6 +99,14 @@ mod unit_tests {
     }
 
     #[test]
+    fn security_key_from_str_uses_hex_parser_without_exposing_key() {
+        let key = "01:23:ab:cd".parse::<SecurityKey>().unwrap();
+        assert_eq!(key.as_bytes(), &[0x01, 0x23, 0xab, 0xcd]);
+        assert_eq!(format!("{key:?}"), "SecurityKey([4 bytes])");
+        assert!("not-hex".parse::<SecurityKey>().is_err());
+    }
+
+    #[test]
     fn test_security_key_from_hex_with_separators() {
         let key = SecurityKey::from_hex("00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff").unwrap();
         assert_eq!(key.len(), 16);
