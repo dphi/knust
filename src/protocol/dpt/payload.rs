@@ -84,17 +84,22 @@ pub enum DptPayload {
     Setpoints4(super::dpt_setpoints::RoomTemperatureSetpoints4),
     SetpointShifts3(super::dpt_setpoints::RoomTemperatureSetpointShifts3),
     SetpointShifts4(super::dpt_setpoints::RoomTemperatureSetpointShifts4),
+    /// DPT 10 time; `day` is 0 for unspecified or 1–7 for Monday–Sunday.
     Time {
         day: u8,
         hour: u8,
         minute: u8,
         second: u8,
     },
+    /// DPT 11 date with a four-digit year in 1990–2089.
     Date {
         day: u8,
         month: u8,
         year: u16,
     },
+    /// DPT 19 date and time with a four-digit year in 1900–2155.
+    ///
+    /// This representation omits the DPT 19 status and validity flags.
     DateTime {
         year: u16,
         month: u8,
@@ -115,12 +120,16 @@ pub enum DptPayload {
         g: u8,
         b: u8,
     },
+    /// DPT 251 RGBW channels without their wire validity flags.
     ColorRGBW {
         r: u8,
         g: u8,
         b: u8,
         w: u8,
     },
+    /// DPT 242 color coordinates normalized to 0–1 and raw brightness.
+    ///
+    /// This representation omits the wire validity flags.
     ColorXYY {
         x: f32,
         y: f32,
