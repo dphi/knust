@@ -12,6 +12,21 @@ use crate::protocol::address::IndividualAddress;
 use crate::transport::{BackoffConfig, ConnectionConfig, ConnectionType};
 use crate::{ConnectionState, Knx};
 
+#[tokio::test]
+async fn oversized_memory_limit_is_a_configuration_error() {
+    let config = ConnectionConfig {
+        connection_type: ConnectionType::Routing,
+        ..ConnectionConfig::default()
+    };
+    let result = Knx::try_new_with_options(config, u64::MAX, 1).await;
+    assert!(matches!(
+        result,
+        Err(crate::error::KnxError::Configuration(
+            crate::error::ConfigurationError::InvalidValue { .. }
+        ))
+    ));
+}
+
 /// Generate arbitrary connection configurations for property testing
 fn arb_connection_config() -> impl Strategy<Value = ConnectionConfig> {
     (

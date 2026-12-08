@@ -336,7 +336,8 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns the configuration errors documented in [`ConnectionConfig::validate`].
+    /// Returns the configuration errors documented in [`ConnectionConfig::validate`],
+    /// or an invalid-value error if the memory limit cannot be represented in bytes.
     pub async fn try_new_with_options(
         config: ConnectionConfig,
         memory_limit_mb: u64,
@@ -359,7 +360,14 @@ impl Knx {
         log_application!(LogLevel::Debug, "Configuration validation passed");
 
         // Initialize memory monitor
-        let memory_monitor = Arc::new(MemoryMonitor::new(memory_limit_mb));
+        let memory_monitor =
+            Arc::new(MemoryMonitor::try_new(memory_limit_mb).map_err(|error| {
+                ConfigurationError::InvalidValue {
+                    parameter: "memory_limit_mb".into(),
+                    value: memory_limit_mb.to_string(),
+                    reason: error.to_string(),
+                }
+            })?);
 
         // Initialize performance optimizer
         let performance_optimizer = Arc::new(PerformanceOptimizer::new(memory_monitor.clone()));

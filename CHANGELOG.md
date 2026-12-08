@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `MemoryMonitor::try_new` validates that its MiB limit fits in bytes; a zero
+  limit now reports zero usage rather than `NaN` when no memory is allocated.
+
 - `IndividualAddress` implements `From<u16>` because every raw value is valid;
   its blanket `TryFrom<u16>` error type is now `Infallible`.
 

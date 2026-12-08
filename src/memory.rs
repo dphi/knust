@@ -85,10 +85,17 @@ impl Drop for PendingAllocation<'_> {
 }
 
 impl MemoryMonitor {
-    /// Create a new memory monitor with the specified limit
-    #[must_use]
-    pub fn new(memory_limit_mb: u64) -> Self {
-        let memory_limit = memory_limit_mb * 1024 * 1024; // Convert MB to bytes
+    /// Create a memory monitor with the specified limit in mebibytes.
+    ///
+    /// A zero limit permits no allocated bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MemoryError::InvalidLimit`] if the limit cannot be represented in bytes.
+    pub fn try_new(memory_limit_mb: u64) -> Result<Self, MemoryError> {
+        let memory_limit = memory_limit_mb
+            .checked_mul(1024 * 1024)
+            .ok_or(MemoryError::InvalidLimit { memory_limit_mb })?;
 
         log_application!(
             LogLevel::Info,
@@ -96,13 +103,13 @@ impl MemoryMonitor {
             memory_limit_mb
         );
 
-        Self {
+        Ok(Self {
             current_usage: AtomicU64::new(0),
             peak_usage: AtomicU64::new(0),
             memory_limit,
             component_usage: Arc::new(RwLock::new(ComponentMemoryUsage::default())),
             last_cleanup: Arc::new(RwLock::new(Instant::now())),
-        }
+        })
     }
 
     /// Allocate memory for a specific component
@@ -250,11 +257,16 @@ impl MemoryMonitor {
         self.current_usage.load(Ordering::SeqCst) <= self.memory_limit
     }
 
-    /// Get memory usage percentage
+    /// Return memory usage as a percentage of the limit.
+    ///
+    /// For a zero limit, returns `0.0` when usage is zero and infinity otherwise.
     #[must_use]
     pub fn usage_percentage(&self) -> f64 {
         let current = self.current_usage.load(Ordering::SeqCst) as f64;
         let limit = self.memory_limit as f64;
+        if self.memory_limit == 0 {
+            return if current == 0.0 { 0.0 } else { f64::INFINITY };
+        }
         (current / limit) * 100.0
     }
 
@@ -527,6 +539,10 @@ pub struct PoolStats {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum MemoryError {
+    /// The requested mebibyte limit cannot be represented as a byte count.
+    #[error("Memory limit {memory_limit_mb} MiB exceeds the maximum representable byte count")]
+    InvalidLimit { memory_limit_mb: u64 },
+
     #[error("Memory limit exceeded: current {current} bytes, limit {limit} bytes")]
     LimitExceeded { current: u64, limit: u64 },
 
@@ -650,6 +666,24 @@ mod tests {
 
     use crate::logging::Component;
 
+    #[test]
+    fn monitor_rejects_limits_that_overflow_bytes() {
+        let maximum = u64::MAX / (1024 * 1024);
+        assert!(MemoryMonitor::try_new(maximum).is_ok());
+        assert!(matches!(
+            MemoryMonitor::try_new(maximum + 1),
+            Err(MemoryError::InvalidLimit { memory_limit_mb }) if memory_limit_mb == maximum + 1
+        ));
+    }
+
+    #[test]
+    fn zero_limit_has_defined_usage_percentage() {
+        let monitor = MemoryMonitor::try_new(0).unwrap();
+        assert_eq!(monitor.usage_percentage(), 0.0);
+        monitor.current_usage.store(1, Ordering::SeqCst);
+        assert_eq!(monitor.usage_percentage(), f64::INFINITY);
+    }
+
     /// This test validates that memory usage remains stable under various
     /// allocation and deallocation patterns, ensuring no memory leaks occur.
     #[test]
@@ -673,7 +707,7 @@ mod tests {
             // Use a simple runtime for the property test
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
-                let monitor = MemoryMonitor::new(10); // 10MB limit
+                let monitor = MemoryMonitor::try_new(10).unwrap(); // 10MB limit
                 let initial_usage = monitor.stats().await.current_usage;
 
                 let mut allocated_sizes: HashMap<Component, Vec<u64>> =
@@ -725,7 +759,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_memory_monitor_basic_operations() {
-        let monitor = MemoryMonitor::new(1); // 1MB limit
+        let monitor = MemoryMonitor::try_new(1).unwrap(); // 1MB limit
 
         // Test allocation
         assert!(
@@ -748,7 +782,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_memory_monitor_limit_exceeded() {
-        let monitor = MemoryMonitor::new(1); // 1MB limit
+        let monitor = MemoryMonitor::try_new(1).unwrap(); // 1MB limit
 
         // Try to allocate more than the limit
         let result = monitor
@@ -769,7 +803,7 @@ mod tests {
         #[derive(Debug)]
         struct TestConnection;
 
-        let memory_monitor = Arc::new(MemoryMonitor::new(10)); // 10MB limit
+        let memory_monitor = Arc::new(MemoryMonitor::try_new(10).unwrap()); // 10MB limit
 
         let pool = ConnectionPool::new(
             3, // max 3 connections
@@ -796,7 +830,7 @@ mod tests {
 
     #[tokio::test]
     async fn allocation_overflow_preserves_existing_accounting() {
-        let monitor = MemoryMonitor::new(1);
+        let monitor = MemoryMonitor::try_new(1).unwrap();
         monitor.allocate(Component::Transport, 1).await.unwrap();
         assert!(matches!(
             monitor.allocate(Component::Transport, u64::MAX).await,
@@ -813,7 +847,7 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use tokio::sync::Notify;
 
-        let monitor = Arc::new(MemoryMonitor::new(10));
+        let monitor = Arc::new(MemoryMonitor::try_new(10).unwrap());
         // Delay the first checkout while it accounts for its new connection.
         let usage_guard = monitor.component_usage.write().await;
         let creations = Arc::new(AtomicUsize::new(0));
@@ -878,7 +912,7 @@ mod tests {
                     Ok(Arc::new(()))
                 }
             },
-            Arc::new(MemoryMonitor::new(10)),
+            Arc::new(MemoryMonitor::try_new(10).unwrap()),
         ));
         assert!(pool_slot.set(Arc::downgrade(&pool)).is_ok());
         let _connection = pool.get_connection().await.unwrap();
@@ -903,7 +937,7 @@ mod tests {
                     Ok(Arc::new(()))
                 }
             },
-            Arc::new(MemoryMonitor::new(10)),
+            Arc::new(MemoryMonitor::try_new(10).unwrap()),
         );
         assert!(matches!(
             pool.get_connection().await,
@@ -914,7 +948,7 @@ mod tests {
 
     #[tokio::test]
     async fn failed_accounting_releases_reservation_and_usage() {
-        let monitor = Arc::new(MemoryMonitor::new(0));
+        let monitor = Arc::new(MemoryMonitor::try_new(0).unwrap());
         let pool = ConnectionPool::new(1, || Ok(Arc::new(())), monitor.clone());
         for _ in 0..2 {
             assert!(matches!(
@@ -929,7 +963,7 @@ mod tests {
     async fn cancelled_checkout_releases_reservation_and_accounting() {
         use tokio::sync::Notify;
 
-        let monitor = Arc::new(MemoryMonitor::new(10));
+        let monitor = Arc::new(MemoryMonitor::try_new(10).unwrap());
         let usage_guard = monitor.component_usage.write().await;
         let created = Arc::new(Notify::new());
         let pool = Arc::new(ConnectionPool::new(
@@ -964,7 +998,7 @@ mod tests {
         let pool = ConnectionPool::new(
             2,
             move || Ok(connection.clone()),
-            Arc::new(MemoryMonitor::new(10)),
+            Arc::new(MemoryMonitor::try_new(10).unwrap()),
         );
         let first = pool.get_connection().await.unwrap();
         let second = pool.get_connection().await.unwrap();
@@ -992,7 +1026,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_performance_optimizer() {
-        let memory_monitor = Arc::new(MemoryMonitor::new(10));
+        let memory_monitor = Arc::new(MemoryMonitor::try_new(10).unwrap());
         let optimizer = PerformanceOptimizer::new(memory_monitor);
 
         // Record some hot path executions
@@ -1018,7 +1052,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_memory_cleanup() {
-        let monitor = MemoryMonitor::new(10); // 10MB limit
+        let monitor = MemoryMonitor::try_new(10).unwrap(); // 10MB limit
 
         // Allocate some memory
         monitor.allocate(Component::Transport, 1024).await.unwrap();
