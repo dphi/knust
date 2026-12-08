@@ -33,6 +33,14 @@ macro_rules! mode {
             }
         }
 
+        impl TryFrom<u8> for $name {
+            type Error = crate::error::KnxError;
+
+            fn try_from(value: u8) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
+
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $kind;

@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Standard `From`, `TryFrom`, and `FromStr` conversions for generated
+  datapoint values and encoded payloads.
+
 ### Changed
 
 - Scaling speed and scaling step-time datapoints use distinct value and payload types.

@@ -60,6 +60,11 @@ impl Component for Option<ControlDimming> {
 }
 macro_rules! relative {
     ($value:ident,$dpt:ident,$length:expr,$number:literal,$kind:literal,$masked:expr,$($field:ident:$ft:ty => $index:expr => $bit:expr),+) => {
+        #[doc = concat!("Decoded channel controls for KNX datapoint ", $number, " (", $kind, ").")]
+        ///
+        /// The text representation lists channels in field order without separators.
+        /// Each present control is one hexadecimal digit; `-` denotes an absent
+        /// optional channel.
         #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $value { $(pub $field: $ft,)+ }
         impl $value {
             pub(super) fn encode(&self) -> [u8;$length] {
@@ -79,10 +84,14 @@ macro_rules! relative {
                 if bytes.next().is_some() { return Err(bad()); } Ok(value)
             }
         }
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8;$length]);
         impl $dpt {
             #[must_use] pub fn new(value: $value) -> Self { Self(value.encode()) }
             #[must_use] pub fn value(&self) -> $value { $value::decode(&self.0).expect("validated length") }
+        }
+        impl From<$value> for $dpt {
+            fn from(value: $value) -> Self { Self::new(value) }
         }
         impl DptValue for $dpt {
             const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = $length;
@@ -145,5 +154,19 @@ impl<'payload> RelativeColorView<'payload> {
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DPTRelativeControlRGBW, DptValue, RelativeControlRGBW};
+
+    #[test]
+    fn relative_color_from_preserves_encoded_channels() {
+        let value: RelativeControlRGBW = "a-1f".parse().unwrap();
+        let encoded = DPTRelativeControlRGBW::from(value.clone());
+
+        assert_eq!(encoded, DPTRelativeControlRGBW::new(value));
+        assert_eq!(encoded.as_bytes(), &[0x0a, 0, 0x01, 0x0f, 0x0b]);
     }
 }

@@ -123,6 +123,13 @@ macro_rules! datapoint {
                 <$value>::decode(self.0[0])
             }
         }
+        impl TryFrom<$value> for $name {
+            type Error = crate::error::KnxError;
+
+            fn try_from(value: $value) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $kind;

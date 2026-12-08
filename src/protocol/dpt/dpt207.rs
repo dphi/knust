@@ -108,6 +108,13 @@ macro_rules! actuator {
             pub fn try_new(value: $value) -> Result<Self> { Ok(Self(value.encode()?)) }
             #[must_use] pub fn value(&self) -> $value { $value::decode(self.0).expect("validated percentage") }
         }
+        impl TryFrom<$value> for $dpt {
+            type Error = crate::error::KnxError;
+
+            fn try_from(value: $value) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
         impl DptValue for $dpt {
             const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = 2;
             fn from_bytes(bytes: &[u8]) -> Result<Self> { let raw = bytes.try_into().map_err(|_|bad($number))?; $value::decode(raw)?; Ok(Self(raw)) }

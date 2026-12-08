@@ -154,6 +154,13 @@ macro_rules! forecast {
                 Forecast::decode(&self.0, $sub).expect("validated forecast")
             }
         }
+        impl TryFrom<Forecast> for $name {
+            type Error = crate::error::KnxError;
+
+            fn try_from(value: Forecast) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $kind;

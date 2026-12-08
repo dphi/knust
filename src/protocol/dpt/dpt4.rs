@@ -48,6 +48,14 @@ macro_rules! character_dpt {
             }
         }
 
+        impl std::str::FromStr for $name {
+            type Err = crate::error::KnxError;
+
+            fn from_str(value: &str) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
+
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $value_type;

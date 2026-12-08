@@ -43,6 +43,9 @@ macro_rules! status {
             #[must_use] pub fn new(value: $value) -> Self { Self(value.encode()) }
             #[must_use] pub fn value(&self) -> $value { $value::decode(&self.0) }
         }
+        impl From<$value> for $dpt {
+            fn from(value: $value) -> Self { Self::new(value) }
+        }
         impl DptValue for $dpt {
             const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = $length;
             fn from_bytes(bytes: &[u8]) -> Result<Self> { Ok(Self(bytes.try_into().map_err(|_| bad($number))?)) }
@@ -153,6 +156,13 @@ impl DPTRFModeInfo {
         RFModeInfo::decode(&self.0)
     }
 }
+impl TryFrom<RFModeInfo> for DPTRFModeInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: RFModeInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
 impl DptValue for DPTRFModeInfo {
     const DPT_NUMBER: &'static str = "21.1000";
     const VALUE_TYPE: &'static str = "rf_mode_info";
@@ -232,3 +242,28 @@ status_view!(
 );
 status_view!(StatusHVAView, CombinedStatusHVA);
 status_view!(StatusRTCView, CombinedStatusRTC);
+
+#[cfg(test)]
+mod conversion_tests {
+    use super::{DPTForceSignCool, DPTRFModeInfo, ForcingSignalCool, RFModeInfo};
+
+    #[test]
+    fn status_flags_convert_to_encoded_value() {
+        let flags = ForcingSignalCool {
+            force_request: true,
+        };
+        let encoded = DPTForceSignCool::from(flags);
+        assert_eq!(encoded.value(), flags);
+    }
+
+    #[test]
+    fn rf_mode_conversion_checks_asynchronous_flag() {
+        let valid = RFModeInfo::default();
+        assert_eq!(DPTRFModeInfo::try_from(valid).unwrap().value(), valid);
+        let invalid = RFModeInfo {
+            asynchronous: false,
+            ..valid
+        };
+        assert!(DPTRFModeInfo::try_from(invalid).is_err());
+    }
+}

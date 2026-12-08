@@ -153,6 +153,13 @@ macro_rules! datapoint {
                 $value::decode(&self.0, $shift).expect("validated fields")
             }
         }
+        impl TryFrom<$value> for $name {
+            type Error = crate::error::KnxError;
+
+            fn try_from(value: $value) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $kind;
@@ -240,3 +247,28 @@ setpoints_view!(Setpoints3View, RoomTemperatureSetpoints3, false);
 setpoints_view!(Setpoints4View, RoomTemperatureSetpoints4, false);
 setpoints_view!(SetpointShifts3View, RoomTemperatureSetpointShifts3, true);
 setpoints_view!(SetpointShifts4View, RoomTemperatureSetpointShifts4, true);
+
+#[cfg(test)]
+mod conversion_tests {
+    use super::{DPTRoomTemperatureSetpoints3, RoomTemperatureSetpoints3};
+
+    #[test]
+    fn setpoint_conversion_validates_fields() {
+        let valid = RoomTemperatureSetpoints3 {
+            comfort: Some(20.0),
+            standby: None,
+            economy: None,
+        };
+        assert_eq!(
+            DPTRoomTemperatureSetpoints3::try_from(valid)
+                .unwrap()
+                .value(),
+            valid
+        );
+        let invalid = RoomTemperatureSetpoints3 {
+            comfort: Some(f64::NAN),
+            ..valid
+        };
+        assert!(DPTRoomTemperatureSetpoints3::try_from(invalid).is_err());
+    }
+}

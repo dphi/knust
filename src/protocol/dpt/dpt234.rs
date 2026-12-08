@@ -47,6 +47,13 @@ macro_rules! code {
                 decode_code(&self.0, $upper).expect("validated code")
             }
         }
+        impl std::str::FromStr for $name {
+            type Err = crate::error::KnxError;
+
+            fn from_str(value: &str) -> Result<Self> {
+                Self::try_new(value)
+            }
+        }
         impl DptValue for $name {
             const DPT_NUMBER: &'static str = $number;
             const VALUE_TYPE: &'static str = $kind;
