@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Address component conversions use `GroupAddressParts` and
+  `IndividualAddressParts` instead of unnamed three-element tuples.
+
 - Use `DptPayload::from_view` to decode a borrowed datapoint view. This
   replaces the `From<DptView>` conversion, which could omit wire metadata.
 

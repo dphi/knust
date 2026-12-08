@@ -402,18 +402,17 @@ impl From<RawGroupAddress> for u16 {
     }
 }
 
-impl TryFrom<(u8, u8, u8)> for RawGroupAddress {
+impl TryFrom<GroupAddressParts> for RawGroupAddress {
     type Error = AddressError;
 
-    fn try_from((main, middle, sub): (u8, u8, u8)) -> std::result::Result<Self, Self::Error> {
-        Self::try_new(main, middle, sub)
+    fn try_from(parts: GroupAddressParts) -> std::result::Result<Self, Self::Error> {
+        Self::try_new(parts.main, parts.middle, parts.sub)
     }
 }
 
-impl From<RawGroupAddress> for (u8, u8, u8) {
+impl From<RawGroupAddress> for GroupAddressParts {
     fn from(addr: RawGroupAddress) -> Self {
-        let parts = addr.parts();
-        (parts.main, parts.middle, parts.sub)
+        addr.parts()
     }
 }
 
@@ -633,18 +632,17 @@ impl From<IndividualAddress> for u16 {
     }
 }
 
-impl TryFrom<(u8, u8, u8)> for IndividualAddress {
+impl TryFrom<IndividualAddressParts> for IndividualAddress {
     type Error = AddressError;
 
-    fn try_from((area, line, device): (u8, u8, u8)) -> std::result::Result<Self, Self::Error> {
-        Self::try_new(area, line, device)
+    fn try_from(parts: IndividualAddressParts) -> std::result::Result<Self, Self::Error> {
+        Self::try_new(parts.area, parts.line, parts.device)
     }
 }
 
-impl From<IndividualAddress> for (u8, u8, u8) {
+impl From<IndividualAddress> for IndividualAddressParts {
     fn from(addr: IndividualAddress) -> Self {
-        let parts = addr.parts();
-        (parts.area, parts.line, parts.device)
+        addr.parts()
     }
 }
 
@@ -697,6 +695,22 @@ mod tests {
         assert!(MainGroup::try_from(16).is_err());
         assert_eq!(MiddleGroup::try_from(7).unwrap().get(), 7);
         assert!(MiddleGroup::try_from(8).is_err());
+        assert!(
+            RawGroupAddress::try_from(GroupAddressParts {
+                main: 16,
+                middle: 0,
+                sub: 0
+            })
+            .is_err()
+        );
+        assert!(
+            IndividualAddress::try_from(IndividualAddressParts {
+                area: 0,
+                line: 16,
+                device: 0
+            })
+            .is_err()
+        );
     }
     use proptest::prelude::*;
     use std::str::FromStr;
@@ -759,11 +773,13 @@ mod tests {
             prop_assert!(IndividualAddress::try_new(area, invalid_line, device).is_err());
 
             // Test conversion traits
-            let group_tuple: (u8, u8, u8) = group_addr.into();
-            prop_assert_eq!(group_tuple, (main, middle, sub));
+            let group_parts: GroupAddressParts = group_addr.into();
+            prop_assert_eq!(group_parts, GroupAddressParts { main, middle, sub });
+            prop_assert_eq!(RawGroupAddress::try_from(group_parts)?, group_addr);
 
-            let individual_tuple: (u8, u8, u8) = individual_addr.into();
-            prop_assert_eq!(individual_tuple, (area, line, device));
+            let individual_parts: IndividualAddressParts = individual_addr.into();
+            prop_assert_eq!(individual_parts, IndividualAddressParts { area, line, device });
+            prop_assert_eq!(IndividualAddress::try_from(individual_parts)?, individual_addr);
 
             let group_raw: u16 = group_addr.into();
             let individual_raw: u16 = individual_addr.into();
@@ -937,12 +953,17 @@ mod tests {
     fn test_conversion_traits() {
         let group_addr = RawGroupAddress::new(MainGroup::new(5), MiddleGroup::new(3), 100);
 
-        // Test tuple conversion
-        let tuple: (u8, u8, u8) = group_addr.into();
-        assert_eq!(tuple, (5, 3, 100));
-
-        let from_tuple = RawGroupAddress::try_from(tuple).unwrap();
-        assert_eq!(from_tuple, group_addr);
+        // Test named component conversion
+        let parts: GroupAddressParts = group_addr.into();
+        assert_eq!(
+            parts,
+            GroupAddressParts {
+                main: 5,
+                middle: 3,
+                sub: 100
+            }
+        );
+        assert_eq!(RawGroupAddress::try_from(parts).unwrap(), group_addr);
 
         // Test raw conversion
         let raw: u16 = group_addr.into();
@@ -951,12 +972,17 @@ mod tests {
 
         let individual_addr = IndividualAddress::new(2, 5, 50);
 
-        // Test tuple conversion
-        let tuple: (u8, u8, u8) = individual_addr.into();
-        assert_eq!(tuple, (2, 5, 50));
-
-        let from_tuple = IndividualAddress::try_from(tuple).unwrap();
-        assert_eq!(from_tuple, individual_addr);
+        // Test named component conversion
+        let parts: IndividualAddressParts = individual_addr.into();
+        assert_eq!(
+            parts,
+            IndividualAddressParts {
+                area: 2,
+                line: 5,
+                device: 50
+            }
+        );
+        assert_eq!(IndividualAddress::try_from(parts).unwrap(), individual_addr);
 
         // Test raw conversion
         let raw: u16 = individual_addr.into();
