@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file.
 - The `transport::queue` module is now named `transport::telegram_queue`.
 - The `heartbeat`, `receive_limiter`, and `routing` transport modules are now
   named `heartbeat_monitor`, `receive_rate_limiter`, and `routing_connection`.
+- The `transport::device_management` module is now named
+  `transport::device_management_connection`.
 
 - `sha256_hash` returns a fixed 32-byte array instead of an allocated vector.
 

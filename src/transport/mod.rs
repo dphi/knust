@@ -22,7 +22,7 @@ pub mod address_probe;
 pub mod address_registry;
 pub mod connection;
 pub mod connection_health;
-pub mod device_management;
+pub mod device_management_connection;
 pub mod discovery;
 pub mod frame_router;
 pub mod frame_transport;
@@ -51,7 +51,7 @@ pub use backoff_config::BackoffConfig;
 pub use connection::{Connection, ConnectionStats, TransportState};
 pub use connection_config::{ConnectionConfig, ConnectionType};
 pub use connection_health::ConnectionHealth;
-pub use device_management::DeviceManagementConnection;
+pub use device_management_connection::DeviceManagementConnection;
 pub use discovery::{
     GatewayCapabilities, GatewayInfo, GatewayScanner, GatewayTunnelingInfo, ServiceFamily,
     TunnelingSlotStatus,
