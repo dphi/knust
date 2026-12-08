@@ -244,7 +244,7 @@ impl<T: DptValue> WriteValue<T> for &str {
     }
 }
 
-/// Type-safe DPT wrapper with const generics for compile-time validation
+/// A DPT value validated at construction.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dpt<T: DptValue> {
     value: T,

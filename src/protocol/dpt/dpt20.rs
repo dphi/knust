@@ -112,6 +112,12 @@ impl DPTErrorClassSystem {
     }
 }
 
+impl From<ErrorClassSystem> for DPTErrorClassSystem {
+    fn from(value: ErrorClassSystem) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for DPTErrorClassSystem {
     const DPT_NUMBER: &'static str = "20.011";
     const VALUE_TYPE: &'static str = "error_class_system";
@@ -496,6 +502,7 @@ mod tests {
         for (raw, expected) in ErrorClassSystem::ALL.into_iter().enumerate() {
             let decoded = DPTErrorClassSystem::from_bytes(&[raw as u8]).unwrap();
             assert_eq!(decoded.value(), expected);
+            assert_eq!(DPTErrorClassSystem::from(expected), decoded);
             assert_eq!(decoded.as_bytes(), &[raw as u8]);
             let bytes = [raw as u8];
             let view = dpt.decode_ref(&bytes).unwrap();
