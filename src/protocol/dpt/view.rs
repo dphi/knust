@@ -25,7 +25,7 @@ use super::dpt206::ModeNextView;
 use super::dpt207::ActuatorView;
 use super::dpt217::VersionView;
 use super::dpt219::AlarmInfoView;
-use super::dpt225::ScalingTimeView;
+use super::dpt225::{ScalingSpeedView, ScalingStepTimeView};
 use super::dpt229::MeteringValueView;
 use super::dpt230::MBusAddressView;
 use super::dpt234::CodeView;
@@ -527,7 +527,8 @@ pub enum DptView<'payload> {
     StatusSAB(StatusSABView<'payload>),
     AccessData(AccessDataView<'payload>),
     ModeNext(ModeNextView<'payload>),
-    ScalingTime(ScalingTimeView<'payload>),
+    ScalingSpeed(ScalingSpeedView<'payload>),
+    ScalingStepTime(ScalingStepTimeView<'payload>),
     Actuator(ActuatorView<'payload>),
     MeteringValue(MeteringValueView<'payload>),
     AlarmInfo(AlarmInfoView<'payload>),
@@ -616,7 +617,8 @@ impl<'payload> DptView<'payload> {
             | Self::StatusSAB(_)
             | Self::AccessData(_)
             | Self::ModeNext(_)
-            | Self::ScalingTime(_)
+            | Self::ScalingSpeed(_)
+            | Self::ScalingStepTime(_)
             | Self::Actuator(_)
             | Self::MeteringValue(_)
             | Self::AlarmInfo(_)
@@ -710,7 +712,8 @@ impl<'payload> DptView<'payload> {
             Self::StatusSAB(v) => v.raw(),
             Self::AccessData(v) => v.raw(),
             Self::ModeNext(v) => v.raw(),
-            Self::ScalingTime(v) => v.raw(),
+            Self::ScalingSpeed(v) => v.raw(),
+            Self::ScalingStepTime(v) => v.raw(),
             Self::Actuator(v) => v.raw(),
             Self::MeteringValue(v) => v.raw(),
             Self::AlarmInfo(v) => v.raw(),
@@ -808,7 +811,8 @@ impl DptView<'_> {
             Self::StatusSAB(v) => v.value().to_string(),
             Self::AccessData(v) => v.value().to_string(),
             Self::ModeNext(v) => v.value().to_string(),
-            Self::ScalingTime(v) => v.value().to_string(),
+            Self::ScalingSpeed(v) => v.value().to_string(),
+            Self::ScalingStepTime(v) => v.value().to_string(),
             Self::Actuator(v) => v.value().formatted(None),
             Self::MeteringValue(v) => v.value().to_string(),
             Self::AlarmInfo(v) => v.value().to_string(),

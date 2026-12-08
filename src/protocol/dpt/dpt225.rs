@@ -3,18 +3,6 @@ use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-/// Time period and percentage used by DPT 225 scaling values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ScalingTime {
-    /// Time period; encoding resolution depends on the DPT subtype.
-    pub time_period: u32,
-    /// Scaling percentage; writes accept values from 1 through 100.
-    pub percent: u8,
-}
-/// Value carried by the scaling-speed subtype, DPT 225.001.
-pub type ScalingSpeed = ScalingTime;
-/// Value carried by the scaling-step-time subtype, DPT 225.002.
-pub type ScalingStepTime = ScalingTime;
 fn bad() -> crate::error::KnxError {
     ProtocolError::DptError {
         dpt_type: "225".into(),
@@ -22,42 +10,60 @@ fn bad() -> crate::error::KnxError {
     }
     .into()
 }
-impl ScalingTime {
-    pub(super) fn encode(self, sub: u16) -> Result<[u8; 3]> {
-        let resolution = if sub == 1 { 100 } else { 1 };
-        let ticks = self.time_period / resolution;
-        if ticks == 0 || ticks > u16::MAX.into() || !(1..=100).contains(&self.percent) {
-            return Err(bad());
+
+macro_rules! scaling_value {
+    ($name:ident, $resolution:literal, $description:literal) => {
+        #[doc = $description]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub struct $name {
+            /// Time period; the wire resolution depends on the DPT subtype.
+            pub time_period: u32,
+            /// Scaling percentage; writes accept values from 1 through 100.
+            pub percent: u8,
         }
-        let b = (ticks as u16).to_be_bytes();
-        let percent = (f64::from(self.percent) / 100.0 * 255.0).round_ties_even() as u8;
-        Ok([b[0], b[1], percent])
-    }
-    pub(super) fn decode(raw: [u8; 3], sub: u16) -> Self {
-        let resolution = if sub == 1 { 100 } else { 1 };
-        Self {
-            time_period: u32::from(u16::from_be_bytes([raw[0], raw[1]])) * resolution,
-            percent: (f64::from(raw[2]) / 255.0 * 100.0).round_ties_even() as u8,
+        impl $name {
+            pub(super) fn encode(self) -> Result<[u8; 3]> {
+                let ticks = self.time_period / $resolution;
+                if ticks == 0 || ticks > u16::MAX.into() || !(1..=100).contains(&self.percent) {
+                    return Err(bad());
+                }
+                let b = (ticks as u16).to_be_bytes();
+                let percent = (f64::from(self.percent) / 100.0 * 255.0).round_ties_even() as u8;
+                Ok([b[0], b[1], percent])
+            }
+            pub(super) fn decode(raw: [u8; 3]) -> Self {
+                Self {
+                    time_period: u32::from(u16::from_be_bytes([raw[0], raw[1]])) * $resolution,
+                    percent: (f64::from(raw[2]) / 255.0 * 100.0).round_ties_even() as u8,
+                }
+            }
         }
-    }
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{},{}", self.time_period, self.percent)
+            }
+        }
+        impl std::str::FromStr for $name {
+            type Err = crate::error::KnxError;
+            fn from_str(s: &str) -> Result<Self> {
+                let (time, percent) = s.split_once(',').ok_or_else(bad)?;
+                Ok(Self {
+                    time_period: time.trim().parse().map_err(|_| bad())?,
+                    percent: percent.trim().parse().map_err(|_| bad())?,
+                })
+            }
+        }
+    };
 }
-impl std::fmt::Display for ScalingTime {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{},{}", self.time_period, self.percent)
-    }
-}
-impl std::str::FromStr for ScalingTime {
-    type Err = crate::error::KnxError;
-    fn from_str(s: &str) -> Result<Self> {
-        let (time, percent) = s.split_once(',').ok_or_else(bad)?;
-        Ok(Self {
-            time_period: time.trim().parse().map_err(|_| bad())?,
-            percent: percent.trim().parse().map_err(|_| bad())?,
-        })
-    }
-}
+scaling_value!(ScalingSpeed, 100, "Scaling-speed value for DPT 225.001.");
+scaling_value!(
+    ScalingStepTime,
+    1,
+    "Scaling-step-time value for DPT 225.002."
+);
+
 macro_rules! scaling_time {
-    ($name:ident,$sub:literal,$number:literal,$kind:literal) => {
+    ($name:ident,$value:ident,$number:literal,$kind:literal) => {
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 3]);
         impl $name {
@@ -66,12 +72,12 @@ macro_rules! scaling_time {
             ///
             /// Returns an error if the time period cannot be represented as a nonzero number of subtype
             /// ticks, or the percentage is outside 1..=100.
-            pub fn try_new(value: ScalingTime) -> Result<Self> {
-                Ok(Self(value.encode($sub)?))
+            pub fn try_new(value: $value) -> Result<Self> {
+                Ok(Self(value.encode()?))
             }
             #[must_use]
-            pub fn value(&self) -> ScalingTime {
-                ScalingTime::decode(self.0, $sub)
+            pub fn value(&self) -> $value {
+                $value::decode(self.0)
             }
         }
         impl DptValue for $name {
@@ -91,28 +97,40 @@ macro_rules! scaling_time {
                 0.0..=0.0
             }
         }
-        impl WriteValue<$name> for ScalingTime {
+        impl WriteValue<$name> for $value {
             fn resolve(self, _: DptType) -> Result<$name> {
                 $name::try_new(self)
             }
         }
     };
 }
-scaling_time!(DPTScalingSpeed, 1, "225.001", "scaling_speed");
-scaling_time!(DPTScalingStepTime, 2, "225.002", "scaling_step_time");
+scaling_time!(DPTScalingSpeed, ScalingSpeed, "225.001", "scaling_speed");
+scaling_time!(
+    DPTScalingStepTime,
+    ScalingStepTime,
+    "225.002",
+    "scaling_step_time"
+);
 
-#[derive(Debug, Clone, Copy)]
-pub struct ScalingTimeView<'payload> {
-    pub(super) data: &'payload [u8],
-    pub(super) subtype: u16,
+macro_rules! scaling_view {
+    ($name:ident, $value:ident) => {
+        /// A borrowed, decoded DPT 225 payload.
+        #[derive(Debug, Clone, Copy)]
+        pub struct $name<'payload> {
+            pub(super) data: &'payload [u8],
+        }
+        impl<'payload> $name<'payload> {
+            /// Decode the payload into its subtype-specific value.
+            #[must_use]
+            pub fn value(&self) -> $value {
+                $value::decode([self.data[0], self.data[1], self.data[2]])
+            }
+            #[must_use]
+            pub fn raw(&self) -> &'payload [u8] {
+                self.data
+            }
+        }
+    };
 }
-impl<'payload> ScalingTimeView<'payload> {
-    #[must_use]
-    pub fn value(&self) -> ScalingTime {
-        ScalingTime::decode([self.data[0], self.data[1], self.data[2]], self.subtype)
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.data
-    }
-}
+scaling_view!(ScalingSpeedView, ScalingSpeed);
+scaling_view!(ScalingStepTimeView, ScalingStepTime);

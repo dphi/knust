@@ -14,10 +14,10 @@ use super::{
     MeteringValueView, ModeNextView, PhasesStatusView, PrioritisedModeControlView,
     RFFilterInfoView, RFModeInfoView, RelativeColorView, RgbView, RgbwView,
     RoomCoolingControllerStatusView, RoomHeatingControllerStatusView,
-    RoomHeatingCoolingControllerStatusView, ScalingTimeView, SceneConfigView, SceneInfoView,
-    SceneView, SecurityReportView, SetpointShifts3View, SetpointShifts4View, Setpoints3View,
-    Setpoints4View, SolarDHWControllerStatusView, StatusHVAView, StatusRTCView, StatusRTSMView,
-    StatusSABView, StrView, SupportedMediaView, TimeView, U8View, U16View, U32View,
+    RoomHeatingCoolingControllerStatusView, ScalingSpeedView, ScalingStepTimeView, SceneConfigView,
+    SceneInfoView, SceneView, SecurityReportView, SetpointShifts3View, SetpointShifts4View,
+    Setpoints3View, Setpoints4View, SolarDHWControllerStatusView, StatusHVAView, StatusRTCView,
+    StatusRTSMView, StatusSABView, StrView, SupportedMediaView, TimeView, U8View, U16View, U32View,
     VentilationControllerStatusView, VersionView, VirtualDryContactView, XYYColorTransitionView,
     XyyView,
 };
@@ -909,9 +909,9 @@ impl DptType {
             )),
             22 if self.sub() == 102 => Ok(DptView::StatusHVA(StatusHVAView(bytes))),
             22 => Ok(DptView::StatusRTC(StatusRTCView(bytes))),
-            225 => Ok(DptView::ScalingTime(ScalingTimeView {
+            225 if self.sub() == 1 => Ok(DptView::ScalingSpeed(ScalingSpeedView { data: bytes })),
+            225 => Ok(DptView::ScalingStepTime(ScalingStepTimeView {
                 data: bytes,
-                subtype: self.sub(),
             })),
             206 => {
                 super::dpt206::ModeNext::decode([bytes[0], bytes[1], bytes[2]], self.sub())?;
@@ -1367,7 +1367,12 @@ impl DptType {
             }
             (22, DptPayload::StatusHVA(value)) if self.sub() == 102 => Ok(value.encode().to_vec()),
             (22, DptPayload::StatusRTC(value)) if self.sub() == 103 => Ok(value.encode().to_vec()),
-            (225, DptPayload::ScalingTime(value)) => Ok(value.encode(self.sub())?.to_vec()),
+            (225, DptPayload::ScalingSpeed(value)) if self.sub() == 1 => {
+                Ok(value.encode()?.to_vec())
+            }
+            (225, DptPayload::ScalingStepTime(value)) if self.sub() == 2 => {
+                Ok(value.encode()?.to_vec())
+            }
             (206, DptPayload::ModeNext(value)) => Ok(value.encode(self.sub())?.to_vec()),
             (240, DptPayload::CombinedPosition(value)) => Ok(value.encode()?.to_vec()),
             (241, DptPayload::StatusSAB(value)) => Ok(value.encode()?.to_vec()),

@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Scaling speed and scaling step-time datapoints use distinct value and payload types.
+
 - Temperature setpoint shifts use distinct value, payload, and view types from
   absolute temperature setpoints; mismatched runtime payloads are rejected.
 
