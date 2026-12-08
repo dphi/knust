@@ -47,7 +47,7 @@ mod unit_tests {
         let hash = primitives::sha256_hash(&[]);
         assert_eq!(hash.len(), 32);
         assert_eq!(
-            hex::encode(&hash),
+            hex::encode(hash),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         );
     }

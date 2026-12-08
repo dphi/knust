@@ -63,14 +63,14 @@ pub fn bytes_xor(a: &[u8], b: &[u8]) -> Result<Vec<u8>> {
     Ok(a.iter().zip(b.iter()).map(|(x, y)| x ^ y).collect())
 }
 
-/// Calculate SHA-256 hash of data.
+/// Calculate the 32-byte SHA-256 hash of data.
 #[must_use]
-pub fn sha256_hash(data: &[u8]) -> Vec<u8> {
+pub fn sha256_hash(data: &[u8]) -> [u8; 32] {
     use sha2::Digest;
 
     let mut hasher = Sha256::new();
     hasher.update(data);
-    hasher.finalize().to_vec()
+    hasher.finalize().into()
 }
 
 /// Calculate Message Authentication Code using AES-CBC.
