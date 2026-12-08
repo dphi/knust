@@ -1441,9 +1441,174 @@ impl TunnellingAck {
     }
 }
 
+impl TryFrom<&[u8]> for KnxIpHeader {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for Hpai {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for ConnectionRequestInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for ConnectRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for ConnectResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for KnxIpFrame {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for SessionRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for SessionResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for SessionAuthenticate {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for SessionStatus {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for TimerNotify {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for ConnectionstateRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for ConnectionstateResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for DisconnectRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for DisconnectResponse {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for TunnellingRequest {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
+impl TryFrom<&[u8]> for TunnellingAck {
+    type Error = crate::error::KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn byte_conversions_preserve_parser_behavior() {
+        let endpoint = Hpai::new("192.0.2.1:3671".parse().unwrap());
+        let encoded_endpoint = endpoint.serialize();
+        assert_eq!(
+            Hpai::try_from(encoded_endpoint.as_slice())
+                .unwrap()
+                .serialize(),
+            encoded_endpoint
+        );
+        assert!(Hpai::try_from(&encoded_endpoint[..2]).is_err());
+
+        let body = TunnellingAck::new_ok(2, 7).serialize();
+        assert_eq!(
+            TunnellingAck::try_from(body.as_slice())
+                .unwrap()
+                .serialize(),
+            body
+        );
+        assert!(TunnellingAck::try_from(&body[..2]).is_err());
+
+        let frame = KnxIpFrame::new(ServiceType::TunnellingAck, body).serialize();
+        assert_eq!(
+            KnxIpFrame::try_from(frame.as_slice()).unwrap().serialize(),
+            frame
+        );
+        assert!(KnxIpFrame::try_from(&frame[..5]).is_err());
+    }
 
     #[test]
     fn frame_construction_checks_the_full_16_bit_length() {
