@@ -129,6 +129,8 @@ pub enum DptPayload {
 }
 
 impl DptPayload {
+    /// Convert a numeric payload to `f64`; booleans become 0 or 1.
+    /// Returns `None` for other variants. Large integers may lose precision.
     #[must_use]
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -141,6 +143,7 @@ impl DptPayload {
         }
     }
 
+    /// Return the value only for the boolean variant.
     #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
         if let Self::Bool(value) = self {
@@ -150,6 +153,8 @@ impl DptPayload {
         }
     }
 
+    /// Format the payload for display, appending `unit` to numeric values.
+    /// Floating-point values are formatted to one decimal place.
     #[must_use]
     pub fn formatted(&self, unit: Option<Unit>) -> String {
         let unit_str = unit.map_or("", |u| u.symbol());

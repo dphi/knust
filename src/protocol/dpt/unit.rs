@@ -123,6 +123,7 @@ pub enum Unit {
 }
 
 impl Unit {
+    /// Return the display symbol used by [`std::fmt::Display`].
     #[must_use]
     pub fn symbol(&self) -> &'static str {
         match self {
@@ -217,6 +218,7 @@ impl Unit {
         }
     }
 
+    /// Return the textual identifier for this unit.
     #[must_use]
     pub fn id(&self) -> &'static str {
         match self {
@@ -311,6 +313,7 @@ impl Unit {
         }
     }
 
+    /// Look up an exact, case-sensitive display symbol; unknown symbols return `None`.
     #[must_use]
     pub fn from_symbol(s: &str) -> Option<Self> {
         match s {
