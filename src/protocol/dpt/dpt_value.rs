@@ -262,20 +262,22 @@ impl<T: DptValue> Dpt<T> {
     }
 
     /// Get the inner value
+    #[must_use]
     pub fn value(&self) -> &T {
         &self.value
     }
 
-    /// Encode to bytes
+    /// Return an owned copy of the value's encoded bytes.
     ///
     /// # Errors
     ///
-    /// Returns the same errors as [`DptValue::encode`].
+    /// This implementation does not return an error.
     pub fn encode(&self) -> Result<Vec<u8>> {
         Ok(self.value.as_bytes().to_vec())
     }
 
     /// Get byte slice - true zero-copy
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         self.value.as_bytes()
     }

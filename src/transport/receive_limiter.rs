@@ -149,6 +149,7 @@ impl ReceiveRateLimiter {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn stats(&self) -> ReceiveStats {
         self.stats
             .lock()

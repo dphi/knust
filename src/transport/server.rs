@@ -291,6 +291,8 @@ impl TunnelServer {
         Ok(server)
     }
 
+    /// Return the server's listening address.
+    #[must_use]
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
     }
@@ -980,6 +982,7 @@ impl TunnelServer {
     }
 
     /// Subscribe to telegrams received from connected tunnelling clients.
+    #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<Telegram> {
         self.telegram_tx.subscribe()
     }

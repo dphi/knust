@@ -193,6 +193,7 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
             .lock()
@@ -982,6 +983,7 @@ impl Tunnel {
     }
 
     /// Return the shared router used to dispatch incoming frames.
+    #[must_use]
     pub fn router(&self) -> Arc<FrameRouter> {
         self.router.clone()
     }
@@ -1079,6 +1081,7 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn state(&self) -> TransportState {
         *self.state.read().expect("tunnel state lock poisoned")
     }
@@ -1088,6 +1091,7 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if an internal lock is poisoned.
+    #[must_use]
     pub fn stats(&self) -> ConnectionStats {
         let mut stats = self
             .stats
@@ -1101,6 +1105,7 @@ impl Tunnel {
     }
 
     /// Return the byte transport used by this tunnel.
+    #[must_use]
     pub fn kind(&self) -> TransportKind {
         self.kind
     }
