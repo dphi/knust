@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `IndividualAddress` implements `From<u16>` because every raw value is valid;
+  its blanket `TryFrom<u16>` error type is now `Infallible`.
+
 - Address component conversions use `GroupAddressParts` and
   `IndividualAddressParts` instead of unnamed three-element tuples.
 

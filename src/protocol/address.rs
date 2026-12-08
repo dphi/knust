@@ -617,12 +617,9 @@ impl FromStr for IndividualAddress {
     }
 }
 
-impl TryFrom<u16> for IndividualAddress {
-    type Error = AddressError;
-
-    fn try_from(raw: u16) -> std::result::Result<Self, Self::Error> {
-        // Individual addresses can use the full u16 range
-        Ok(Self::from_raw(raw))
+impl From<u16> for IndividualAddress {
+    fn from(raw: u16) -> Self {
+        Self::from_raw(raw)
     }
 }
 
@@ -688,6 +685,15 @@ impl std::error::Error for AddressError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+    use std::str::FromStr;
+
+    #[test]
+    fn individual_address_accepts_every_raw_value() {
+        for raw in u16::MIN..=u16::MAX {
+            assert_eq!(IndividualAddress::from(raw).raw(), raw);
+        }
+    }
 
     #[test]
     fn group_component_conversions_reject_out_of_range_values() {
@@ -712,9 +718,6 @@ mod tests {
             .is_err()
         );
     }
-    use proptest::prelude::*;
-    use std::str::FromStr;
-
     /// For any KNX address input, invalid addresses should be rejected with appropriate
     /// error messages and valid addresses should parse correctly.
     #[test]
@@ -784,7 +787,7 @@ mod tests {
             let group_raw: u16 = group_addr.into();
             let individual_raw: u16 = individual_addr.into();
             prop_assert_eq!(RawGroupAddress::try_from(group_raw)?, group_addr);
-            prop_assert_eq!(IndividualAddress::try_from(individual_raw)?, individual_addr);
+            prop_assert_eq!(IndividualAddress::from(individual_raw), individual_addr);
         });
     }
 
@@ -986,7 +989,7 @@ mod tests {
 
         // Test raw conversion
         let raw: u16 = individual_addr.into();
-        let from_raw = IndividualAddress::try_from(raw).unwrap();
+        let from_raw = IndividualAddress::from(raw);
         assert_eq!(from_raw, individual_addr);
     }
 
