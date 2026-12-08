@@ -6,9 +6,10 @@ use std::ops::RangeInclusive;
 
 /// Creates a DPT alias that delegates to an existing datapoint value type.
 ///
-/// Append `checked` after the metadata arguments when the base type rejects
-/// some input values. The generated constructor and conversion then return
-/// errors; without `checked`, the constructor and `From` must be infallible.
+/// Append `checked` after the metadata arguments when the conversion must
+/// validate values or the base type's [`DptInnerType::try_new`] can reject
+/// inputs. The generated constructor and conversion then return errors;
+/// without `checked`, the constructor and `From` must be infallible.
 #[macro_export]
 macro_rules! dpt_alias {
     ($name:ident, $main:literal, $sub:literal, $base:ty, $value_type:literal, $unit:expr, $ha_class:expr $(, $checked:ident)?) => {
@@ -75,7 +76,8 @@ macro_rules! dpt_alias {
         }
     };
     (@constructor $base:ty) => {
-        /// Creates a value from the underlying representation.
+        /// Creates a value from the underlying representation without validating it for writing.
+        /// Use [`Self::try_new`] when validation is required.
         ///
         /// # Panics
         /// Panics if the base type violates this alias's infallible-conversion contract.
