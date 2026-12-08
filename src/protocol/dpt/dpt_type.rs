@@ -611,8 +611,8 @@ impl DptType {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if `bytes.len()` doesn't match this
-    /// DPT's expected byte length.
+    /// Returns [`ProtocolError::DptError`] if the payload length is wrong or
+    /// its encoded value is invalid for this datapoint type.
     ///
     /// # Panics
     ///
@@ -1158,8 +1158,8 @@ impl DptType {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if `payload`'s variant doesn't
-    /// match what this DPT number encodes.
+    /// Returns [`ProtocolError::DptError`] if the payload variant does not
+    /// match this datapoint type, or its value cannot be encoded for it.
     pub fn encode(&self, payload: &DptPayload) -> Result<Vec<u8>> {
         let result: Result<Vec<u8>> = match (self.main(), payload) {
             (1, DptPayload::Bool(v)) => Ok(vec![u8::from(*v)]),

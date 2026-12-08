@@ -501,8 +501,8 @@ impl DptRegistry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if `dpt` was never registered, or
-    /// if `data` doesn't match that DPT's expected encoding.
+    /// Returns [`ProtocolError::DptError`] if `dpt` was never registered.
+    /// Otherwise, returns errors from the registered type's decoder.
     pub fn decode(&self, dpt: &str, data: &[u8]) -> Result<Box<dyn Any + Send + Sync>> {
         (self.codec(dpt)?.decode)(data)
     }
@@ -511,8 +511,9 @@ impl DptRegistry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if `dpt` was never registered, or
-    /// if `value` doesn't downcast to that DPT's concrete type.
+    /// Returns [`ProtocolError::DptError`] if `dpt` was never registered or
+    /// `value` has the wrong concrete type. Otherwise, returns errors from the
+    /// registered type's encoder.
     pub fn encode(&self, dpt: &str, value: &dyn Any) -> Result<Vec<u8>> {
         (self.codec(dpt)?.encode)(value)
     }
