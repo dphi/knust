@@ -384,7 +384,7 @@ impl Ord for Priority {
 }
 
 impl Priority {
-    /// Convert from u8 value
+    /// Decode the two low priority bits, ignoring the other bits of `value`.
     #[must_use]
     pub fn from_u8(value: u8) -> Self {
         match value & 0x03 {
