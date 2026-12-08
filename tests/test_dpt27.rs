@@ -40,7 +40,10 @@ fn output_masks_and_states_round_trip() {
             let view = DptType::CombinedInfoOnOff
                 .decode_ref(typed.as_bytes())
                 .unwrap();
-            assert_eq!(DptPayload::from(view), DptPayload::CombinedInfoOnOff(value));
+            assert_eq!(
+                DptPayload::from_view(view),
+                DptPayload::CombinedInfoOnOff(value)
+            );
             assert_eq!(
                 DptType::CombinedInfoOnOff
                     .parse(&value.to_string())

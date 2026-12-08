@@ -33,7 +33,7 @@ fn coordinates_validate_and_round_trip_wire_values() {
         );
         let view = DptType::GeographicalLocation.decode_ref(&raw).unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::GeographicalLocation(value)
         );
         assert_eq!(

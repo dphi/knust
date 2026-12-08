@@ -32,7 +32,7 @@ fn converter_info_validates_enums_addresses_and_unknown_levels() {
                 assert_eq!(value.lamp_emergency_time, 0x1234);
                 assert_eq!(value.lamp_total_operation_time, 0xabcd);
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.unwrap()),
                     DptPayload::ConverterInfo(value)
                 );
                 assert_eq!(DPTConverterInfo::try_new(value).unwrap().as_bytes(), raw);

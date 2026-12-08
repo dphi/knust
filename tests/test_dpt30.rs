@@ -34,7 +34,7 @@ fn all_channel_bits_use_knx_wire_order() {
             .decode_ref(typed.as_bytes())
             .unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::ChannelActivation24(value)
         );
         assert_eq!(

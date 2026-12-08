@@ -35,7 +35,7 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
                 assert_eq!(value.duration_test_discharge_time, 510);
                 assert_eq!(value.partial_duration_test_charge_level, None);
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.unwrap()),
                     DptPayload::ConverterTestResult(value)
                 );
                 let canonical = [first, 0x50, methods & 0xfc, 1, 0xfe, 255];

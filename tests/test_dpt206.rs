@@ -28,7 +28,7 @@ fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
                         },
                         delay_time: (delay != 0).then_some(delay),
                     };
-                    assert_eq!(DptPayload::from(view), DptPayload::ModeNext(value));
+                    assert_eq!(DptPayload::from_view(view), DptPayload::ModeNext(value));
                     assert_eq!(dpt.encode(&DptPayload::ModeNext(value)).unwrap(), raw);
                     assert_eq!(dpt.parse(&value.to_string()).unwrap(), raw);
                     assert!(reg.decode(number, &raw).is_ok());

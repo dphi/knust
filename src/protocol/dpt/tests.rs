@@ -653,6 +653,25 @@ fn test_dpt_wrapper() {
 }
 
 #[test]
+fn owned_payload_drops_rgbw_validity_flags() {
+    let bytes = [1, 2, 3, 4, 0, 0x05];
+    let view = DptType::ColorRGBW.decode_ref(&bytes).unwrap();
+    let payload = DptPayload::from_view(view);
+
+    assert_eq!(view.raw(), bytes);
+    assert_eq!(
+        payload,
+        DptPayload::ColorRGBW {
+            r: 1,
+            g: 2,
+            b: 3,
+            w: 4,
+        }
+    );
+    assert_eq!(DptType::ColorRGBW.encode(&payload).unwrap()[5], 0x0f);
+}
+
+#[test]
 fn test_dpt_registry() {
     let registry = DptRegistry::new();
     assert!(registry.decode("1.001", &[]).is_err());

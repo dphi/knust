@@ -54,10 +54,12 @@ fn version_decodes_every_wire_value_without_losing_bits() {
         assert_eq!(value.revision_number, (raw & 63) as u8);
         let view = DptType::Version.decode_ref(&bytes).unwrap();
         assert_eq!(view.raw().as_ptr(), bytes.as_ptr());
-        assert_eq!(DptPayload::from(view), DptPayload::Version(value));
+        assert_eq!(DptPayload::from_view(view), DptPayload::Version(value));
         assert_eq!(view.formatted(DptType::Version), value.to_string());
         assert_eq!(
-            DptType::Version.encode(&DptPayload::from(view)).unwrap(),
+            DptType::Version
+                .encode(&DptPayload::from_view(view))
+                .unwrap(),
             bytes
         );
         assert_eq!(view.as_f64(), None);

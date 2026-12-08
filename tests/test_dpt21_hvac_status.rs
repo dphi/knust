@@ -33,7 +33,7 @@ macro_rules! check_typed_status {
             assert!(any.downcast_ref::<$wrapper>().is_some());
 
             let view = dpt.decode_ref(&bytes).unwrap();
-            let payload = DptPayload::from(view);
+            let payload = DptPayload::from_view(view);
             assert_eq!(dpt.encode(&payload).unwrap(), [raw & $mask]);
             assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), [raw & $mask]);
         }
@@ -70,7 +70,7 @@ macro_rules! check_typed_status16 {
                     .is_some()
             );
             let view = dpt.decode_ref(&bytes).unwrap();
-            let payload = DptPayload::from(view);
+            let payload = DptPayload::from_view(view);
             assert_eq!(dpt.encode(&payload).unwrap(), canonical);
             assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), canonical);
         }
@@ -130,7 +130,7 @@ fn rf_mode_info_decodes_invalid_received_flag_but_rejects_writes() {
         );
 
         let view = dpt.decode_ref(&bytes).unwrap();
-        let payload = DptPayload::from(view);
+        let payload = DptPayload::from_view(view);
         if raw & 1 == 0 {
             assert!(typed.encode().is_err());
             assert!(registry.encode("21.1000", &typed).is_err());

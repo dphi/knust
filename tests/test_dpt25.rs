@@ -30,7 +30,7 @@ fn repetitions_validate_all_octets_and_round_trip() {
             };
             assert_eq!(decoded.unwrap().value(), value);
             assert_eq!(
-                DptPayload::from(view.unwrap()),
+                DptPayload::from_view(view.unwrap()),
                 DptPayload::DoubleNibble(value)
             );
             assert_eq!(

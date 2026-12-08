@@ -33,7 +33,7 @@ fn color_temperature_transition_tracks_validity_and_rounding() {
             .decode_ref(&raw)
             .unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::ColorTemperatureTransition(value)
         );
         let canonical = DPTColorTemperatureTransition::try_new(value).unwrap();

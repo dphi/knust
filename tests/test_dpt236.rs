@@ -37,7 +37,7 @@ fn prioritised_mode_round_trips_every_octet() {
         );
         let view = DptType::PrioritisedModeControl.decode_ref(&raw).unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::PrioritisedModeControl(value)
         );
         assert_eq!(

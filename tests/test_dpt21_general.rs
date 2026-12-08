@@ -17,7 +17,7 @@ fn general_and_device_status_preserve_known_bits() {
         for raw in 0..=u8::MAX {
             let bytes = [raw];
             let view = dpt.decode_ref(&bytes).unwrap();
-            let payload = DptPayload::from(view);
+            let payload = DptPayload::from_view(view);
             assert_eq!(dpt.encode(&payload).unwrap(), [raw & mask]);
             assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), [raw & mask]);
             assert!(reg.decode(number, &bytes).is_ok());

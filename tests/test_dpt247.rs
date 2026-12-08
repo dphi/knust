@@ -37,7 +37,7 @@ fn converter_test_info_reuses_date_time_flags_and_encodes_updated_fields() {
         .decode_ref(typed.as_bytes())
         .unwrap();
     assert_eq!(
-        DptPayload::from(view),
+        DptPayload::from_view(view),
         DptPayload::ConverterTestInfo(decoded.clone())
     );
     assert_eq!(

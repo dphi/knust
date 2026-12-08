@@ -297,8 +297,14 @@ impl DptPayload {
     }
 }
 
-impl<'payload> From<DptView<'payload>> for DptPayload {
-    fn from(view: DptView<'payload>) -> Self {
+impl DptPayload {
+    /// Decode a borrowed view into an owned payload.
+    ///
+    /// Some payload variants omit wire metadata, including date/time status
+    /// flags and color validity flags. Use [`DptView::raw`] to retain the wire
+    /// representation.
+    #[must_use]
+    pub fn from_view(view: DptView<'_>) -> Self {
         match view {
             DptView::Bool(v) => Self::Bool(v.value()),
             DptView::Control2(v) => Self::BinaryControl {

@@ -70,7 +70,10 @@ fn all_character_octets_decode_consistently() {
             assert_eq!(character.to_text(), expected);
             assert_eq!(view.raw().as_ptr(), raw.as_ptr());
             assert_eq!(view.formatted(dpt), expected);
-            assert_eq!(DptPayload::from(view), DptPayload::String(expected.clone()));
+            assert_eq!(
+                DptPayload::from_view(view),
+                DptPayload::String(expected.clone())
+            );
             assert_eq!(view.as_f64(), None);
             assert_eq!(view.as_bool(), None);
             let typed = if dpt == DptType::Character {

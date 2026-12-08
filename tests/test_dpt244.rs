@@ -32,7 +32,7 @@ fn converter_status_validates_enums_and_ignores_reserved_bits() {
         if valid {
             let value = typed.unwrap().value();
             assert_eq!(
-                DptPayload::from(view.unwrap()),
+                DptPayload::from_view(view.unwrap()),
                 DptPayload::ConverterStatus(value)
             );
             let canonical = [bytes[0] & 0xf3, bytes[1]];

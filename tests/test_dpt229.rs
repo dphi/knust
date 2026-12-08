@@ -36,7 +36,7 @@ fn metering_values_validate_unit_codes_and_status_flags() {
                     canonical
                 );
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.unwrap()),
                     DptPayload::MeteringValue(value)
                 );
                 assert_eq!(

@@ -27,7 +27,7 @@ fn xyy_transition_validity_rounding_and_bounds() {
         assert_eq!(DPTColorXYYTransition::decode(&raw).unwrap().value(), value);
         let view = DptType::XYYColorTransition.decode_ref(&raw).unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::XYYColorTransition(value)
         );
         let canonical = DPTColorXYYTransition::try_new(value).unwrap();

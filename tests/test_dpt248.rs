@@ -30,7 +30,7 @@ fn fixed_converter_info_validity_levels_and_feature_bits() {
                 assert_eq!(value.emergency_min_level, None);
                 assert_eq!(value.emergency_max_level, Some(254));
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.unwrap()),
                     DptPayload::ConverterInfoFix(value)
                 );
                 assert_eq!(DPTConverterInfoFix::try_new(value).unwrap().as_bytes(), raw);

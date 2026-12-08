@@ -60,7 +60,7 @@ fn optional_temperature_fields_and_subtype_bounds() {
         let raw = dpt.encode(&payload).unwrap();
         assert_eq!(&raw[2..4], [0x7f, 0xff]);
         let view = dpt.decode_ref(&raw).unwrap();
-        assert_eq!(DptPayload::from(view), payload);
+        assert_eq!(DptPayload::from_view(view), payload);
         assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), raw);
         assert!(reg.decode(number, &raw).is_ok());
         assert!(dpt.decode_ref(&raw[..raw.len() - 1]).is_err());

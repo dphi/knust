@@ -33,7 +33,7 @@ fn runtime_strings_match_typed_codecs() {
                     .to_owned()
             };
             assert_eq!(view.formatted(dpt), typed);
-            assert_eq!(DptPayload::from(view), DptPayload::String(typed));
+            assert_eq!(DptPayload::from_view(view), DptPayload::String(typed));
         }
     }
     let mut raw = [0; 14];

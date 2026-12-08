@@ -24,11 +24,11 @@ fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
                     raw[len - 1] = flags;
                 }
                 let view = dpt.decode_ref(&raw).unwrap();
-                let payload = DptPayload::from(view);
+                let payload = DptPayload::from_view(view);
                 let canonical = dpt.encode(&payload).unwrap();
                 assert_eq!(dpt.parse(&payload.formatted(None)).unwrap(), canonical);
                 assert_eq!(
-                    DptPayload::from(dpt.decode_ref(&canonical).unwrap()),
+                    DptPayload::from_view(dpt.decode_ref(&canonical).unwrap()),
                     payload
                 );
                 if !masked {

@@ -38,7 +38,10 @@ fn scene_configuration_and_dali_diagnostics_round_trip_all_octets() {
             ),
         ] {
             assert_eq!(number.parse::<DptType>().ok(), Some(dpt));
-            assert_eq!(DptPayload::from(dpt.decode_ref(&raw).unwrap()), payload);
+            assert_eq!(
+                DptPayload::from_view(dpt.decode_ref(&raw).unwrap()),
+                payload
+            );
             assert_eq!(dpt.encode(&payload).unwrap(), raw);
             assert_eq!(dpt.parse(&payload.formatted(None)).unwrap(), raw);
             assert!(registry.decode(number, &raw).is_ok());

@@ -35,7 +35,7 @@ fn forecast_validity_sentinels_and_subtype_ranges() {
                 assert_eq!(&raw[6..8], [0x7f, 0xff]);
             }
             let view = dpt.decode_ref(&raw).unwrap();
-            assert_eq!(DptPayload::from(view), payload);
+            assert_eq!(DptPayload::from_view(view), payload);
             assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), raw);
             assert!(reg.decode(number, &raw).is_ok());
         }
@@ -43,7 +43,7 @@ fn forecast_validity_sentinels_and_subtype_ranges() {
         assert!(dpt.decode_ref(&[8, 0, 0, 0, 0, 0, 0, 0]).is_err());
         let sentinel = [3, 0, 0, 0, 0x7f, 0xff, 0x7f, 0xff];
         assert_eq!(
-            DptPayload::from(dpt.decode_ref(&sentinel).unwrap()),
+            DptPayload::from_view(dpt.decode_ref(&sentinel).unwrap()),
             DptPayload::Forecast(Forecast {
                 delay_time: None,
                 probability: None,

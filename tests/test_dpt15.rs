@@ -26,7 +26,7 @@ fn access_data_encodes_decimal_digits_and_validates() {
             assert_eq!(raw[3], flags);
             assert_eq!(DPTAccessData::decode(raw).unwrap().value(), value);
             let view = DptType::AccessData.decode_ref(raw).unwrap();
-            assert_eq!(DptPayload::from(view), DptPayload::AccessData(value));
+            assert_eq!(DptPayload::from_view(view), DptPayload::AccessData(value));
             assert_eq!(DptType::AccessData.parse(&value.to_string()).unwrap(), raw);
             assert!(registry.decode("15.000", raw).is_ok());
         }

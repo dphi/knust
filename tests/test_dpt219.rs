@@ -26,7 +26,7 @@ fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
                     if priority == 3 { None } else { Some(priority) }
                 );
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.unwrap()),
                     DptPayload::AlarmInfo(value)
                 );
                 assert_eq!(

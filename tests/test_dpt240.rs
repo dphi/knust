@@ -35,7 +35,10 @@ fn blind_positions_use_independent_validity_bits() {
             let view = DptType::CombinedPosition
                 .decode_ref(typed.as_bytes())
                 .unwrap();
-            assert_eq!(DptPayload::from(view), DptPayload::CombinedPosition(value));
+            assert_eq!(
+                DptPayload::from_view(view),
+                DptPayload::CombinedPosition(value)
+            );
             assert_eq!(
                 DptType::CombinedPosition.parse(&value.to_string()).unwrap(),
                 typed.as_bytes()

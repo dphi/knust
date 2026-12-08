@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Use `DptPayload::from_view` to decode a borrowed datapoint view. This
+  replaces the `From<DptView>` conversion, which could omit wire metadata.
+
 - Use `TryFrom<u8>` for main and middle group components; out-of-range values
   now return an error instead of panicking during conversion.
 

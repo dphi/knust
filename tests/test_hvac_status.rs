@@ -16,7 +16,7 @@ fn combined_hvac_statuses_preserve_known_bits_and_ignore_reserved_bits() {
             (DptType::CombinedStatusRTC, "22.103"),
         ] {
             let view = dpt.decode_ref(&bytes).unwrap();
-            let payload = DptPayload::from(view);
+            let payload = DptPayload::from_view(view);
             assert_eq!(dpt.encode(&payload).unwrap(), (raw & 0x01ff).to_be_bytes());
             assert_eq!(
                 dpt.parse(&view.formatted(dpt)).unwrap(),
@@ -40,7 +40,7 @@ fn combined_hvac_statuses_preserve_known_bits_and_ignore_reserved_bits() {
             [raw & 0x1f]
         );
         assert_eq!(
-            DptPayload::from(DptType::CombinedStatusRTSM.decode_ref(&bytes).unwrap()),
+            DptPayload::from_view(DptType::CombinedStatusRTSM.decode_ref(&bytes).unwrap()),
             DptPayload::StatusRTSM(typed.value())
         );
         assert_eq!(

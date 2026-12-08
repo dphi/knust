@@ -29,7 +29,10 @@ fn language_and_region_codes_validate_and_normalize() {
             let view = dpt.decode_ref(input.as_bytes()).unwrap();
             assert_eq!(view.raw(), input.as_bytes());
             assert_eq!(view.formatted(dpt), expected);
-            assert_eq!(DptPayload::from(view), DptPayload::String(expected.into()));
+            assert_eq!(
+                DptPayload::from_view(view),
+                DptPayload::String(expected.into())
+            );
             assert_eq!(dpt.parse(input).unwrap(), expected.as_bytes());
             assert!(registry.decode(number, input.as_bytes()).is_ok());
         }

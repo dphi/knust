@@ -20,7 +20,7 @@ fn scaling_times_validate_writes_but_decode_zero_wire_values() {
                 let raw = dpt.encode(&value).unwrap();
                 assert_eq!(&raw[..2], u16::try_from(ticks).unwrap().to_be_bytes());
                 let view = dpt.decode_ref(&raw).unwrap();
-                assert_eq!(DptPayload::from(view), value);
+                assert_eq!(DptPayload::from_view(view), value);
                 assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), raw);
                 assert!(registry.decode(number, &raw).is_ok());
             }

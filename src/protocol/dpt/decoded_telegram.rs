@@ -45,13 +45,13 @@ impl<'data> DecodedTelegram<'data> {
     /// Format the value for display, including its unit where applicable.
     #[must_use]
     pub fn formatted(&self) -> String {
-        let payload = DptPayload::from(self.view);
+        let payload = DptPayload::from_view(self.view);
         payload.formatted(self.dpt.unit())
     }
     /// Copy the decoded value into an owned payload independent of the telegram.
     #[must_use]
     pub fn to_owned_payload(&self) -> DptPayload {
-        DptPayload::from(self.view)
+        DptPayload::from_view(self.view)
     }
     /// Whether this telegram carries a group-value write.
     #[must_use]

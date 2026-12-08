@@ -37,7 +37,7 @@ fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {
             };
             assert_eq!(typed.unwrap().value(), value);
             assert_eq!(
-                DptPayload::from(view.unwrap()),
+                DptPayload::from_view(view.unwrap()),
                 DptPayload::DALIControlGearDiagnostic(value)
             );
             assert_eq!(

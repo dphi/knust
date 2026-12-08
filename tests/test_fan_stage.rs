@@ -19,7 +19,7 @@ fn fan_stage_preserves_every_octet() {
         let payload = DptPayload::UnsignedInt(value.into());
         assert_eq!(DptType::FanStage.encode(&payload).unwrap(), [value]);
         assert_eq!(
-            DptPayload::from(DptType::FanStage.decode_ref(&[value]).unwrap()),
+            DptPayload::from_view(DptType::FanStage.decode_ref(&[value]).unwrap()),
             payload
         );
         let telegram = Telegram::group_write_value::<DPTFanStage>(

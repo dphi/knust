@@ -29,7 +29,7 @@ fn actuator_subtypes_validate_percentages_and_masks() {
             let view = dpt.decode_ref(&bytes);
             assert_eq!(view.is_ok(), valid);
             if let Ok(view) = view {
-                let payload = DptPayload::from(view);
+                let payload = DptPayload::from_view(view);
                 let canonical = dpt.encode(&payload).unwrap();
                 assert_eq!(canonical[1], bytes[1] & mask);
                 if optional && bytes[1] & 1 == 0 {

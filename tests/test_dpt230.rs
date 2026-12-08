@@ -28,7 +28,7 @@ fn mbus_address_fields_round_trip_and_preserve_unknown_media() {
         assert_eq!(typed.as_bytes(), raw);
         assert_eq!(DPTMBusAddress::decode(&raw).unwrap().value(), value);
         let view = DptType::MBusAddress.decode_ref(&raw).unwrap();
-        assert_eq!(DptPayload::from(view), DptPayload::MBusAddress(value));
+        assert_eq!(DptPayload::from_view(view), DptPayload::MBusAddress(value));
         assert_eq!(DptType::MBusAddress.parse(&value.to_string()).unwrap(), raw);
         assert!(registry.decode("230.1000", &raw).is_ok());
         let telegram = Telegram::group_write_value::<DPTMBusAddress>(

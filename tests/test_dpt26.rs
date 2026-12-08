@@ -20,7 +20,7 @@ fn scene_info_handles_every_octet_and_writes_canonical_values() {
         let typed = DPTSceneInfo::decode(&raw).unwrap();
         assert_eq!(typed.value(), expected);
         let view = DptType::SceneInfo.decode_ref(&raw).unwrap();
-        assert_eq!(DptPayload::from(view), DptPayload::SceneInfo(expected));
+        assert_eq!(DptPayload::from_view(view), DptPayload::SceneInfo(expected));
         let canonical = [byte & 0x7f];
         assert_eq!(
             DptType::SceneInfo
