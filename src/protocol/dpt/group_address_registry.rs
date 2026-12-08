@@ -93,8 +93,8 @@ pub struct GroupAddressState {
     pub last_tried: Option<Instant>,
 }
 
-impl From<&Binding> for GroupAddressState {
-    fn from(binding: &Binding) -> Self {
+impl GroupAddressState {
+    fn from_binding(binding: &Binding) -> Self {
         Self {
             dpt: binding.dpt,
             ttl: binding.ttl,
@@ -363,7 +363,7 @@ impl GroupAddressRegistry {
     pub fn state(&self, address: RawGroupAddress) -> Option<GroupAddressState> {
         read_lock(&self.entries)
             .get(&address)
-            .map(|b| GroupAddressState::from(&*read_lock(b)))
+            .map(|b| GroupAddressState::from_binding(&read_lock(b)))
     }
 }
 
