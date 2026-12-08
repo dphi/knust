@@ -390,10 +390,15 @@ impl SecureSession {
 
     /// Encrypt a KNX/IP frame for transmission.
     ///
+    /// Once the session key is available, this reserves a sequence number even
+    /// if wrapping the frame later fails.
+    ///
     /// # Errors
     ///
-    /// Returns [`SecurityError::InvalidConfiguration`] if the session key
-    /// hasn't been established yet (handshake not complete).
+    /// Returns [`SecurityError::InvalidConfiguration`] if the session key has
+    /// not been established, or a cryptographic error if the sequence is
+    /// exhausted, the wrapped frame exceeds the KNX/IP length limit, or
+    /// encryption fails.
     pub async fn encrypt_frame(&self, plain_frame: &[u8]) -> Result<Vec<u8>> {
         let session_key = self.session_key.read().await;
         if !session_key.initialized {
@@ -412,13 +417,16 @@ impl SecureSession {
         wrapper.seal(&session_key.key, plain_frame)
     }
 
-    /// Decrypt a `SecureWrapper` frame.
+    /// Authenticate and decrypt a `SecureWrapper` frame.
+    ///
+    /// Accepted sequence numbers advance the replay counter; repeated or older
+    /// frames are rejected.
     ///
     /// # Errors
     ///
-    /// Returns [`SecurityError::InvalidConfiguration`] if the session key
-    /// hasn't been established yet, or [`SecurityError::CryptographicError`]
-    /// if `encrypted_frame` is too short to be a valid `SecureWrapper`.
+    /// Returns [`SecurityError::InvalidConfiguration`] if the session key has
+    /// not been established, or [`SecurityError::CryptographicError`] if the
+    /// wrapper header, length, session ID, MAC, or sequence is invalid.
     pub async fn decrypt_frame(&self, encrypted_frame: &[u8]) -> Result<Vec<u8>> {
         let session_key = self.session_key.read().await;
         if !session_key.initialized {
