@@ -538,6 +538,54 @@ impl TryFrom<&[u8]> for CemiFrame {
     }
 }
 
+impl TryFrom<&[u8]> for CemiPropertyInfo {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl TryFrom<&[u8]> for CemiPropertyReadRequest {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl TryFrom<&[u8]> for CemiPropertyReadResponse {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl TryFrom<&[u8]> for CemiPropertyWriteRequest {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl TryFrom<&[u8]> for CemiPropertyWriteResponse {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::decode(data)
+    }
+}
+
+impl TryFrom<&[u8]> for CemiPropertyInfoIndication {
+    type Error = KnxError;
+
+    fn try_from(data: &[u8]) -> Result<Self> {
+        Self::parse(data)
+    }
+}
+
 /// CEMI message codes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MessageCode {
@@ -1271,6 +1319,15 @@ impl AdditionalInfo {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn property_header_try_from_uses_wire_decoder() {
+        let bytes = [0, 1, 2, 3, 0x10, 4];
+        let decoded = CemiPropertyInfo::try_from(bytes.as_slice()).unwrap();
+        assert_eq!(decoded.encode().unwrap(), bytes);
+        assert!(CemiPropertyInfo::try_from(&bytes[..5]).is_err());
+        assert!(CemiPropertyInfoIndication::try_from(&bytes[..]).is_err());
+    }
 
     #[test]
     fn cemi_try_from_matches_parser_for_valid_and_invalid_bytes() {
