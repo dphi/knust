@@ -94,7 +94,9 @@ impl HeartbeatMonitor {
             .expect("heartbeat timestamp lock poisoned")
     }
 
-    /// Record a successful heartbeat response.
+    /// Record a successful heartbeat response and reset the failure count.
+    ///
+    /// Once the tunnel is declared lost, this does not clear the lost state.
     ///
     /// # Panics
     ///

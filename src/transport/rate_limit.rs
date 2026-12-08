@@ -32,6 +32,7 @@ pub struct RateLimiter {
 }
 
 impl RateLimiter {
+    /// Create a limiter initially holding `config.burst` tokens.
     #[must_use]
     pub fn new(config: RateLimitConfig) -> Self {
         let tokens = f64::from(config.burst);
