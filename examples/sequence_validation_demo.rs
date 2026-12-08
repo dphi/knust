@@ -121,7 +121,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     // Create TunnellingRequest
-    let request = TunnellingRequest::new(1, 42, sample_cemi.clone());
+    let request = TunnellingRequest::new(1, 42, sample_cemi);
     println!("  Created TunnellingRequest:");
     println!("    Channel ID: {}", request.communication_channel_id);
     println!("    Sequence: {}", request.sequence_counter);

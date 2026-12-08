@@ -409,7 +409,7 @@ mod property_tests {
         fn prop_key_derivation_deterministic(password in "[a-zA-Z0-9]{1,32}") {
             let derived1 = primitives::derive_user_password(&password);
             let derived2 = primitives::derive_user_password(&password);
-            prop_assert_eq!(derived1.clone(), derived2, "Key derivation should be deterministic");
+            prop_assert_eq!(&derived1, &derived2, "Key derivation should be deterministic");
             prop_assert_eq!(derived1.len(), 16, "Derived key should be 16 bytes");
         }
     }
@@ -428,7 +428,7 @@ mod property_tests {
             let alice_shared = alice.exchange(&bob.public_key);
             let bob_shared = bob.exchange(&alice.public_key);
 
-            prop_assert_eq!(alice_shared.clone(), bob_shared, "ECDH shared secrets should match");
+            prop_assert_eq!(&alice_shared, &bob_shared, "ECDH shared secrets should match");
             prop_assert_eq!(alice_shared.len(), 32, "Shared secret should be 32 bytes");
         }
     }

@@ -1795,7 +1795,7 @@ mod tests {
             FunctionPropertyStateResponse {
                 return_code: None,
                 data: vec![1],
-                ..success.clone()
+                ..success
             }
             .encode()
             .is_err()
