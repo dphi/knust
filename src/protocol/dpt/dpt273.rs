@@ -3,11 +3,16 @@ use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
+/// Optional delay, probability, and bounds for a DPT 273 forecast.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forecast {
+    /// Delay in minutes; `Some(0)` is invalid.
     pub delay_time: Option<u16>,
+    /// Probability percentage from 0 through 100, if specified.
     pub probability: Option<u8>,
+    /// Upper bound in the units of the forecast subtype, if specified.
     pub maximum_value: Option<f64>,
+    /// Lower bound in the units of the forecast subtype, if specified.
     pub minimum_value: Option<f64>,
 }
 fn bad(details: &str) -> crate::error::KnxError {
@@ -132,6 +137,7 @@ impl std::str::FromStr for Forecast {
 }
 macro_rules! forecast {
     ($name:ident, $sub:literal, $number:literal, $kind:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name([u8; 8]);
         impl $name {
@@ -202,6 +208,7 @@ forecast!(
     "forecast_sun_intensity"
 );
 
+/// Borrowed view of a DPT 273 payload interpreted using its subtype.
 #[derive(Debug, Clone, Copy)]
 pub struct ForecastView<'payload> {
     pub(super) data: &'payload [u8],

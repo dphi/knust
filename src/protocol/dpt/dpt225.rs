@@ -64,6 +64,7 @@ scaling_value!(
 
 macro_rules! scaling_time {
     ($name:ident,$value:ident,$number:literal,$kind:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 3]);
         impl $name {

@@ -6,6 +6,7 @@ use std::ops::RangeInclusive;
 
 macro_rules! mode {
     ($name:ident, $number:literal, $kind:literal, $max:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 1]);
 

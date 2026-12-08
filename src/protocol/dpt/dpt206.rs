@@ -3,9 +3,12 @@ use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
+/// Requested mode and delay for a DPT 206 mode-next value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ModeNext {
+    /// Mode value; the allowed values and meaning of `None` depend on the subtype.
     pub mode: Option<u8>,
+    /// Delay; `None` encodes as zero, while `Some(0)` is invalid.
     pub delay_time: Option<u16>,
 }
 fn bad() -> crate::error::KnxError {
@@ -70,6 +73,7 @@ impl std::str::FromStr for ModeNext {
 }
 macro_rules! mode {
     ($name:ident,$sub:literal,$number:literal,$kind:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 3]);
         impl $name {
@@ -116,6 +120,7 @@ mode!(DPTDHWModeNext, 102, "206.102", "dhw_mode_next");
 mode!(DPTOccModeNext, 104, "206.104", "occupancy_mode_next");
 mode!(DPTBuildingModeNext, 105, "206.105", "building_mode_next");
 
+/// Borrowed view of a DPT 206 payload interpreted using its subtype.
 #[derive(Debug, Clone, Copy)]
 pub struct ModeNextView<'payload> {
     pub(super) data: &'payload [u8],
