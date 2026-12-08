@@ -72,6 +72,11 @@ pub struct StringAscii {
 }
 
 impl StringAscii {
+    /// Create an ASCII payload, replacing non-ASCII characters with `?` on the wire.
+    ///
+    /// [`Self::value`] retains the original input. Decoding the payload reflects
+    /// the substitution and removes NUL bytes.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is longer than 14 characters.
@@ -147,6 +152,11 @@ pub struct StringLatin1 {
 }
 
 impl StringLatin1 {
+    /// Create a Latin-1 payload, replacing characters outside Latin-1 with `?` on the wire.
+    ///
+    /// [`Self::value`] retains the original input. Decoding the payload reflects
+    /// the substitution and removes NUL bytes.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is longer than 14 characters.
