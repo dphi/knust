@@ -72,8 +72,8 @@ impl FromStr for Address {
 /// already trust (a literal, e.g. — invalid input there is a bug and
 /// panics, or fails to compile if used in a `const`). For a genuinely
 /// dynamic value where you want a recoverable [`AddressError`] instead of a
-/// panic, build the whole [`RawGroupAddress`] via [`RawGroupAddress::try_new`]
-/// (which takes raw `u8`s) rather than constructing a `MainGroup` directly.
+/// panic, use [`MainGroup::try_from`] or build the whole [`RawGroupAddress`]
+/// via [`RawGroupAddress::try_new`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MainGroup(u8);
 
@@ -98,12 +98,18 @@ impl MainGroup {
     }
 }
 
-impl From<u8> for MainGroup {
-    /// # Panics
-    ///
-    /// Panics if `value > Self::MAX` — same guarantee as [`Self::new`].
-    fn from(value: u8) -> Self {
-        Self::new(value)
+impl TryFrom<u8> for MainGroup {
+    type Error = AddressError;
+
+    fn try_from(value: u8) -> std::result::Result<Self, Self::Error> {
+        if value > Self::MAX {
+            return Err(AddressError::InvalidRange {
+                component: "main",
+                value: u32::from(value),
+                max: u32::from(Self::MAX),
+            });
+        }
+        Ok(Self(value))
     }
 }
 
@@ -139,12 +145,18 @@ impl MiddleGroup {
     }
 }
 
-impl From<u8> for MiddleGroup {
-    /// # Panics
-    ///
-    /// Panics if `value > Self::MAX` — same guarantee as [`Self::new`].
-    fn from(value: u8) -> Self {
-        Self::new(value)
+impl TryFrom<u8> for MiddleGroup {
+    type Error = AddressError;
+
+    fn try_from(value: u8) -> std::result::Result<Self, Self::Error> {
+        if value > Self::MAX {
+            return Err(AddressError::InvalidRange {
+                component: "middle",
+                value: u32::from(value),
+                max: u32::from(Self::MAX),
+            });
+        }
+        Ok(Self(value))
     }
 }
 
@@ -678,6 +690,14 @@ impl std::error::Error for AddressError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_component_conversions_reject_out_of_range_values() {
+        assert_eq!(MainGroup::try_from(15).unwrap().get(), 15);
+        assert!(MainGroup::try_from(16).is_err());
+        assert_eq!(MiddleGroup::try_from(7).unwrap().get(), 7);
+        assert!(MiddleGroup::try_from(8).is_err());
+    }
     use proptest::prelude::*;
     use std::str::FromStr;
 

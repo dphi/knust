@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Use `TryFrom<u8>` for main and middle group components; out-of-range values
+  now return an error instead of panicking during conversion.
+
 - The `transport::rate_limit` module is now named `transport::rate_limiter`.
 - The `transport::queue` module is now named `transport::telegram_queue`.
 - The `heartbeat`, `receive_limiter`, and `routing` transport modules are now
