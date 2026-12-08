@@ -8,7 +8,7 @@ use std::net::SocketAddr;
 async fn test_sequence_validation_valid_sequence() {
     // Create a tunneling connection
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Test valid sequence numbers (0, 1, 2, ...)
     assert_eq!(
@@ -33,7 +33,7 @@ async fn test_sequence_validation_valid_sequence() {
 #[tokio::test]
 async fn test_sequence_validation_duplicate_sequence() {
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process first frame (sequence 0)
     assert_eq!(
@@ -60,7 +60,7 @@ async fn test_sequence_validation_duplicate_sequence() {
 #[tokio::test]
 async fn test_sequence_validation_invalid_sequence() {
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process first frame (sequence 0)
     assert_eq!(
@@ -83,7 +83,7 @@ async fn test_sequence_validation_invalid_sequence() {
 #[tokio::test]
 async fn test_sequence_validation_wraparound() {
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Set sequence to near wraparound (254, 255, 0)
     // First, advance to sequence 254
@@ -113,7 +113,7 @@ async fn test_sequence_validation_wraparound() {
 #[tokio::test]
 async fn test_sequence_validation_duplicate_after_wraparound() {
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Advance to sequence 255
     for i in 0..256u16 {
@@ -138,7 +138,7 @@ async fn test_sequence_validation_duplicate_after_wraparound() {
 #[tokio::test]
 async fn test_sequence_reset() {
     let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process some frames
     for i in 0..5 {
@@ -261,7 +261,7 @@ mod property_tests {
         ) {
             let _ = tokio_test::block_on(async {
                 let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
-                let connection = Tunnel::new_udp(gateway_addr);
+                let connection = Tunnel::new_with_udp(gateway_addr);
 
                 let mut expected = 0u8;
                 for &seq in &sequences {

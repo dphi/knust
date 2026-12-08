@@ -625,7 +625,7 @@ impl TunnelServer {
         let (data_endpoint, crd, assigned_address) = match kind {
             ClientSessionKind::Tunnel => (
                 match data_link {
-                    ClientLink::Tcp { .. } => Hpai::new_tcp_route_back(),
+                    ClientLink::Tcp { .. } => Hpai::new_with_tcp_route_back(),
                     ClientLink::Udp { .. } => Hpai::new(self.local_addr),
                 },
                 build_tunnel_crd(self.individual_address),
@@ -633,7 +633,7 @@ impl TunnelServer {
             ),
             ClientSessionKind::DeviceManagement => (
                 match data_link {
-                    ClientLink::Tcp { .. } => Hpai::new_tcp_route_back(),
+                    ClientLink::Tcp { .. } => Hpai::new_with_tcp_route_back(),
                     ClientLink::Udp { .. } => Hpai::new(self.local_addr),
                 },
                 ConnectionRequestInfo::new_device_management().serialize(),
@@ -1058,7 +1058,7 @@ mod tests {
     }
 
     async fn connected_client(server_addr: SocketAddr) -> Tunnel {
-        let mut tunnel = Tunnel::new_udp(server_addr);
+        let mut tunnel = Tunnel::new_with_udp(server_addr);
         tunnel.connect().await.unwrap();
         tunnel
     }
@@ -1479,7 +1479,7 @@ mod tests {
     // --- TCP: same dispatch path, different acceptor ---
 
     async fn connected_tcp_client(server_addr: SocketAddr) -> Tunnel {
-        let mut tunnel = Tunnel::new_tcp(server_addr);
+        let mut tunnel = Tunnel::new_with_tcp(server_addr);
         tunnel.connect().await.unwrap();
         tunnel
     }
@@ -1732,7 +1732,7 @@ mod tests {
         .await
         .unwrap();
 
-        let mut tunnel = Tunnel::new_udp(server.local_addr());
+        let mut tunnel = Tunnel::new_with_udp(server.local_addr());
         tunnel.connect_secure(&client_security).await.unwrap();
         assert!(tunnel.is_connected());
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -1820,7 +1820,7 @@ mod tests {
         .await
         .unwrap();
 
-        let mut tunnel = Tunnel::new_udp(server.local_addr());
+        let mut tunnel = Tunnel::new_with_udp(server.local_addr());
         let result = tunnel.connect_secure(&client_security).await;
         assert!(matches!(
             result,
@@ -1845,7 +1845,7 @@ mod tests {
         .await
         .unwrap();
 
-        let mut tunnel = Tunnel::new_udp(server.local_addr());
+        let mut tunnel = Tunnel::new_with_udp(server.local_addr());
         let result = time::timeout(Duration::from_millis(500), tunnel.connect()).await;
         // Either a timeout (server silently drops the plaintext ConnectRequest)
         // or an explicit error is acceptable — what matters is it never succeeds.
@@ -1925,7 +1925,7 @@ mod tests {
 
         // Never sends SessionAuthenticate. Tries to sneak a ConnectRequest
         // through anyway, now that it has a working session key.
-        let connect_request = ConnectRequest::new_route_back();
+        let connect_request = ConnectRequest::new_with_route_back();
         let inner =
             KnxIpFrame::new(ServiceType::ConnectRequest, connect_request.serialize()).serialize();
         let wrapped = attacker_session.encrypt_frame(&inner).await.unwrap();

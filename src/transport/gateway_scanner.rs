@@ -263,7 +263,7 @@ impl GatewayScanner {
     /// Build a KNX/IP discovery request frame.
     fn build_discovery_request(local_addr: SocketAddr, kind: FrameType) -> Vec<u8> {
         let hpai = if local_addr.ip().is_unspecified() {
-            Hpai::route_back()
+            Hpai::new_with_route_back()
         } else {
             Hpai::new(local_addr)
         };

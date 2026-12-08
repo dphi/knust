@@ -121,7 +121,7 @@ proptest! {
                         // Note: This will fail in test environment without actual gateway,
                         // but we're testing the consistency of the API and initial state
                         let short_timeout = std::time::Duration::from_millis(100); // Very short timeout for tests
-                        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, short_timeout);
+                        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, short_timeout);
                         // Connection should start in Disconnected state
                         let initial_state = conn.state();
                         prop_assert_eq!(
@@ -157,7 +157,7 @@ proptest! {
                         // Note: This will fail in test environment without actual gateway,
                         // but we're testing the consistency of the API and initial state
                         let short_timeout = std::time::Duration::from_millis(100); // Very short timeout for tests
-                        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, short_timeout);
+                        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, short_timeout);
                         // Connection should start in Disconnected state
                         let initial_state = conn.state();
                         prop_assert_eq!(
@@ -328,7 +328,7 @@ mod unit_tests {
         };
 
         // Test connection creation
-        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, test_config.test_timeout());
+        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, test_config.test_timeout());
 
         // Test initial state
         assert_eq!(conn.state(), TransportState::Disconnected);
@@ -383,7 +383,7 @@ mod unit_tests {
         };
 
         // Test connection creation
-        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, test_config.test_timeout());
+        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, test_config.test_timeout());
 
         // Test initial state
         assert_eq!(conn.state(), TransportState::Disconnected);

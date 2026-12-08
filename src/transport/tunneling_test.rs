@@ -12,7 +12,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tunnel_creation() {
-        let conn = Tunnel::new_udp(gateway());
+        let conn = Tunnel::new_with_udp(gateway());
 
         assert_eq!(Connection::state(&conn), TransportState::Disconnected);
         assert_eq!(conn.channel_id(), 0);
@@ -27,7 +27,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tunnel_sequence_management() {
-        let conn = Tunnel::new_udp(gateway());
+        let conn = Tunnel::new_with_udp(gateway());
         assert_eq!(conn.current_sequence(), 0);
         conn.reset_sequence();
         assert_eq!(conn.current_sequence(), 0);
@@ -35,7 +35,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tunnel_state_management() {
-        let mut conn = Tunnel::new_udp(gateway());
+        let mut conn = Tunnel::new_with_udp(gateway());
         assert_eq!(Connection::state(&conn), TransportState::Disconnected);
         assert!(!conn.is_connected());
 
@@ -51,7 +51,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tunnel_send_recv_without_connection() {
-        let conn = Tunnel::new_udp(gateway());
+        let conn = Tunnel::new_with_udp(gateway());
         // The Connection contract refuses I/O while not connected.
         assert!(Connection::send(&conn, &[0x01, 0x02, 0x03]).await.is_err());
         assert!(Connection::recv(&conn).await.is_err());
@@ -73,7 +73,7 @@ mod tests {
         let address = listener.local_addr().unwrap();
         drop(listener);
 
-        let mut conn = Tunnel::new_tcp_with_timeout(address, std::time::Duration::from_secs(1));
+        let mut conn = Tunnel::new_with_tcp_and_timeout(address, std::time::Duration::from_secs(1));
         let error_window_start = std::time::Instant::now();
         assert!(conn.connect().await.is_err());
 

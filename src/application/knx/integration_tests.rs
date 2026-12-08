@@ -2926,7 +2926,7 @@ fn individual_apdus_preserve_connectionless_and_connected_tpci() {
     let apdu = vec![0x02, 0xC8, 1, 2, 0x42];
     let telegram = Telegram::individual_data(destination, apdu.clone());
     let connection: Arc<dyn Connection> =
-        Arc::new(Tunnel::new_udp("127.0.0.1:3671".parse().unwrap()));
+        Arc::new(Tunnel::new_with_udp("127.0.0.1:3671".parse().unwrap()));
     let wire = Knx::build_outgoing_frame_for_connection(&telegram, &connection).unwrap();
     let frame = KnxIpFrame::parse(&wire).unwrap();
     let request = TunnellingRequest::parse(&frame.body).unwrap();
@@ -2978,7 +2978,7 @@ fn octet_telegrams_preserve_full_octets_and_service_on_wire() {
     use crate::protocol::knxip::{KnxIpFrame, TunnellingRequest};
     let address = RawGroupAddress::try_from_raw(0x1234).unwrap();
     let connection: Arc<dyn Connection> =
-        Arc::new(Tunnel::new_udp("127.0.0.1:3671".parse().unwrap()));
+        Arc::new(Tunnel::new_with_udp("127.0.0.1:3671".parse().unwrap()));
     for byte in 0..=u8::MAX {
         let value = Scaling::from_bytes(&[byte]).unwrap();
         for (telegram, service_bits) in [
@@ -3136,7 +3136,7 @@ async fn data_secure_group_telegrams_are_wrapped_and_replay_checked() {
     let destination = RawGroupAddress::try_from_raw(0x0400).unwrap();
     let source = crate::protocol::IndividualAddress::new(5, 0, 1);
     let connection: Arc<dyn Connection> =
-        Arc::new(Tunnel::new_udp("127.0.0.1:3671".parse().unwrap()));
+        Arc::new(Tunnel::new_with_udp("127.0.0.1:3671".parse().unwrap()));
     let mut keyring = KeyRing::new();
     keyring.add_group_key(
         destination,

@@ -471,7 +471,7 @@ mod tests {
 
         // A tunnel that is never connected is fine: it must never be used
         // because every candidate is skipped before any probe (no socket I/O).
-        let tunnel = Tunnel::new_udp("127.0.0.1:3671".parse().unwrap());
+        let tunnel = Tunnel::new_with_udp("127.0.0.1:3671".parse().unwrap());
 
         let result = auto_select_address(&tunnel, &registry, 1, 1).await;
         assert!(result.is_err(), "exhausted range must return an error");

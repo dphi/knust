@@ -119,34 +119,40 @@ pub struct Tunnel {
 impl Tunnel {
     /// Create a UDP tunnel to `gateway_addr` (default 5s timeout). No I/O yet.
     #[must_use]
-    pub fn new_udp(gateway_addr: SocketAddr) -> Self {
-        Self::new_udp_with_timeout(gateway_addr, Duration::from_secs(5))
+    pub fn new_with_udp(gateway_addr: SocketAddr) -> Self {
+        Self::new_with_udp_and_timeout(gateway_addr, Duration::from_secs(5))
     }
 
     /// Create a UDP tunnel with a custom connection timeout. No I/O yet.
     #[must_use]
-    pub fn new_udp_with_timeout(gateway_addr: SocketAddr, connection_timeout: Duration) -> Self {
+    pub fn new_with_udp_and_timeout(
+        gateway_addr: SocketAddr,
+        connection_timeout: Duration,
+    ) -> Self {
         Self::build(
             TransportKind::Udp,
             gateway_addr,
-            Hpai::route_back(),
+            Hpai::new_with_route_back(),
             connection_timeout,
         )
     }
 
     /// Create a TCP tunnel to `gateway_addr` (default 5s timeout). No I/O yet.
     #[must_use]
-    pub fn new_tcp(gateway_addr: SocketAddr) -> Self {
-        Self::new_tcp_with_timeout(gateway_addr, Duration::from_secs(5))
+    pub fn new_with_tcp(gateway_addr: SocketAddr) -> Self {
+        Self::new_with_tcp_and_timeout(gateway_addr, Duration::from_secs(5))
     }
 
     /// Create a TCP tunnel with a custom connection timeout. No I/O yet.
     #[must_use]
-    pub fn new_tcp_with_timeout(gateway_addr: SocketAddr, connection_timeout: Duration) -> Self {
+    pub fn new_with_tcp_and_timeout(
+        gateway_addr: SocketAddr,
+        connection_timeout: Duration,
+    ) -> Self {
         Self::build(
             TransportKind::Tcp,
             gateway_addr,
-            Hpai::new_tcp_route_back(),
+            Hpai::new_with_tcp_route_back(),
             connection_timeout,
         )
     }
@@ -206,7 +212,7 @@ impl Tunnel {
     /// collision-safe claiming plus an optional explicitly configured address
     /// (requested from the gateway via Extended CRI during [`Tunnel::connect`]).
     ///
-    /// Consumes and returns `self` for chaining after `new_udp*`/`new_tcp*`.
+    /// Consumes and returns `self` for chaining after a tunnel constructor.
     #[must_use]
     pub fn with_address_management(
         mut self,
@@ -343,8 +349,8 @@ impl Tunnel {
     /// exactly as before for that path).
     async fn send_connect_request(&self) -> Result<(u8, Option<IndividualAddress>)> {
         let mut connect_request = match self.kind {
-            TransportKind::Udp => ConnectRequest::new_route_back(),
-            TransportKind::Tcp => ConnectRequest::new_tcp_route_back(),
+            TransportKind::Udp => ConnectRequest::new_with_route_back(),
+            TransportKind::Tcp => ConnectRequest::new_with_tcp_route_back(),
         };
         // Address management opt-in: if an explicit address is configured,
         // validate it against the registry (collision check) and request it
@@ -1234,7 +1240,7 @@ mod tunneling_address_tests {
     #[tokio::test]
     #[should_panic(expected = "tunnel state lock poisoned")]
     async fn disconnect_rejects_poisoned_state() {
-        let mut tunnel = Tunnel::new_udp(gateway());
+        let mut tunnel = Tunnel::new_with_udp(gateway());
         std::thread::scope(|scope| {
             let state = &tunnel.state;
             let result = scope
@@ -1250,7 +1256,10 @@ mod tunneling_address_tests {
 
     #[tokio::test]
     async fn only_udp_tunnels_send_transport_acknowledgments() {
-        for tunnel in [Tunnel::new_udp(gateway()), Tunnel::new_tcp(gateway())] {
+        for tunnel in [
+            Tunnel::new_with_udp(gateway()),
+            Tunnel::new_with_tcp(gateway()),
+        ] {
             let (sent, mut outbound) = tokio::sync::mpsc::unbounded_channel();
             let (_incoming, frames) = tokio::sync::mpsc::unbounded_channel();
             *tunnel
@@ -1307,7 +1316,7 @@ mod tunneling_address_tests {
 
         let (sent_tx, mut sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (_incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
-        let mut tunnel = Tunnel::new_udp(gateway());
+        let mut tunnel = Tunnel::new_with_udp(gateway());
         tunnel.transport = StdMutex::new(Some(Arc::new(KeepaliveTestTransport {
             sent: sent_tx,
             incoming: AsyncMutex::new(incoming_rx),
@@ -1390,7 +1399,7 @@ mod tunneling_address_tests {
 
         let (sent_tx, _sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
-        let mut tunnel = Tunnel::new_udp(gateway());
+        let mut tunnel = Tunnel::new_with_udp(gateway());
         *tunnel
             .transport
             .lock()
@@ -1421,7 +1430,7 @@ mod tunneling_address_tests {
 
     #[tokio::test]
     async fn dropping_heartbeat_handle_stops_its_task() {
-        let tunnel = Arc::new(Tunnel::new_udp(gateway()));
+        let tunnel = Arc::new(Tunnel::new_with_udp(gateway()));
         let weak = Arc::downgrade(&tunnel);
         let connection: Arc<dyn Connection> = tunnel.clone();
         let handle = connection
@@ -1438,7 +1447,7 @@ mod tunneling_address_tests {
 
     #[tokio::test(start_paused = true)]
     async fn heartbeat_first_attempt_uses_thirty_second_interval() {
-        let tunnel = Arc::new(Tunnel::new_udp(gateway()));
+        let tunnel = Arc::new(Tunnel::new_with_udp(gateway()));
         let mut handle = tunnel.start_heartbeat("test".into());
         tokio::task::yield_now().await;
         tokio::time::advance(Duration::from_secs(29)).await;
@@ -1458,13 +1467,13 @@ mod tunneling_address_tests {
 
     #[tokio::test]
     async fn tunneling_without_address_management_has_no_address_and_default_cri() {
-        let tunnel = Tunnel::new_udp(gateway());
+        let tunnel = Tunnel::new_with_udp(gateway());
 
         // No registry configured → no individual address tracked.
         assert_eq!(tunnel.individual_address(), None);
 
         // The default ConnectRequest CRI is the legacy 4-byte CRI (no address).
-        let req = ConnectRequest::new_route_back();
+        let req = ConnectRequest::new_with_route_back();
         assert!(req.cri.individual_address.is_none());
         // 4-byte CRI: length, connection type, two reserved/parameter bytes.
         assert_eq!(req.cri.serialize().len(), 4);
@@ -1478,7 +1487,7 @@ mod tunneling_address_tests {
         registry.add_known_occupied(addr);
 
         let tunnel =
-            Tunnel::new_udp(gateway()).with_address_management(registry.clone(), Some(addr));
+            Tunnel::new_with_udp(gateway()).with_address_management(registry.clone(), Some(addr));
 
         // This is exactly the precondition connect() validates before requesting
         // the address: an unavailable configured address must be rejected.
@@ -1491,12 +1500,12 @@ mod tunneling_address_tests {
     async fn tunneling_set_address_management_requests_extended_cri() {
         let registry = AddressRegistry::new();
         let addr = IndividualAddress::new(1, 1, 50);
-        let mut tunnel = Tunnel::new_udp(gateway());
+        let mut tunnel = Tunnel::new_with_udp(gateway());
         tunnel.set_address_management(registry.clone(), Some(addr));
 
         // The address is available, so the Extended CRI would carry it (6 bytes).
         assert!(registry.is_available(addr));
-        let mut req = ConnectRequest::new_route_back();
+        let mut req = ConnectRequest::new_with_route_back();
         req.cri.individual_address = Some(addr);
         assert_eq!(req.cri.serialize().len(), 6);
         assert_eq!(tunnel.individual_address(), None);

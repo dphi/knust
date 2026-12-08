@@ -255,7 +255,7 @@ impl Hpai {
     /// source address of the received packet. Required when the client reaches
     /// the gateway across NAT/routing and cannot advertise a directly-reachable IP.
     #[must_use]
-    pub fn route_back() -> Self {
+    pub fn new_with_route_back() -> Self {
         Self {
             host_protocol_code: Self::PROTOCOL_UDP,
             ip_addr: IpAddr::V4([0, 0, 0, 0].into()),
@@ -265,7 +265,7 @@ impl Hpai {
 
     /// Construct a TCP route-back endpoint with address `0.0.0.0:0`.
     #[must_use]
-    pub fn new_tcp_route_back() -> Self {
+    pub fn new_with_tcp_route_back() -> Self {
         Self {
             host_protocol_code: Self::PROTOCOL_TCP,
             ip_addr: IpAddr::V4([0, 0, 0, 0].into()),
@@ -488,10 +488,10 @@ impl ConnectRequest {
     }
 
     #[must_use]
-    pub fn new_tcp_route_back() -> Self {
+    pub fn new_with_tcp_route_back() -> Self {
         Self {
-            control_endpoint: Hpai::new_tcp_route_back(),
-            data_endpoint: Hpai::new_tcp_route_back(),
+            control_endpoint: Hpai::new_with_tcp_route_back(),
+            data_endpoint: Hpai::new_with_tcp_route_back(),
             cri: ConnectionRequestInfo::new_tunnel(),
         }
     }
@@ -499,10 +499,10 @@ impl ConnectRequest {
     /// UDP route-back `ConnectRequest` (0.0.0.0:0 endpoints): the gateway replies
     /// to the packet source. Needed for NAT/routed clients.
     #[must_use]
-    pub fn new_route_back() -> Self {
+    pub fn new_with_route_back() -> Self {
         Self {
-            control_endpoint: Hpai::route_back(),
-            data_endpoint: Hpai::route_back(),
+            control_endpoint: Hpai::new_with_route_back(),
+            data_endpoint: Hpai::new_with_route_back(),
             cri: ConnectionRequestInfo::new_tunnel(),
         }
     }

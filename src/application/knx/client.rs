@@ -750,9 +750,9 @@ impl Knx {
                 let gateway_addr = config.gateway_addr()?;
                 let timeout = config.timeout;
                 let mut tunnel = if config.connection_type == ConnectionType::Tunneling {
-                    Tunnel::new_udp_with_timeout(gateway_addr, timeout)
+                    Tunnel::new_with_udp_and_timeout(gateway_addr, timeout)
                 } else {
-                    Tunnel::new_tcp_with_timeout(gateway_addr, timeout)
+                    Tunnel::new_with_tcp_and_timeout(gateway_addr, timeout)
                 }
                 .bind_to(config.local_ip);
 

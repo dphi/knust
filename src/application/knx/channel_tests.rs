@@ -19,7 +19,7 @@ use tokio::time::{self, Duration};
 
 async fn connected_tunnel() -> (Arc<dyn Connection>, UdpSocket) {
     let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let mut tunnel = Tunnel::new_udp(peer.local_addr().unwrap());
+    let mut tunnel = Tunnel::new_with_udp(peer.local_addr().unwrap());
     let handshake = async {
         let mut bytes = [0; 1024];
         let (len, sender) = peer.recv_from(&mut bytes).await.unwrap();

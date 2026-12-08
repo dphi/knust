@@ -14,6 +14,14 @@ All notable changes to this project are documented in this file.
 - `MemoryMonitor::try_new` validates that its MiB limit fits in bytes; a zero
   limit now reports zero usage rather than `NaN` when no memory is allocated.
 
+- Tunnel constructors are named `new_with_udp`, `new_with_tcp`,
+  `new_with_udp_and_timeout`, and `new_with_tcp_and_timeout`;
+  `TelegramQueue::with_config` is now `new_with_config`.
+- `Hpai::new_tcp_route_back` and `ConnectRequest::new_tcp_route_back` are now
+  named `new_with_tcp_route_back`.
+- `Hpai::route_back` and `ConnectRequest::new_route_back` are now named
+  `new_with_route_back`.
+
 - `IndividualAddress` implements `From<u16>` because every raw value is valid;
   its blanket `TryFrom<u16>` error type is now `Infallible`.
 

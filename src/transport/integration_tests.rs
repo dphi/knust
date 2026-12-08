@@ -22,7 +22,7 @@ mod tests {
         println!("Testing UDP tunneling connection to {gateway_addr}");
 
         // Create connection with configured timeout
-        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, config.test_timeout());
+        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, config.test_timeout());
 
         // Initial state should be disconnected
         assert_eq!(conn.state(), TransportState::Disconnected);
@@ -73,7 +73,7 @@ mod tests {
         println!("Testing TCP tunneling connection to {gateway_addr}");
 
         // Create connection with configured timeout
-        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
+        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, config.test_timeout());
 
         // Initial state should be disconnected
         assert_eq!(conn.state(), TransportState::Disconnected);
@@ -123,7 +123,7 @@ mod tests {
 
         // Test UDP connection
         let udp_result = {
-            let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, config.test_timeout());
+            let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, config.test_timeout());
 
             let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
             if let Ok(Ok(())) = connect_result {
@@ -138,7 +138,7 @@ mod tests {
 
         // Test TCP connection
         let tcp_result = {
-            let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
+            let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, config.test_timeout());
 
             let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
             if let Ok(Ok(())) = connect_result {
@@ -178,7 +178,7 @@ mod tests {
         for attempt in 1..=total_attempts {
             println!("Connection attempt {attempt} of {total_attempts}");
 
-            let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
+            let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, config.test_timeout());
 
             let connect_result = time::timeout(
                 Duration::from_millis(config.test_timeout_ms * 2), // Longer timeout for resilience test
@@ -224,7 +224,7 @@ mod tests {
         println!("Testing TCP telegram exchange with {gateway_addr}");
 
         // Create connection with configured timeout
-        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
+        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
         let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
@@ -317,7 +317,7 @@ mod tests {
         println!("Testing UDP telegram exchange with {gateway_addr}");
 
         // Create connection with configured timeout
-        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, config.test_timeout());
+        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
         let connect_result = time::timeout(config.test_timeout(), conn.connect()).await;
@@ -441,7 +441,7 @@ mod tests {
         println!("Testing TCP tunneling ACK response with {gateway_addr}");
 
         // Create connection
-        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, config.test_timeout());
+        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, config.test_timeout());
 
         // Connect to gateway
         if let Ok(Ok(())) = time::timeout(config.test_timeout(), conn.connect()).await {
@@ -529,7 +529,7 @@ mod tests {
 
         let start_time = std::time::Instant::now();
 
-        let mut conn = Tunnel::new_tcp_with_timeout(
+        let mut conn = Tunnel::new_with_tcp_and_timeout(
             unreachable_addr,
             Duration::from_secs(1), // Short timeout
         );

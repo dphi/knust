@@ -241,6 +241,7 @@ impl TcpFrameTransport {
 
     /// Wrap an already-accepted TCP stream (server side of a connection),
     /// as opposed to `connect`, which dials out.
+    #[must_use]
     pub fn from_accepted_stream(stream: TcpStream) -> Self {
         let (read_half, write_half) = stream.into_split();
         Self {
@@ -250,6 +251,12 @@ impl TcpFrameTransport {
                 buf: Vec::with_capacity(1024),
             }),
         }
+    }
+}
+
+impl From<TcpStream> for TcpFrameTransport {
+    fn from(stream: TcpStream) -> Self {
+        Self::from_accepted_stream(stream)
     }
 }
 
@@ -322,6 +329,22 @@ mod tests {
         gateway.send_to(&sent, connected.local_addr).await.unwrap();
         let received = connected.transport.recv_frame().await.unwrap();
         assert_eq!(received, sent);
+    }
+
+    #[tokio::test]
+    async fn tcp_stream_conversion_preserves_frame_transport() {
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (server, _) = listener.accept().await.unwrap();
+        let client = TcpFrameTransport::from(client);
+        let server = TcpFrameTransport::from_accepted_stream(server);
+        let sent = frame(12);
+        client.send_frame(&sent).await.unwrap();
+        assert_eq!(server.recv_frame().await.unwrap(), sent);
     }
 
     #[test]

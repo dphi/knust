@@ -180,12 +180,12 @@ impl TelegramQueue {
     /// Create a new telegram queue with default configuration
     #[must_use]
     pub fn new() -> Self {
-        Self::with_config(QueueConfig::default())
+        Self::new_with_config(QueueConfig::default())
     }
 
     /// Create a new telegram queue with custom configuration
     #[must_use]
-    pub fn with_config(config: QueueConfig) -> Self {
+    pub fn new_with_config(config: QueueConfig) -> Self {
         let state = QueueState {
             outgoing: BinaryHeap::new(),
             incoming: VecDeque::new(),
@@ -631,7 +631,7 @@ mod tests {
                     max_size: 5, // Small queue to trigger backpressure
                     ..Default::default()
                 };
-                let queue = TelegramQueue::with_config(config);
+                let queue = TelegramQueue::new_with_config(config);
 
                 let mut enqueued_count = 0;
                 let mut dropped_count = 0;
@@ -746,7 +746,7 @@ mod tests {
 
     #[tokio::test]
     async fn disabling_priority_processing_preserves_fifo_and_wire_priority() {
-        let queue = TelegramQueue::with_config(QueueConfig {
+        let queue = TelegramQueue::new_with_config(QueueConfig {
             priority_processing: false,
             ..Default::default()
         });
@@ -792,7 +792,7 @@ mod tests {
             max_size: 2,
             ..Default::default()
         };
-        let queue = TelegramQueue::with_config(config);
+        let queue = TelegramQueue::new_with_config(config);
 
         let telegram = create_test_telegram(Priority::Normal);
 

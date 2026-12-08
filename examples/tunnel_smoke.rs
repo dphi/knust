@@ -31,8 +31,8 @@ async fn main() -> anyhow::Result<()> {
 
     println!("→ Connecting ({}) to {addr} ...", transport.to_uppercase());
     let mut tunnel = match transport.as_str() {
-        "tcp" => Tunnel::new_tcp(addr),
-        _ => Tunnel::new_udp(addr),
+        "tcp" => Tunnel::new_with_tcp(addr),
+        _ => Tunnel::new_with_udp(addr),
     };
     tunnel.connect().await?;
     println!(

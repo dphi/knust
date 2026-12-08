@@ -316,7 +316,7 @@ impl DeviceManagementConnection {
                 source,
             })?;
         let local_hpai = if bound_addr.ip().is_unspecified() {
-            Hpai::route_back()
+            Hpai::new_with_route_back()
         } else {
             Hpai::new(bound_addr)
         };
@@ -358,7 +358,7 @@ impl DeviceManagementConnection {
                 source,
             })?;
         let local_hpai = if bound_addr.ip().is_unspecified() {
-            Hpai::route_back()
+            Hpai::new_with_route_back()
         } else {
             Hpai::new(bound_addr)
         };
@@ -392,7 +392,7 @@ impl DeviceManagementConnection {
         let transport = TcpFrameTransport::connect(gateway, timeout)
             .await?
             .transport;
-        let hpai = Hpai::new_tcp_route_back();
+        let hpai = Hpai::new_with_tcp_route_back();
         Self::establish(
             ManagementTransport::Tcp(transport),
             gateway,
@@ -419,7 +419,7 @@ impl DeviceManagementConnection {
         let transport = TcpFrameTransport::connect(gateway, timeout)
             .await?
             .transport;
-        let local_hpai = Hpai::new_tcp_route_back();
+        let local_hpai = Hpai::new_with_tcp_route_back();
         let transport = secure_management_transport(
             PlainManagementTransport::Tcp(transport),
             gateway,
@@ -1276,7 +1276,7 @@ mod tests {
             let response = ConnectResponse {
                 channel_id: 7,
                 status: ConnectResponse::STATUS_OK,
-                data_endpoint: Hpai::new_tcp_route_back(),
+                data_endpoint: Hpai::new_with_tcp_route_back(),
                 crd: vec![0x02, 0x03],
                 assigned_address: None,
             };

@@ -19,7 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create a tunneling connection (not actually connected for this demo)
     let gateway_addr: SocketAddr = "192.168.1.100:3671".parse()?;
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     println!("📡 Created tunneling connection to {gateway_addr}");
     println!(
