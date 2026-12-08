@@ -245,11 +245,13 @@ impl MemoryMonitor {
     }
 
     /// Check if memory usage is within acceptable bounds
+    #[must_use]
     pub fn is_within_bounds(&self) -> bool {
         self.current_usage.load(Ordering::SeqCst) <= self.memory_limit
     }
 
     /// Get memory usage percentage
+    #[must_use]
     pub fn usage_percentage(&self) -> f64 {
         let current = self.current_usage.load(Ordering::SeqCst) as f64;
         let limit = self.memory_limit as f64;

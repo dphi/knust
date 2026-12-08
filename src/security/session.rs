@@ -147,6 +147,7 @@ impl SecureSession {
     }
 
     /// Get the session ID.
+    #[must_use]
     pub fn session_id(&self) -> u16 {
         self.session_id
     }

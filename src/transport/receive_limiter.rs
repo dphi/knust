@@ -28,6 +28,7 @@ impl Default for ReceiveLimitConfig {
 }
 
 /// Result of attempting to send a telegram through the limiter.
+#[must_use]
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub enum ReceiveResult {

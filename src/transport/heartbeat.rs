@@ -68,16 +68,19 @@ impl HeartbeatMonitor {
     }
 
     /// Heartbeat configuration (interval, timeout, max failures).
+    #[must_use]
     pub fn config(&self) -> &HeartbeatConfig {
         &self.config
     }
 
     /// Whether the tunnel has been declared lost.
+    #[must_use]
     pub fn is_tunnel_lost(&self) -> bool {
         self.tunnel_lost.load(Ordering::SeqCst)
     }
 
     /// Get consecutive failure count.
+    #[must_use]
     pub fn consecutive_failures(&self) -> u8 {
         self.consecutive_failures.load(Ordering::SeqCst)
     }

@@ -56,6 +56,7 @@ impl RateLimiter {
     }
 
     /// Try to acquire a token. Returns true if available, false if rate-limited.
+    #[must_use]
     pub fn try_acquire(&mut self) -> bool {
         self.refill();
         if self.tokens >= 1.0 {

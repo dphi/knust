@@ -48,6 +48,7 @@ use crate::security::SecureSession;
 use crate::security::SessionConfig;
 
 /// Result of validating an incoming tunnelling request's sequence number.
+#[must_use]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SequenceValidationResult {
@@ -1006,6 +1007,7 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn is_tunnel_lost(&self) -> bool {
         self.heartbeat
             .read()
@@ -1028,11 +1030,13 @@ impl Tunnel {
     }
 
     /// Return the next outgoing sequence number without incrementing it.
+    #[must_use]
     pub fn current_sequence(&self) -> u8 {
         self.sequence_counter.load(Ordering::SeqCst)
     }
 
     /// Return the sequence number expected on the next incoming request.
+    #[must_use]
     pub fn expected_sequence(&self) -> u8 {
         self.expected_sequence_number.load(Ordering::SeqCst)
     }
@@ -1055,6 +1059,7 @@ impl Tunnel {
     }
 
     /// Return the active channel ID, or zero when no channel is established.
+    #[must_use]
     pub fn channel_id(&self) -> u8 {
         self.channel_id
     }
@@ -1064,6 +1069,7 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if the tunnel state lock is poisoned.
+    #[must_use]
     pub fn is_connected(&self) -> bool {
         matches!(self.state(), TransportState::Connected)
     }
