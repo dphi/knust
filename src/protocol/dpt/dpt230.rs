@@ -78,6 +78,12 @@ impl DPTMBusAddress {
         MBusAddress::decode(self.0)
     }
 }
+impl From<MBusAddress> for DPTMBusAddress {
+    fn from(value: MBusAddress) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for DPTMBusAddress {
     const DPT_NUMBER: &'static str = "230.1000";
     const VALUE_TYPE: &'static str = "mbus_address";

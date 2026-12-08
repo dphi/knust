@@ -24,6 +24,12 @@ impl PercentV8 {
     }
 }
 
+impl From<i8> for PercentV8 {
+    fn from(value: i8) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for PercentV8 {
     const DPT_NUMBER: &'static str = "6.001";
     const VALUE_TYPE: &'static str = "percentV8";
@@ -79,6 +85,12 @@ impl Value1Count {
     #[must_use]
     pub fn value(&self) -> i8 {
         self.data[0] as i8
+    }
+}
+
+impl From<i8> for Value1Count {
+    fn from(value: i8) -> Self {
+        Self::new(value)
     }
 }
 

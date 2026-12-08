@@ -22,6 +22,12 @@ impl Scaling {
     }
 }
 
+impl From<u8> for Scaling {
+    fn from(value: u8) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Scaling {
     const DPT_NUMBER: &'static str = "5.001";
     const VALUE_TYPE: &'static str = "scaling";

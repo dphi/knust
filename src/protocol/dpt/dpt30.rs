@@ -70,6 +70,12 @@ impl DPTChannelActivation24 {
         ChannelActivation24::decode(self.0)
     }
 }
+impl From<ChannelActivation24> for DPTChannelActivation24 {
+    fn from(value: ChannelActivation24) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for DPTChannelActivation24 {
     const DPT_NUMBER: &'static str = "30.1010";
     const VALUE_TYPE: &'static str = "channel_activation_24";

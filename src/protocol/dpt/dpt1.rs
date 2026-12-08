@@ -20,6 +20,12 @@ impl Switch {
     }
 }
 
+impl From<bool> for Switch {
+    fn from(value: bool) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Switch {
     const DPT_NUMBER: &'static str = "1.001";
     const VALUE_TYPE: &'static str = "switch";

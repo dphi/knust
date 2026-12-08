@@ -167,6 +167,14 @@ impl DPTConverterInfoFix {
         ConverterInfoFix::decode(self.0).expect("validated information")
     }
 }
+impl TryFrom<ConverterInfoFix> for DPTConverterInfoFix {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: ConverterInfoFix) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTConverterInfoFix {
     const DPT_NUMBER: &'static str = "248.600";
     const VALUE_TYPE: &'static str = "converter_info_fix";

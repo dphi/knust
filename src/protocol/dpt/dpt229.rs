@@ -184,6 +184,14 @@ impl DPTMeteringValue {
         MeteringValue::decode(self.0).expect("validated unit")
     }
 }
+impl TryFrom<MeteringValue> for DPTMeteringValue {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: MeteringValue) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTMeteringValue {
     const DPT_NUMBER: &'static str = "229.001";
     const VALUE_TYPE: &'static str = "metering_value";

@@ -128,6 +128,14 @@ impl DPTColorXYYTransition {
         XYYColorTransition::decode(self.0)
     }
 }
+impl TryFrom<XYYColorTransition> for DPTColorXYYTransition {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: XYYColorTransition) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTColorXYYTransition {
     const DPT_NUMBER: &'static str = "243.600";
     const VALUE_TYPE: &'static str = "color_xyy_transition";

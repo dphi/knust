@@ -95,6 +95,14 @@ impl DPTConverterTestInfo {
         ConverterTestInfo::decode(&self.0).expect("validated date/time")
     }
 }
+impl TryFrom<ConverterTestInfo> for DPTConverterTestInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: ConverterTestInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTConverterTestInfo {
     const DPT_NUMBER: &'static str = "247.600";
     const VALUE_TYPE: &'static str = "converter_test_info";

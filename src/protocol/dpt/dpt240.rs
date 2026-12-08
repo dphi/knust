@@ -86,6 +86,14 @@ impl DPTCombinedPosition {
         CombinedPosition::decode(self.0)
     }
 }
+impl TryFrom<CombinedPosition> for DPTCombinedPosition {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: CombinedPosition) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTCombinedPosition {
     const DPT_NUMBER: &'static str = "240.800";
     const VALUE_TYPE: &'static str = "combined_position";

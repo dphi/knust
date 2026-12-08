@@ -67,6 +67,14 @@ impl DPTSceneInfo {
         SceneInfo::decode(self.0[0])
     }
 }
+impl TryFrom<SceneInfo> for DPTSceneInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: SceneInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTSceneInfo {
     const DPT_NUMBER: &'static str = "26.001";
     const VALUE_TYPE: &'static str = "scene_info";

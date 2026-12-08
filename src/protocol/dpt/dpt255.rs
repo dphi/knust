@@ -75,6 +75,14 @@ impl DPTGeographicalLocation {
         GeographicalLocation::decode(self.0).expect("validated coordinates")
     }
 }
+impl TryFrom<GeographicalLocation> for DPTGeographicalLocation {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: GeographicalLocation) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTGeographicalLocation {
     const DPT_NUMBER: &'static str = "255.001";
     const VALUE_TYPE: &'static str = "geographical_location";

@@ -117,6 +117,14 @@ impl DPTConverterInfo {
         ConverterInfo::decode(self.0).expect("validated information")
     }
 }
+impl TryFrom<ConverterInfo> for DPTConverterInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: ConverterInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTConverterInfo {
     const DPT_NUMBER: &'static str = "272.600";
     const VALUE_TYPE: &'static str = "converter_info";

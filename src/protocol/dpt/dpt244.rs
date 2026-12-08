@@ -114,6 +114,14 @@ impl DPTConverterStatus {
         ConverterStatus::decode(self.0).expect("validated status")
     }
 }
+impl TryFrom<ConverterStatus> for DPTConverterStatus {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: ConverterStatus) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTConverterStatus {
     const DPT_NUMBER: &'static str = "244.600";
     const VALUE_TYPE: &'static str = "converter_status";

@@ -106,6 +106,14 @@ impl DPTDALIControlGearDiagnostic {
         DALIControlGearDiagnostic::decode(self.0).expect("validated address")
     }
 }
+impl TryFrom<DALIControlGearDiagnostic> for DPTDALIControlGearDiagnostic {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: DALIControlGearDiagnostic) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTDALIControlGearDiagnostic {
     const DPT_NUMBER: &'static str = "237.600";
     const VALUE_TYPE: &'static str = "dali_control_gear_diagnostic";

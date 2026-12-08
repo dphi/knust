@@ -147,6 +147,14 @@ impl DPTStatusSAB {
         StatusSAB::decode(self.0)
     }
 }
+impl TryFrom<StatusSAB> for DPTStatusSAB {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: StatusSAB) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTStatusSAB {
     const DPT_NUMBER: &'static str = "241.800";
     const VALUE_TYPE: &'static str = "status_sab";

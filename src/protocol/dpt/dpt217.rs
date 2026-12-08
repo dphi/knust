@@ -112,6 +112,14 @@ impl Version {
     }
 }
 
+impl TryFrom<KnxVersion> for Version {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: KnxVersion) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for Version {
     const DPT_NUMBER: &'static str = "217.001";
     const VALUE_TYPE: &'static str = "version";

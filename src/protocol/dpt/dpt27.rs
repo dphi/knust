@@ -83,6 +83,12 @@ impl DPTCombinedInfoOnOff {
         CombinedInfoOnOff::decode(self.0)
     }
 }
+impl From<CombinedInfoOnOff> for DPTCombinedInfoOnOff {
+    fn from(value: CombinedInfoOnOff) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for DPTCombinedInfoOnOff {
     const DPT_NUMBER: &'static str = "27.001";
     const VALUE_TYPE: &'static str = "combined_info_on_off";
@@ -107,6 +113,20 @@ impl DptValue for DPTCombinedInfoOnOff {
 impl WriteValue<DPTCombinedInfoOnOff> for CombinedInfoOnOff {
     fn resolve(self, _: DptType) -> Result<DPTCombinedInfoOnOff> {
         Ok(DPTCombinedInfoOnOff::new(self))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CombinedInfoOnOff, DPTCombinedInfoOnOff};
+
+    #[test]
+    fn conversion_preserves_all_output_states() {
+        let mut outputs = [None; 16];
+        outputs[0] = Some(true);
+        outputs[15] = Some(false);
+        let value = CombinedInfoOnOff { outputs };
+        assert_eq!(DPTCombinedInfoOnOff::from(value).value(), value);
     }
 }
 

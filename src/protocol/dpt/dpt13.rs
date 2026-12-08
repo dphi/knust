@@ -24,6 +24,12 @@ impl Value4ByteSigned {
     }
 }
 
+impl From<i32> for Value4ByteSigned {
+    fn from(value: i32) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Value4ByteSigned {
     const DPT_NUMBER: &'static str = "13.001";
     const VALUE_TYPE: &'static str = "value_4_byte_signed";
@@ -80,6 +86,12 @@ impl ActiveEnergy {
     #[must_use]
     pub fn value(&self) -> i32 {
         i32::from_be_bytes(self.data)
+    }
+}
+
+impl From<i32> for ActiveEnergy {
+    fn from(value: i32) -> Self {
+        Self::new(value)
     }
 }
 

@@ -26,6 +26,12 @@ impl ActiveEnergy8Byte {
     }
 }
 
+impl From<i64> for ActiveEnergy8Byte {
+    fn from(value: i64) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for ActiveEnergy8Byte {
     const DPT_NUMBER: &'static str = "29.010";
     const VALUE_TYPE: &'static str = "active_energy_8byte";

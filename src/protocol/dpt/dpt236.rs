@@ -82,6 +82,14 @@ impl DPTPrioritisedModeControl {
         PrioritisedModeControl::decode(self.0[0])
     }
 }
+impl TryFrom<PrioritisedModeControl> for DPTPrioritisedModeControl {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: PrioritisedModeControl) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTPrioritisedModeControl {
     const DPT_NUMBER: &'static str = "236.001";
     const VALUE_TYPE: &'static str = "prioritised_mode_control";

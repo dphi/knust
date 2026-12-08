@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Standard `From`, `TryFrom`, and `FromStr` conversions for generated
+- Standard `From`, `TryFrom`, and `FromStr` conversions for additional
   datapoint values and encoded payloads.
 
 ### Changed

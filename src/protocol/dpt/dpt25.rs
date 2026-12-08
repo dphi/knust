@@ -74,6 +74,14 @@ impl DPTDoubleNibble {
         }
     }
 }
+impl TryFrom<DoubleNibble> for DPTDoubleNibble {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: DoubleNibble) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTDoubleNibble {
     const DPT_NUMBER: &'static str = "25.1000";
     const VALUE_TYPE: &'static str = "double_nibble";
@@ -118,5 +126,17 @@ impl<'payload> DoubleNibbleView<'payload> {
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DPTDoubleNibble, DoubleNibble};
+
+    #[test]
+    fn conversion_validates_repetition_counts() {
+        let valid = DoubleNibble { busy: 2, nak: 3 };
+        assert_eq!(DPTDoubleNibble::try_from(valid).unwrap().value(), valid);
+        assert!(DPTDoubleNibble::try_from(DoubleNibble { busy: 4, ..valid }).is_err());
     }
 }

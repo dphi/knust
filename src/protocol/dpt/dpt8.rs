@@ -24,6 +24,12 @@ impl Value2ByteSigned {
     }
 }
 
+impl From<i16> for Value2ByteSigned {
+    fn from(value: i16) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Value2ByteSigned {
     const DPT_NUMBER: &'static str = "8.001";
     const VALUE_TYPE: &'static str = "value_2_byte_signed";

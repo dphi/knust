@@ -24,6 +24,12 @@ impl Value2ByteUnsigned {
     }
 }
 
+impl From<u16> for Value2ByteUnsigned {
+    fn from(value: u16) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Value2ByteUnsigned {
     const DPT_NUMBER: &'static str = "7.001";
     const VALUE_TYPE: &'static str = "value_2_byte_unsigned";
@@ -80,6 +86,12 @@ impl Brightness {
     #[must_use]
     pub fn value(&self) -> u16 {
         u16::from_be_bytes(self.data)
+    }
+}
+
+impl From<u16> for Brightness {
+    fn from(value: u16) -> Self {
+        Self::new(value)
     }
 }
 

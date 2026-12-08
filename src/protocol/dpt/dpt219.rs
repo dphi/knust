@@ -144,6 +144,14 @@ impl DPTAlarmInfo {
         AlarmInfo::decode(self.0).expect("validated alarm")
     }
 }
+impl TryFrom<AlarmInfo> for DPTAlarmInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: AlarmInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTAlarmInfo {
     const DPT_NUMBER: &'static str = "219.001";
     const VALUE_TYPE: &'static str = "alarm_info";

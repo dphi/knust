@@ -24,6 +24,12 @@ impl Value4ByteUnsigned {
     }
 }
 
+impl From<u32> for Value4ByteUnsigned {
+    fn from(value: u32) -> Self {
+        Self::new(value)
+    }
+}
+
 impl DptValue for Value4ByteUnsigned {
     const DPT_NUMBER: &'static str = "12.001";
     const VALUE_TYPE: &'static str = "value_4_byte_unsigned";

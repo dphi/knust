@@ -95,6 +95,14 @@ impl DPTBatteryInfo {
         BatteryInfo::decode(self.0)
     }
 }
+impl TryFrom<BatteryInfo> for DPTBatteryInfo {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: BatteryInfo) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTBatteryInfo {
     const DPT_NUMBER: &'static str = "246.600";
     const VALUE_TYPE: &'static str = "battery_info";

@@ -136,6 +136,14 @@ impl DPTAccessData {
         AccessData::decode(self.0).expect("validated access data")
     }
 }
+impl TryFrom<AccessData> for DPTAccessData {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: AccessData) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTAccessData {
     const DPT_NUMBER: &'static str = "15.000";
     const VALUE_TYPE: &'static str = "access_data";
@@ -182,5 +190,24 @@ impl<'payload> AccessDataView<'payload> {
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0
+    }
+}
+
+#[cfg(test)]
+mod conversion_tests {
+    use super::{AccessData, DPTAccessData};
+
+    #[test]
+    fn access_data_conversion_checks_encoded_limits() {
+        let valid = AccessData {
+            access_code: 123_456,
+            detection_error: false,
+            permission: true,
+            read_right_to_left: false,
+            encrypted: false,
+            index: 15,
+        };
+        assert_eq!(DPTAccessData::try_from(valid).unwrap().value(), valid);
+        assert!(DPTAccessData::try_from(AccessData { index: 16, ..valid }).is_err());
     }
 }
