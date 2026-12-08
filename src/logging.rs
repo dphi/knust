@@ -175,7 +175,7 @@ pub fn log_message(component: Component, level: LogLevel, message: &str) {
     }
 }
 
-/// Log a formatted message for a specific component
+/// Log for a component and level using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_component {
     ($component:expr, $level:expr, $($arg:tt)*) => {
@@ -245,7 +245,7 @@ impl Timer {
     }
 }
 
-/// Convenience macros for component-specific logging
+/// Log a transport message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_transport {
     ($level:expr, $($arg:tt)*) => {
@@ -253,6 +253,7 @@ macro_rules! log_transport {
     };
 }
 
+/// Log a protocol message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_protocol {
     ($level:expr, $($arg:tt)*) => {
@@ -260,6 +261,7 @@ macro_rules! log_protocol {
     };
 }
 
+/// Log a device message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_device {
     ($level:expr, $($arg:tt)*) => {
@@ -267,6 +269,7 @@ macro_rules! log_device {
     };
 }
 
+/// Log a security message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_security {
     ($level:expr, $($arg:tt)*) => {
@@ -274,6 +277,7 @@ macro_rules! log_security {
     };
 }
 
+/// Log a configuration message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_config {
     ($level:expr, $($arg:tt)*) => {
@@ -281,6 +285,7 @@ macro_rules! log_config {
     };
 }
 
+/// Log a discovery message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_discovery {
     ($level:expr, $($arg:tt)*) => {
@@ -288,6 +293,7 @@ macro_rules! log_discovery {
     };
 }
 
+/// Log an application message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_application {
     ($level:expr, $($arg:tt)*) => {
@@ -295,6 +301,7 @@ macro_rules! log_application {
     };
 }
 
+/// Log a queue message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_queue {
     ($level:expr, $($arg:tt)*) => {
