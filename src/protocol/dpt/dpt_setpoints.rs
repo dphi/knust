@@ -3,12 +3,18 @@ use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
+/// Absolute comfort, standby, and economy setpoints for DPT 222.100.
+///
+/// `None` represents an unspecified setpoint on the wire.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpoints3 {
     pub comfort: Option<f64>,
     pub standby: Option<f64>,
     pub economy: Option<f64>,
 }
+/// Absolute setpoints including building protection for DPT 275.100.
+///
+/// `None` represents an unspecified setpoint on the wire.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpoints4 {
     pub comfort: Option<f64>,
@@ -19,7 +25,8 @@ pub struct RoomTemperatureSetpoints4 {
 
 /// Temperature shifts for comfort, standby and economy.
 ///
-/// This is distinct from absolute [`RoomTemperatureSetpoints3`].
+/// This is distinct from absolute [`RoomTemperatureSetpoints3`]. `None`
+/// represents an unspecified shift on the wire.
 ///
 /// ```compile_fail
 /// use knust::protocol::dpt::{DPTRoomTemperatureSetpointShifts3, RoomTemperatureSetpoints3};
@@ -33,7 +40,9 @@ pub struct RoomTemperatureSetpointShifts3 {
     pub economy: Option<f64>,
 }
 
-/// Temperature shifts including building protection.
+/// Temperature shifts including building protection for DPT 275.101.
+///
+/// `None` represents an unspecified shift on the wire.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpointShifts4 {
     pub comfort: Option<f64>,
@@ -127,6 +136,7 @@ setpoints!(
 
 macro_rules! datapoint {
     ($name:ident, $value:ident, $length:expr, $shift:expr, $number:literal, $kind:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name([u8; $length]);
         impl $name {
@@ -204,6 +214,7 @@ datapoint!(
 
 macro_rules! setpoints_view {
     ($view:ident, $value:ident, $shift:literal) => {
+        #[doc = concat!("Borrowed view of a ", stringify!($value), " payload.")]
         #[derive(Debug, Clone, Copy)]
         pub struct $view<'payload> {
             pub(super) data: &'payload [u8],
