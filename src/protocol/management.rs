@@ -1,7 +1,7 @@
 //! Management APCI helpers for KNX device-addressed communication.
 //!
 //! The management services are carried over the connection-oriented transport
-//! layer (`T_Data_Connected`, see [`crate::protocol::tpci`]). They are used by
+//! layer (`T_Data_Connected`, see [`crate::protocol::tpci_frame`]). They are used by
 //! the bus probe to interrogate a device: the probe sends an
 //! [`DeviceDescriptorRead`] and waits for the device to answer with a
 //! [`DeviceDescriptorResponse`].

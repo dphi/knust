@@ -10,9 +10,9 @@ pub mod cemi;
 pub mod dpt;
 pub mod knxip;
 pub mod management;
-pub mod profile;
+pub mod property_data_type;
 pub mod telegram;
-pub mod tpci;
+pub mod tpci_frame;
 
 pub use address::{
     Address, GroupAddressParts, IndividualAddress, IndividualAddressParts, MainGroup, MiddleGroup,
@@ -89,6 +89,6 @@ pub use management::{
     DeviceDescriptorRead, DeviceDescriptorResponse, IndividualAddressSerialRead,
     IndividualAddressSerialResponse, IndividualAddressSerialWrite,
 };
-pub use profile::PropertyDataType;
+pub use property_data_type::PropertyDataType;
 pub use telegram::{Priority, Telegram, TelegramType};
-pub use tpci::TpciFrame;
+pub use tpci_frame::TpciFrame;

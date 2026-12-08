@@ -44,7 +44,7 @@ use crate::protocol::address::IndividualAddress;
 use crate::protocol::cemi::CemiFrame;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType, TunnellingRequest};
 use crate::protocol::management::DeviceDescriptorRead;
-use crate::protocol::tpci::TpciFrame;
+use crate::protocol::tpci_frame::TpciFrame;
 
 /// CEMI message code for an `L_Data.req`.
 const MC_L_DATA_REQ: u8 = 0x11;

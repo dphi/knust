@@ -7,7 +7,7 @@ mod group;
 mod ip_wrapper;
 pub mod keys;
 pub mod primitives;
-pub mod session;
+pub mod secure_session;
 
 #[cfg(test)]
 mod tests;
@@ -19,4 +19,4 @@ pub use primitives::{
     derive_device_authentication_password, derive_user_password, encrypt_ctr,
     generate_ecdh_key_pair, generate_password, sha256_hash,
 };
-pub use session::{SecureSession, SecureSessionState, SessionConfig};
+pub use secure_session::{SecureSession, SecureSessionState, SessionConfig};

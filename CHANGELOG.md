@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file.
   `transport::device_management_connection`.
 - The `transport::discovery` and `transport::server` modules are now named
   `transport::gateway_scanner` and `transport::tunnel_server`.
+- The `security::session`, `protocol::profile`, and `protocol::tpci` modules
+  are now named `secure_session`, `property_data_type`, and `tpci_frame`.
 
 - `sha256_hash` returns a fixed 32-byte array instead of an allocated vector.
 

@@ -2,7 +2,7 @@
 
 use super::keys::{KeyRing, SecurityKey};
 use super::primitives::{self, EcdhKeyPair};
-use super::session::{SecureSession, SecureSessionState, SessionConfig};
+use super::secure_session::{SecureSession, SecureSessionState, SessionConfig};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 
 #[cfg(test)]
