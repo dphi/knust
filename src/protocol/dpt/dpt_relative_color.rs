@@ -59,48 +59,112 @@ impl Component for Option<ControlDimming> {
     }
 }
 macro_rules! relative {
-    ($value:ident,$dpt:ident,$length:expr,$number:literal,$kind:literal,$masked:expr,$($field:ident:$ft:ty => $index:expr => $bit:expr),+) => {
+    ($value:ident, $dpt:ident, $length:expr, $number:literal, $kind:literal, $masked:expr,
+     $($field:ident: $ft:ty => $index:expr => $bit:expr),+) => {
         #[doc = concat!("Decoded channel controls for KNX datapoint ", $number, " (", $kind, ").")]
         ///
         /// The text representation lists channels in field order without separators.
         /// Each present control is one hexadecimal digit; `-` denotes an absent
         /// optional channel.
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $value { $(pub $field: $ft,)+ }
+        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        pub struct $value {
+            $(pub $field: $ft,)+
+        }
+
         impl $value {
-            pub(super) fn encode(&self) -> [u8;$length] {
-                let mut raw = [0;$length]; $(let (v,valid) = self.$field.raw(); raw[$index] = v; if $masked && valid { raw[$length-1] |= 1 << $bit; })+ raw
+            pub(super) fn encode(&self) -> [u8; $length] {
+                let mut raw = [0; $length];
+                $(
+                    let (v, valid) = self.$field.raw();
+                    raw[$index] = v;
+                    if $masked && valid {
+                        raw[$length - 1] |= 1 << $bit;
+                    }
+                )+
+                raw
             }
+
             pub(super) fn decode(raw: &[u8]) -> Result<Self> {
-                Ok(Self { $($field: <$ft as Component>::decode(raw[$index],!$masked || raw[$length-1] & (1 << $bit) != 0)?,)+ })
+                Ok(Self {
+                    $($field: <$ft as Component>::decode(
+                        raw[$index],
+                        !$masked || raw[$length - 1] & (1 << $bit) != 0,
+                    )?,)+
+                })
             }
         }
+
         impl std::fmt::Display for $value {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { $(write!(f,"{}",self.$field.display())?;)+ Ok(()) }
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                $(write!(f, "{}", self.$field.display())?;)+
+                Ok(())
+            }
         }
+
         impl std::str::FromStr for $value {
             type Err = crate::error::KnxError;
+
             fn from_str(s: &str) -> Result<Self> {
-                let mut bytes = s.bytes(); let value = Self { $($field: <$ft as Component>::parse(bytes.next().ok_or_else(bad)?)?,)+ };
-                if bytes.next().is_some() { return Err(bad()); } Ok(value)
+                let mut bytes = s.bytes();
+                let value = Self {
+                    $($field: <$ft as Component>::parse(bytes.next().ok_or_else(bad)?)?,)+
+                };
+                if bytes.next().is_some() {
+                    return Err(bad());
+                }
+                Ok(value)
             }
         }
+
         #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8;$length]);
+        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        pub struct $dpt([u8; $length]);
+
         impl $dpt {
-            #[must_use] pub fn new(value: $value) -> Self { Self(value.encode()) }
-            #[must_use] pub fn value(&self) -> $value { $value::decode(&self.0).expect("validated length") }
+            #[must_use]
+            pub fn new(value: $value) -> Self {
+                Self(value.encode())
+            }
+
+            #[must_use]
+            pub fn value(&self) -> $value {
+                $value::decode(&self.0).expect("validated length")
+            }
         }
+
         impl From<$value> for $dpt {
-            fn from(value: $value) -> Self { Self::new(value) }
+            fn from(value: $value) -> Self {
+                Self::new(value)
+            }
         }
+
         impl DptValue for $dpt {
-            const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = $length;
-            fn from_bytes(bytes: &[u8]) -> Result<Self> { Ok(Self(bytes.try_into().map_err(|_|bad())?)) }
-            fn as_bytes(&self) -> &[u8] { &self.0 }
-            fn validate(&self) -> Result<()> { Ok(()) }
-            fn value_range() -> RangeInclusive<f64> { 0.0..=0.0 }
+            const DPT_NUMBER: &'static str = $number;
+            const VALUE_TYPE: &'static str = $kind;
+            const BYTE_LENGTH: usize = $length;
+
+            fn from_bytes(bytes: &[u8]) -> Result<Self> {
+                Ok(Self(bytes.try_into().map_err(|_| bad())?))
+            }
+
+            fn as_bytes(&self) -> &[u8] {
+                &self.0
+            }
+
+            fn validate(&self) -> Result<()> {
+                Ok(())
+            }
+
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
+            }
         }
-        impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { Ok($dpt::new(self)) } }
+
+        impl WriteValue<$dpt> for $value {
+            fn resolve(self, _: DptType) -> Result<$dpt> {
+                Ok($dpt::new(self))
+            }
+        }
     };
 }
 

@@ -73,41 +73,90 @@ impl Percent for Option<u8> {
     }
 }
 macro_rules! actuator {
-    ($value:ident,$dpt:ident,$sub:literal,$number:literal,$kind:literal,$percent:ident:$pt:ty,$optional:expr,$scaled:expr,$($field:ident:$bit:expr),+) => {
+    ($value:ident, $dpt:ident, $sub:literal, $number:literal, $kind:literal,
+     $percent:ident: $pt:ty, $optional:expr, $scaled:expr, $($field:ident: $bit:expr),+) => {
         #[doc = concat!("Decoded percentage and status flags for KNX datapoint ", $number, ".")]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct $value { pub $percent: $pt, $(pub $field: bool,)+ }
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub struct $value {
+            pub $percent: $pt,
+            $(pub $field: bool,)+
+        }
+
         impl $value {
-            pub(super) fn encode(self) -> Result<[u8;2]> {
-                let (percent,valid) = self.$percent.encode($scaled,$number)?;
-                let mut flags = if $optional && valid { 1 } else { 0 }; $(if self.$field { flags |= 1 << $bit; })+
-                Ok([percent,flags])
+            pub(super) fn encode(self) -> Result<[u8; 2]> {
+                let (percent, valid) = self.$percent.encode($scaled, $number)?;
+                let mut flags = if $optional && valid { 1 } else { 0 };
+                $(if self.$field {
+                    flags |= 1 << $bit;
+                })+
+                Ok([percent, flags])
             }
-            pub(super) fn decode(raw: [u8;2]) -> Result<Self> {
-                Ok(Self { $percent: <$pt as Percent>::decode(raw[0], !$optional || raw[1]&1 != 0, $scaled, $number)?, $($field: raw[1] & (1 << $bit) != 0,)+ })
+
+            pub(super) fn decode(raw: [u8; 2]) -> Result<Self> {
+                Ok(Self {
+                    $percent: <$pt as Percent>::decode(
+                        raw[0],
+                        !$optional || raw[1] & 1 != 0,
+                        $scaled,
+                        $number,
+                    )?,
+                    $($field: raw[1] & (1 << $bit) != 0,)+
+                })
             }
         }
+
         impl std::fmt::Display for $value {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{},",self.$percent.display())?; $(write!(f,"{}",u8::from(self.$field))?;)+ Ok(()) }
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "{},", self.$percent.display())?;
+                $(write!(f, "{}", u8::from(self.$field))?;)+
+                Ok(())
+            }
         }
+
         impl std::str::FromStr for $value {
             type Err = crate::error::KnxError;
+
             fn from_str(s: &str) -> Result<Self> {
-                let (percent,flags) = s.split_once(',').ok_or_else(||bad($number))?; let mut flags = flags.bytes();
-                let mut next = || -> Result<bool> { match flags.next() { Some(b'0')=>Ok(false),Some(b'1')=>Ok(true),_=>Err(bad($number)) } };
-                let value = Self { $percent: <$pt as Percent>::parse(percent.trim(),$number)?, $($field: next()?,)+ };
-                if flags.next().is_some() { return Err(bad($number)); } value.encode()?; Ok(value)
+                let (percent, flags) = s.split_once(',').ok_or_else(|| bad($number))?;
+                let mut flags = flags.bytes();
+                let mut next = || -> Result<bool> {
+                    match flags.next() {
+                        Some(b'0') => Ok(false),
+                        Some(b'1') => Ok(true),
+                        _ => Err(bad($number)),
+                    }
+                };
+                let value = Self {
+                    $percent: <$pt as Percent>::parse(percent.trim(), $number)?,
+                    $($field: next()?,)+
+                };
+                if flags.next().is_some() {
+                    return Err(bad($number));
+                }
+                value.encode()?;
+                Ok(value)
             }
         }
+
         #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8;2]);
+        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        pub struct $dpt([u8; 2]);
+
         impl $dpt {
             ///
             /// # Errors
             ///
             /// Returns an error if the percentage is greater than 100.
-            pub fn try_new(value: $value) -> Result<Self> { Ok(Self(value.encode()?)) }
-            #[must_use] pub fn value(&self) -> $value { $value::decode(self.0).expect("validated percentage") }
+            pub fn try_new(value: $value) -> Result<Self> {
+                Ok(Self(value.encode()?))
+            }
+
+            #[must_use]
+            pub fn value(&self) -> $value {
+                $value::decode(self.0).expect("validated percentage")
+            }
         }
+
         impl TryFrom<$value> for $dpt {
             type Error = crate::error::KnxError;
 
@@ -115,14 +164,36 @@ macro_rules! actuator {
                 Self::try_new(value)
             }
         }
+
         impl DptValue for $dpt {
-            const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = 2;
-            fn from_bytes(bytes: &[u8]) -> Result<Self> { let raw = bytes.try_into().map_err(|_|bad($number))?; $value::decode(raw)?; Ok(Self(raw)) }
-            fn as_bytes(&self) -> &[u8] { &self.0 }
-            fn validate(&self) -> Result<()> { $value::decode(self.0).map(|_|()) }
-            fn value_range() -> RangeInclusive<f64> { 0.0..=0.0 }
+            const DPT_NUMBER: &'static str = $number;
+            const VALUE_TYPE: &'static str = $kind;
+            const BYTE_LENGTH: usize = 2;
+
+            fn from_bytes(bytes: &[u8]) -> Result<Self> {
+                let raw = bytes.try_into().map_err(|_| bad($number))?;
+                $value::decode(raw)?;
+                Ok(Self(raw))
+            }
+
+            fn as_bytes(&self) -> &[u8] {
+                &self.0
+            }
+
+            fn validate(&self) -> Result<()> {
+                $value::decode(self.0).map(|_| ())
+            }
+
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
+            }
         }
-        impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { $dpt::try_new(self) } }
+
+        impl WriteValue<$dpt> for $value {
+            fn resolve(self, _: DptType) -> Result<$dpt> {
+                $dpt::try_new(self)
+            }
+        }
     };
 }
 

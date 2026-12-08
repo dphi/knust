@@ -11,49 +11,118 @@ fn bad(number: &str) -> crate::error::KnxError {
     .into()
 }
 macro_rules! status {
-    ($value:ident,$dpt:ident,$length:expr,$number:literal,$kind:literal,$($field:ident:$bit:expr),+) => {
+    (
+        $value:ident, $dpt:ident, $length:expr, $number:literal, $kind:literal,
+        $($field:ident: $bit:expr),+
+    ) => {
         #[doc = concat!("Decoded flags for KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-        pub struct $value { $(pub $field: bool,)+ }
+        pub struct $value {
+            $(pub $field: bool,)+
+        }
+
         impl $value {
             pub(super) fn encode(self) -> [u8; $length] {
-                let mut raw = 0u16; $(if self.$field { raw |= 1 << $bit; })+
-                let bytes = raw.to_be_bytes(); let mut result = [0; $length]; result.copy_from_slice(&bytes[2-$length..]); result
+                let mut raw = 0u16;
+                $(if self.$field {
+                    raw |= 1 << $bit;
+                })+
+                let bytes = raw.to_be_bytes();
+                let mut result = [0; $length];
+                result.copy_from_slice(&bytes[2 - $length..]);
+                result
             }
+
             pub(super) fn decode(bytes: &[u8]) -> Self {
-                let raw = if $length == 1 { u16::from(bytes[0]) } else { u16::from_be_bytes([bytes[0], bytes[1]]) };
-                Self { $($field: raw & (1 << $bit) != 0,)+ }
+                let raw = if $length == 1 {
+                    u16::from(bytes[0])
+                } else {
+                    u16::from_be_bytes([bytes[0], bytes[1]])
+                };
+                Self {
+                    $($field: raw & (1 << $bit) != 0,)+
+                }
             }
         }
+
         impl std::fmt::Display for $value {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { $(write!(f, "{}", u8::from(self.$field))?;)+ Ok(()) }
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                $(write!(f, "{}", u8::from(self.$field))?;)+
+                Ok(())
+            }
         }
+
         impl std::str::FromStr for $value {
             type Err = crate::error::KnxError;
+
             fn from_str(s: &str) -> Result<Self> {
                 let mut bytes = s.bytes();
-                let mut next = || -> Result<bool> { match bytes.next() { Some(b'0') => Ok(false), Some(b'1') => Ok(true), _ => Err(bad($number)) } };
-                let result = Self { $($field: next()?,)+ };
-                if bytes.next().is_some() { return Err(bad($number)); } Ok(result)
+                let mut next = || -> Result<bool> {
+                    match bytes.next() {
+                        Some(b'0') => Ok(false),
+                        Some(b'1') => Ok(true),
+                        _ => Err(bad($number)),
+                    }
+                };
+                let result = Self {
+                    $($field: next()?,)+
+                };
+                if bytes.next().is_some() {
+                    return Err(bad($number));
+                }
+                Ok(result)
             }
         }
+
         #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8; $length]);
+        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        pub struct $dpt([u8; $length]);
+
         impl $dpt {
-            #[must_use] pub fn new(value: $value) -> Self { Self(value.encode()) }
-            #[must_use] pub fn value(&self) -> $value { $value::decode(&self.0) }
+            #[must_use]
+            pub fn new(value: $value) -> Self {
+                Self(value.encode())
+            }
+
+            #[must_use]
+            pub fn value(&self) -> $value {
+                $value::decode(&self.0)
+            }
         }
+
         impl From<$value> for $dpt {
-            fn from(value: $value) -> Self { Self::new(value) }
+            fn from(value: $value) -> Self {
+                Self::new(value)
+            }
         }
+
         impl DptValue for $dpt {
-            const DPT_NUMBER: &'static str = $number; const VALUE_TYPE: &'static str = $kind; const BYTE_LENGTH: usize = $length;
-            fn from_bytes(bytes: &[u8]) -> Result<Self> { Ok(Self(bytes.try_into().map_err(|_| bad($number))?)) }
-            fn as_bytes(&self) -> &[u8] { &self.0 }
-            fn validate(&self) -> Result<()> { Ok(()) }
-            fn value_range() -> RangeInclusive<f64> { 0.0..=0.0 }
+            const DPT_NUMBER: &'static str = $number;
+            const VALUE_TYPE: &'static str = $kind;
+            const BYTE_LENGTH: usize = $length;
+
+            fn from_bytes(bytes: &[u8]) -> Result<Self> {
+                Ok(Self(bytes.try_into().map_err(|_| bad($number))?))
+            }
+
+            fn as_bytes(&self) -> &[u8] {
+                &self.0
+            }
+
+            fn validate(&self) -> Result<()> {
+                Ok(())
+            }
+
+            fn value_range() -> RangeInclusive<f64> {
+                0.0..=0.0
+            }
         }
-        impl WriteValue<$dpt> for $value { fn resolve(self, _: DptType) -> Result<$dpt> { Ok($dpt::new(self)) } }
+
+        impl WriteValue<$dpt> for $value {
+            fn resolve(self, _: DptType) -> Result<$dpt> {
+                Ok($dpt::new(self))
+            }
+        }
     };
 }
 status!(ForcingSignal,DPTForceSign,1,"21.100","forcing_signal",force_request:0,protection:1,oversupply:2,overrun:3,dhw_norm:4,dhw_legio:5,room_h_comf:6,room_h_max:7);
@@ -200,7 +269,7 @@ status!(CombinedStatusHVA,DPTCombinedStatusHVA,2,"22.102","combined_status_hva",
 status!(CombinedStatusRTC,DPTCombinedStatusRTC,2,"22.103","combined_status_rtc",fault:0,heating_mode:1,dew_point_status:2,frost_alarm:3,overheat_alarm:4,controller_inactive:5,additional_stage:6,heating_enabled:7,cooling_enabled:8);
 
 macro_rules! status_view {
-    ($view:ident,$value:ident) => {
+    ($view:ident, $value:ident) => {
         #[doc = concat!("Borrowed view of encoded ", stringify!($value), " flags.")]
         #[derive(Debug, Clone, Copy)]
         pub struct $view<'payload>(pub(super) &'payload [u8]);
