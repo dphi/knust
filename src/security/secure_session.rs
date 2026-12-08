@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::RwLock;
 use zeroize::Zeroize;
 
-use super::ip_wrapper::SecureWrapper;
 use super::primitives::{self, EcdhKeyPair};
+use super::secure_wrapper::SecureWrapper;
 use crate::error::{Result, SecurityError};
 
 /// Counter value used in handshake (`SessionResponse` and `SessionAuthenticate`)
