@@ -4,8 +4,10 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Optional settings for a colour temperature transition.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorTemperatureTransition {
+    /// Fade time, encoded in tenths over the range 0 through 6553.5.
     pub fade_time: Option<f64>,
     pub color_temperature: Option<u16>,
     pub brightness: Option<u8>,
@@ -84,6 +86,7 @@ impl std::str::FromStr for ColorTemperatureTransition {
         Ok(value)
     }
 }
+/// Encoded DPT 249.600 colour temperature transition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DPTColorTemperatureTransition([u8; 6]);
 impl DPTColorTemperatureTransition {
@@ -122,6 +125,7 @@ impl WriteValue<DPTColorTemperatureTransition> for ColorTemperatureTransition {
     }
 }
 
+/// Borrowed view of an encoded DPT 249.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ColorTemperatureTransitionView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ColorTemperatureTransitionView<'payload> {

@@ -4,6 +4,7 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Test schedule and execution information for a DALI converter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConverterTestInfo {
     pub test_start: DateTime,
@@ -74,6 +75,7 @@ impl std::str::FromStr for ConverterTestInfo {
         Ok(value)
     }
 }
+/// Encoded DPT 247.600 converter test information.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DPTConverterTestInfo([u8; 12]);
 impl DPTConverterTestInfo {
@@ -118,6 +120,7 @@ impl WriteValue<DPTConverterTestInfo> for ConverterTestInfo {
     }
 }
 
+/// Borrowed view of an encoded DPT 247.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterTestInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterTestInfoView<'payload> {

@@ -4,8 +4,10 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Optional on/off states for 16 outputs in DPT 27.001.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CombinedInfoOnOff {
+    /// Each index maps to the corresponding wire bit; `None` means no state is present.
     pub outputs: [Option<bool>; 16],
 }
 impl CombinedInfoOnOff {
@@ -68,6 +70,7 @@ impl std::str::FromStr for CombinedInfoOnOff {
         Ok(Self { outputs })
     }
 }
+/// Encoded DPT 27.001 combined on/off information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTCombinedInfoOnOff([u8; 4]);
 impl DPTCombinedInfoOnOff {
@@ -107,6 +110,7 @@ impl WriteValue<DPTCombinedInfoOnOff> for CombinedInfoOnOff {
     }
 }
 
+/// Borrowed view of encoded DPT 27.001 combined on/off information.
 #[derive(Debug, Clone, Copy)]
 pub struct CombinedInfoOnOffView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> CombinedInfoOnOffView<'payload> {

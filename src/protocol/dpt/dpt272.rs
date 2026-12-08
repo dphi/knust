@@ -4,12 +4,16 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Operating information for a DALI emergency converter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterInfo {
+    /// Information validity code, in the range 0 through 2.
     pub info_valid: u8,
     pub lamp_emergency_time: u16,
     pub lamp_total_operation_time: u16,
+    /// Emergency level; `None` represents the wire value 255.
     pub emergency_level: Option<u8>,
+    /// DALI short address, in the range 0 through 63.
     pub short_address: u8,
 }
 fn bad() -> crate::error::KnxError {
@@ -92,6 +96,7 @@ impl std::str::FromStr for ConverterInfo {
         Ok(value)
     }
 }
+/// Encoded DPT 272.600 converter information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTConverterInfo([u8; 7]);
 impl DPTConverterInfo {
@@ -137,6 +142,7 @@ impl WriteValue<DPTConverterInfo> for ConverterInfo {
     }
 }
 
+/// Borrowed view of an encoded DPT 272.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterInfoView<'payload> {

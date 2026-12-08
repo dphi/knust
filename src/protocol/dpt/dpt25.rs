@@ -4,6 +4,7 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Busy and NAK repetition counts for DPT 25.1000, each in `0..=3`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DoubleNibble {
     pub busy: u8,
@@ -54,6 +55,7 @@ impl std::str::FromStr for DoubleNibble {
     }
 }
 
+/// Encoded DPT 25.1000 repetition counts.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTDoubleNibble([u8; 1]);
 impl DPTDoubleNibble {
@@ -102,6 +104,7 @@ impl WriteValue<DPTDoubleNibble> for DoubleNibble {
     }
 }
 
+/// Borrowed view of encoded DPT 25.1000 repetition counts.
 #[derive(Debug, Clone, Copy)]
 pub struct DoubleNibbleView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> DoubleNibbleView<'payload> {

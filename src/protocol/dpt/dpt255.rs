@@ -4,9 +4,12 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Geographical coordinates in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GeographicalLocation {
+    /// Longitude from -180 to 180 degrees.
     pub longitude: f32,
+    /// Latitude from -90 to 90 degrees.
     pub latitude: f32,
 }
 fn bad() -> crate::error::KnxError {
@@ -51,6 +54,7 @@ impl std::str::FromStr for GeographicalLocation {
         Ok(value)
     }
 }
+/// Encoded DPT 255.001 geographical location.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DPTGeographicalLocation([u8; 8]);
 impl DPTGeographicalLocation {
@@ -96,6 +100,7 @@ impl WriteValue<DPTGeographicalLocation> for GeographicalLocation {
     }
 }
 
+/// Borrowed view of an encoded DPT 255.001 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct GeographicalLocationView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> GeographicalLocationView<'payload> {

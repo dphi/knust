@@ -4,8 +4,10 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Activation states for 24 channels in DPT 30.1010.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ChannelActivation24 {
+    /// Each index maps to the corresponding wire bit, starting with the least significant bit.
     pub channels: [bool; 24],
 }
 impl ChannelActivation24 {
@@ -55,6 +57,7 @@ impl std::str::FromStr for ChannelActivation24 {
         Ok(Self { channels })
     }
 }
+/// Encoded DPT 30.1010 channel activation states.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTChannelActivation24([u8; 3]);
 impl DPTChannelActivation24 {
@@ -95,6 +98,7 @@ impl WriteValue<DPTChannelActivation24> for ChannelActivation24 {
     }
 }
 
+/// Borrowed view of encoded DPT 30.1010 channel activation states.
 #[derive(Debug, Clone, Copy)]
 pub struct ChannelActivation24View<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ChannelActivation24View<'payload> {

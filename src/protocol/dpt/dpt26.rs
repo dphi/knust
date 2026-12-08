@@ -4,9 +4,12 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Scene number and active state for DPT 26.001.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SceneInfo {
+    /// Scene number in `1..=64`.
     pub scene_number: u8,
+    /// An active scene is encoded with bit 6 clear.
     pub active: bool,
 }
 impl SceneInfo {
@@ -48,6 +51,7 @@ impl std::str::FromStr for SceneInfo {
         Ok(value)
     }
 }
+/// Encoded DPT 26.001 scene information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTSceneInfo([u8; 1]);
 impl DPTSceneInfo {
@@ -93,6 +97,7 @@ impl WriteValue<DPTSceneInfo> for SceneInfo {
     }
 }
 
+/// Borrowed view of encoded DPT 26.001 scene information.
 #[derive(Debug, Clone, Copy)]
 pub struct SceneInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> SceneInfoView<'payload> {

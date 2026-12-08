@@ -66,8 +66,10 @@ status!(SecurityReport,DPTSecurityReport,1,"21.1002","security_report",security_
 status!(ChannelActivation8,DPTChannelActivation8,1,"21.1010","channel_activation_8",channel_1:0,channel_2:1,channel_3:2,channel_4:3,channel_5:4,channel_6:5,channel_7:6,channel_8:7);
 status!(VirtualDryContact,DPTVirtualDryContact,1,"21.1200","virtual_dry_contact",contact_1:0,contact_2:1,contact_3:2,contact_4:3,contact_5:4,contact_6:5,contact_7:6,contact_8:7);
 status!(PhasesStatus,DPTPhasesStatus,1,"21.1201","phases_status",phase_1:0,phase_2:1,phase_3:2);
+/// RF mode flags for DPT 21.1000.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RFModeInfo {
+    /// Must be true when encoding; received payloads may have it clear.
     pub asynchronous: bool,
     pub bibat_master: bool,
     pub bibat_slave: bool,
@@ -135,6 +137,7 @@ impl std::str::FromStr for RFModeInfo {
         Ok(result)
     }
 }
+/// Encoded DPT 21.1000 RF mode flags.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTRFModeInfo([u8; 1]);
 impl DPTRFModeInfo {
@@ -188,6 +191,7 @@ status!(CombinedStatusRTC,DPTCombinedStatusRTC,2,"22.103","combined_status_rtc",
 
 macro_rules! status_view {
     ($view:ident,$value:ident) => {
+        #[doc = concat!("Borrowed view of encoded ", stringify!($value), " flags.")]
         #[derive(Debug, Clone, Copy)]
         pub struct $view<'payload>(pub(super) &'payload [u8]);
         impl<'payload> $view<'payload> {

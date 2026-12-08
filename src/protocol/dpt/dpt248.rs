@@ -4,10 +4,14 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Fixed information and capabilities of a DALI emergency converter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterInfoFix {
+    /// Information validity code, in the range 0 through 2.
     pub info_valid: u8,
+    /// Minimum emergency level; `None` represents the wire value 255.
     pub emergency_min_level: Option<u8>,
+    /// Maximum emergency level; `None` represents the wire value 255.
     pub emergency_max_level: Option<u8>,
     pub rated_duration: u8,
     pub integral_emergency_control_gear: bool,
@@ -142,6 +146,7 @@ impl std::str::FromStr for ConverterInfoFix {
         Ok(v)
     }
 }
+/// Encoded DPT 248.600 fixed converter information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTConverterInfoFix([u8; 5]);
 impl DPTConverterInfoFix {
@@ -187,6 +192,7 @@ impl WriteValue<DPTConverterInfoFix> for ConverterInfoFix {
     }
 }
 
+/// Borrowed view of an encoded DPT 248.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterInfoFixView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterInfoFixView<'payload> {
