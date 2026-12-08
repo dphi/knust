@@ -187,6 +187,14 @@ impl DPTPercentV16 {
     }
 }
 
+impl TryFrom<f64> for DPTPercentV16 {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: f64) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for DPTPercentV16 {
     const DPT_NUMBER: &'static str = "8.010";
     const VALUE_TYPE: &'static str = "percentV16";

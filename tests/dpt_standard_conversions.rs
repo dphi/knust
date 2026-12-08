@@ -8,6 +8,24 @@ use knust::protocol::dpt::{
 use knust::protocol::dpt::{DPTScalingSpeed, ScalingSpeed};
 
 #[test]
+fn base_datapoint_conversions_use_constructor_validation() {
+    use knust::protocol::dpt::{
+        DPTPercentV16, Dpt14Float, HVACControllerMode, HVACMode, StringAscii, StringLatin1,
+        Temperature,
+    };
+
+    assert_eq!(HVACMode::try_from(4).unwrap().value(), 4);
+    assert!(HVACMode::try_from(5).is_err());
+    assert!(HVACControllerMode::try_from(u8::MAX).is_err());
+    assert!(DPTPercentV16::try_from(f64::NAN).is_err());
+    assert!(Dpt14Float::try_from(f32::NAN).is_err());
+    assert!(Temperature::try_from(f32::NAN).is_err());
+    assert_eq!("hello".parse::<StringAscii>().unwrap().value(), "hello");
+    assert_eq!("café".parse::<StringLatin1>().unwrap().value(), "café");
+    assert!("a".repeat(15).parse::<StringAscii>().is_err());
+}
+
+#[test]
 fn standard_conversions_accept_and_reject_the_same_values_as_constructors() {
     assert_eq!(
         "A".parse::<CharacterAscii>().unwrap(),

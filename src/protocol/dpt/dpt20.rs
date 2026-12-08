@@ -179,6 +179,14 @@ impl HVACMode {
     }
 }
 
+impl TryFrom<u8> for HVACMode {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: u8) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for HVACMode {
     const DPT_NUMBER: &'static str = "20.102";
     const VALUE_TYPE: &'static str = "hvac_mode";
@@ -255,6 +263,14 @@ impl HVACControllerMode {
     #[must_use]
     pub fn value(&self) -> u8 {
         self.value
+    }
+}
+
+impl TryFrom<u8> for HVACControllerMode {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: u8) -> Result<Self> {
+        Self::try_new(value)
     }
 }
 
@@ -365,6 +381,12 @@ impl DPTHVACStatus {
             inactive: raw & 0x40 != 0,
             frost_alarm: raw & 0x80 != 0,
         }
+    }
+}
+
+impl From<HVACStatus> for DPTHVACStatus {
+    fn from(value: HVACStatus) -> Self {
+        Self::new(value)
     }
 }
 

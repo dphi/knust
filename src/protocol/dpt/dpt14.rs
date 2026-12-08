@@ -33,6 +33,14 @@ impl Dpt14Float {
     }
 }
 
+impl TryFrom<f32> for Dpt14Float {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: f32) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for Dpt14Float {
     const DPT_NUMBER: &'static str = "14.000";
     const VALUE_TYPE: &'static str = "acceleration";

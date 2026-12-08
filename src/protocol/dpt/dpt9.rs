@@ -31,6 +31,14 @@ impl Temperature {
     }
 }
 
+impl TryFrom<f32> for Temperature {
+    type Error = crate::error::KnxError;
+
+    fn try_from(value: f32) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for Temperature {
     const DPT_NUMBER: &'static str = "9.001";
     const VALUE_TYPE: &'static str = "temperature";

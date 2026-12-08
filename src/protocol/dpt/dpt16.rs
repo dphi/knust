@@ -90,6 +90,14 @@ impl StringAscii {
     }
 }
 
+impl std::str::FromStr for StringAscii {
+    type Err = crate::error::KnxError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        Self::try_new(value)
+    }
+}
+
 impl DptValue for StringAscii {
     const DPT_NUMBER: &'static str = "16.000";
     const VALUE_TYPE: &'static str = "string";
@@ -154,6 +162,14 @@ impl StringLatin1 {
     #[must_use]
     pub fn value(&self) -> &str {
         &self.value
+    }
+}
+
+impl std::str::FromStr for StringLatin1 {
+    type Err = crate::error::KnxError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        Self::try_new(value)
     }
 }
 
