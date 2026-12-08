@@ -110,9 +110,27 @@ impl MemoryMonitor {
     /// # Errors
     ///
     /// Returns [`MemoryError::LimitExceeded`] if usage still exceeds the
-    /// configured memory limit after an attempted cleanup.
+    /// configured memory limit after an attempted cleanup, or if the total
+    /// cannot fit in `u64` (reported as `u64::MAX`).
     pub async fn allocate(&self, component: Component, size: u64) -> Result<(), MemoryError> {
-        let new_usage = self.current_usage.fetch_add(size, Ordering::SeqCst) + size;
+        let mut current = self.current_usage.load(Ordering::SeqCst);
+        let new_usage = loop {
+            let next = current
+                .checked_add(size)
+                .ok_or(MemoryError::LimitExceeded {
+                    current: u64::MAX,
+                    limit: self.memory_limit,
+                })?;
+            match self.current_usage.compare_exchange_weak(
+                current,
+                next,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => break next,
+                Err(actual) => current = actual,
+            }
+        };
         let mut allocation = PendingAllocation {
             current_usage: &self.current_usage,
             size,
@@ -423,7 +441,11 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
     }
 }
 
-/// A connection borrowed from the pool
+/// A connection borrowed from the pool.
+///
+/// Dropping the handle schedules its return to the pool asynchronously; it may
+/// not be immediately available for another checkout. The drop must occur in
+/// a Tokio runtime, or it panics when scheduling that return.
 pub struct PooledConnection<T: ?Sized + Send + Sync + 'static> {
     /// The actual connection
     connection: Option<Arc<T>>,
@@ -768,6 +790,20 @@ mod tests {
 
         let stats = pool.stats().await;
         assert_eq!(stats.max_size, 3);
+    }
+
+    #[tokio::test]
+    async fn allocation_overflow_preserves_existing_accounting() {
+        let monitor = MemoryMonitor::new(1);
+        monitor.allocate(Component::Transport, 1).await.unwrap();
+        assert!(matches!(
+            monitor.allocate(Component::Transport, u64::MAX).await,
+            Err(MemoryError::LimitExceeded {
+                current: u64::MAX,
+                ..
+            })
+        ));
+        assert_eq!(monitor.stats().await.current_usage, 1);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
