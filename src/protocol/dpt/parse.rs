@@ -417,7 +417,7 @@ fn parse_enum(s: &str, dpt: DptType) -> Option<u8> {
 
 /// Strip a `"Name("`/`")"` wrapper if present, otherwise return the input
 /// trimmed and unwrapped (so bare `"r, g, b"` also works).
-fn strip_wrapper<'a>(s: &'a str, prefix: &str) -> &'a str {
+fn strip_wrapper<'text>(s: &'text str, prefix: &str) -> &'text str {
     let s = s.trim();
     s.strip_prefix(prefix)
         .and_then(|s| s.strip_suffix(')'))
