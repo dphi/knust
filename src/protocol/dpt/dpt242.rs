@@ -5,6 +5,10 @@ use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 242.600 - XYY Color
+///
+/// Encoded bytes are captured when the value is constructed or decoded.
+/// Mutating public fields does not update [`DptValue::as_bytes`]; construct a
+/// new value to encode changed fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColorXYY {
     pub x: u16,
@@ -38,6 +42,7 @@ impl ColorXYY {
         )
     }
 
+    /// Encodes invalid fields as zero while retaining the supplied field values.
     #[must_use]
     pub fn new_with_validity(x: u16, y: u16, brightness: u8, validity: ColorXYYValidity) -> Self {
         let color_valid = validity.color;

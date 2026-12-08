@@ -5,6 +5,10 @@ use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 235.001 - Tariff Active Energy
+///
+/// Energy is measured in watt-hours. Encoded bytes are captured when the value
+/// is constructed or decoded. Mutating public fields does not update
+/// [`DptValue::as_bytes`]; construct a new value to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TariffActiveEnergy {
     pub tariff: u8,
@@ -36,6 +40,7 @@ impl TariffActiveEnergy {
         )
     }
 
+    /// Encodes invalid fields as zero while retaining the supplied field values.
     #[must_use]
     pub fn new_with_validity(energy: i32, tariff: u8, validity: TariffEnergyValidity) -> Self {
         let energy_valid = validity.energy;

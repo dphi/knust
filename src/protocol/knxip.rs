@@ -990,6 +990,7 @@ impl TimerNotify {
         })
     }
 
+    /// Return the 48-bit timer value in milliseconds.
     #[must_use]
     pub fn timer_value(self) -> u64 {
         let mut bytes = [0; 8];

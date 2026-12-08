@@ -5,6 +5,10 @@ use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 251.600 - RGBW Color
+///
+/// Encoded bytes are captured when the value is constructed or decoded.
+/// Mutating public fields does not update [`DptValue::as_bytes`]; construct a
+/// new value to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ColorRGBW {
     pub red: u8,
@@ -43,6 +47,7 @@ impl ColorRGBW {
         )
     }
 
+    /// Encodes invalid channels as zero while retaining the supplied channel values.
     #[must_use]
     pub fn new_with_validity(
         red: u8,

@@ -5,6 +5,10 @@ use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 232.600 - RGB Color
+///
+/// Encoded bytes are captured when the value is constructed or decoded.
+/// Mutating public fields does not update [`DptValue::as_bytes`]; use
+/// [`Self::new`] to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ColorRGB {
     pub red: u8,
