@@ -992,8 +992,11 @@ pub struct CemiPropertyInfoIndication {
     pub object_type: u16,
     pub object_instance: u8,
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (0 through 15).
     pub element_count: u8,
+    /// First element index, encoded in twelve bits (0 through 4095).
     pub start_index: u16,
+    /// Raw property bytes following the fixed header.
     pub data: Vec<u8>,
 }
 
