@@ -57,6 +57,14 @@ impl TryFrom<&str> for Address {
     }
 }
 
+impl FromStr for Address {
+    type Err = crate::error::KnxError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        Self::try_from(s)
+    }
+}
+
 /// The main-group component of a [`RawGroupAddress`] (4 bits: 0-15).
 ///
 /// Holding a `MainGroup` at all is proof the value is in range — there's no
@@ -848,6 +856,15 @@ mod tests {
 
         let addr_from_raw = IndividualAddress::from_raw(expected_raw);
         assert_eq!(addr, addr_from_raw);
+    }
+
+    #[test]
+    fn address_from_str_round_trips_both_kinds_and_rejects_invalid_input() {
+        for input in ["1/2/3", "1.2.3"] {
+            let address: Address = input.parse().unwrap();
+            assert_eq!(address.to_string(), input);
+        }
+        assert!("not-an-address".parse::<Address>().is_err());
     }
 
     #[test]
