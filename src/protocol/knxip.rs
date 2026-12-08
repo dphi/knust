@@ -74,6 +74,16 @@ impl ServiceType {
     }
 }
 
+impl TryFrom<u16> for ServiceType {
+    type Error = ProtocolError;
+
+    fn try_from(value: u16) -> std::result::Result<Self, Self::Error> {
+        Self::from_u16(value).ok_or_else(|| ProtocolError::InvalidFrame {
+            details: format!("Unknown KNX/IP service type {value:#06x}"),
+        })
+    }
+}
+
 impl From<ServiceType> for u16 {
     fn from(value: ServiceType) -> Self {
         value as Self
@@ -1452,6 +1462,7 @@ mod tests {
             let known = matches!(raw, 0x0201..=0x020c | 0x0310..=0x0311 | 0x0420..=0x0421 | 0x0530..=0x0532 | 0x0950..=0x0955);
             let service = ServiceType::from_u16(raw);
             assert_eq!(service.is_some(), known, "service code {raw:#06x}");
+            assert_eq!(ServiceType::try_from(raw).ok(), service);
             if let Some(service) = service {
                 assert_eq!(u16::from(service), raw);
             }
