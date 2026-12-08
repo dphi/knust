@@ -5,7 +5,7 @@ use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{Hpai, KnxIpFrame, ServiceType};
-use crate::transport::routing::{self, RoutingConnection};
+use crate::transport::routing_connection::{self, RoutingConnection};
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -50,7 +50,7 @@ impl TunnelServer {
                 ));
             }
 
-            routing::bind_multicast_listener(
+            routing_connection::bind_multicast_listener(
                 RoutingConnection::MULTICAST_ADDR,
                 RoutingConnection::MULTICAST_PORT,
                 interface,

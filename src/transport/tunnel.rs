@@ -31,7 +31,7 @@ use super::address_registry::AddressRegistry;
 use super::connection::{Connection, ConnectionStats, TransportState};
 use super::frame_router::FrameRouter;
 use super::frame_transport::{FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport};
-use super::heartbeat::{HeartbeatConfig, HeartbeatEvent, HeartbeatMonitor};
+use super::heartbeat_monitor::{HeartbeatConfig, HeartbeatEvent, HeartbeatMonitor};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;

@@ -26,11 +26,11 @@ pub mod device_management;
 pub mod discovery;
 pub mod frame_router;
 pub mod frame_transport;
-pub mod heartbeat;
+pub mod heartbeat_monitor;
 pub mod jittered_backoff;
 pub mod rate_limiter;
-pub mod receive_limiter;
-pub mod routing;
+pub mod receive_rate_limiter;
+pub mod routing_connection;
 #[cfg(feature = "server")]
 pub mod server;
 pub mod telegram_queue;
@@ -62,10 +62,10 @@ pub use frame_transport::{
 };
 pub use jittered_backoff::JitteredBackoff;
 pub use rate_limiter::{RateLimitConfig, RateLimiter};
-pub use receive_limiter::{
+pub use receive_rate_limiter::{
     ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats,
 };
-pub use routing::RoutingConnection;
+pub use routing_connection::RoutingConnection;
 pub use security_config::SecurityConfig;
 #[cfg(feature = "server")]
 pub use server::{DeviceManagementHandler, TunnelServer};
