@@ -11,10 +11,14 @@ use std::ops::RangeInclusive;
 /// [`Self::try_new`] to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TimeOfDay {
-    pub day: u8,    // 0-7 (0=no day, 1=Monday, ..., 7=Sunday)
-    pub hour: u8,   // 0-23
-    pub minute: u8, // 0-59
-    pub second: u8, // 0-59
+    /// Day of week: 0 means unspecified, and 1 through 7 mean Monday through Sunday.
+    pub day: u8,
+    /// Hour from 0 through 23.
+    pub hour: u8,
+    /// Minute from 0 through 59.
+    pub minute: u8,
+    /// Second from 0 through 59.
+    pub second: u8,
     data: [u8; 3],
 }
 

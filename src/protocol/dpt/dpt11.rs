@@ -11,9 +11,12 @@ use std::ops::RangeInclusive;
 /// [`Self::try_new`] to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Date {
-    pub day: u8,   // 1-31
-    pub month: u8, // 1-12
-    pub year: u8,  // 0-99 (represents 1990-2089)
+    /// Day of month from 1 through 31.
+    pub day: u8,
+    /// Month from 1 through 12.
+    pub month: u8,
+    /// Two-digit year: 0 through 89 mean 2000–2089; 90 through 99 mean 1990–1999.
+    pub year: u8,
     data: [u8; 3],
 }
 
