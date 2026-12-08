@@ -196,10 +196,50 @@ pub(super) fn parse_payload(s: &str, main: u16) -> Result<super::DptPayload> {
         _ => Err(bad()),
     }
 }
-relative!(ColorTemperatureControl,DPTColorTemperatureControl,3,"250.600","color_temperature_control",true,color_temperature:Option<ControlDimming> => 0 => 1,brightness:Option<ControlDimming> => 1 => 0);
-relative!(RelativeControlRGBW,DPTRelativeControlRGBW,5,"252.600","relative_control_rgbw",true,red:Option<ControlDimming> => 0 => 3,green:Option<ControlDimming> => 1 => 2,blue:Option<ControlDimming> => 2 => 1,white:Option<ControlDimming> => 3 => 0);
-relative!(RelativeControlXYY,DPTRelativeControlXYY,4,"253.600","relative_control_xyy",true,saturation:Option<ControlDimming> => 0 => 2,colour:Option<ControlDimming> => 1 => 1,brightness:Option<ControlDimming> => 2 => 0);
-relative!(RelativeControlRGB,DPTRelativeControlRGB,3,"254.600","relative_control_rgb",false,red:ControlDimming => 0 => 0,green:ControlDimming => 1 => 0,blue:ControlDimming => 2 => 0);
+relative!(
+    ColorTemperatureControl,
+    DPTColorTemperatureControl,
+    3,
+    "250.600",
+    "color_temperature_control",
+    true,
+    color_temperature:Option<ControlDimming> => 0 => 1,
+    brightness:Option<ControlDimming> => 1 => 0
+);
+relative!(
+    RelativeControlRGBW,
+    DPTRelativeControlRGBW,
+    5,
+    "252.600",
+    "relative_control_rgbw",
+    true,
+    red:Option<ControlDimming> => 0 => 3,
+    green:Option<ControlDimming> => 1 => 2,
+    blue:Option<ControlDimming> => 2 => 1,
+    white:Option<ControlDimming> => 3 => 0
+);
+relative!(
+    RelativeControlXYY,
+    DPTRelativeControlXYY,
+    4,
+    "253.600",
+    "relative_control_xyy",
+    true,
+    saturation:Option<ControlDimming> => 0 => 2,
+    colour:Option<ControlDimming> => 1 => 1,
+    brightness:Option<ControlDimming> => 2 => 0
+);
+relative!(
+    RelativeControlRGB,
+    DPTRelativeControlRGB,
+    3,
+    "254.600",
+    "relative_control_rgb",
+    false,
+    red:ControlDimming => 0 => 0,
+    green:ControlDimming => 1 => 0,
+    blue:ControlDimming => 2 => 0
+);
 
 /// Borrowed view of a DPT 250, 252, 253, or 254 relative color payload.
 #[derive(Debug, Clone, Copy)]

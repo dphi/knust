@@ -231,12 +231,87 @@ pub(super) fn parse_payload(value: &str, sub: u16) -> Result<super::DptPayload> 
         _ => Err(bad("207")),
     }
 }
-actuator!(BurnerControllerStatus,DPTStatusBUC,100,"207.100","burner_controller_status",relative_power:Option<u8>,true,false,fault:1,stage_1_active:2,stage_2_active:3);
-actuator!(LockingSignal,DPTLockSign,101,"207.101","locking_signal",power_reduction:Option<u8>,true,false,critical:1);
-actuator!(BoilerControllerDemand,DPTValueDemBOC,102,"207.102","boiler_controller_demand",relative_demand:u8,false,false,stage_1_control:0,stage_2_control:1);
-actuator!(ActuatorPositionDemand,DPTActPosDemAbs,104,"207.104","actuator_position_demand",position:Option<u8>,true,false,absolute_load_priority:1,shift_load_priority:2,emergency_demand:3);
-actuator!(ActuatorPositionStatus,DPTStatusAct,105,"207.105","actuator_position_status",position:u8,false,false,failure:0,manual_override:1,calibration_mode:2,valve_kick:3,synchronization_mode:4);
-actuator!(LightingActuatorStatus,DPTStatusLightingActuator,600,"207.600","lighting_actuator_status",lighting_level:Option<u8>,true,true,locked:1,forced:2,night_mode_active:3,staircase_lighting_function:4,dimming:5,local_override:6,failure:7);
+actuator!(
+    BurnerControllerStatus,
+    DPTStatusBUC,
+    100,
+    "207.100",
+    "burner_controller_status",
+    relative_power:Option<u8>,
+    true,
+    false,
+    fault:1,
+    stage_1_active:2,
+    stage_2_active:3
+);
+actuator!(
+    LockingSignal,
+    DPTLockSign,
+    101,
+    "207.101",
+    "locking_signal",
+    power_reduction:Option<u8>,
+    true,
+    false,
+    critical:1
+);
+actuator!(
+    BoilerControllerDemand,
+    DPTValueDemBOC,
+    102,
+    "207.102",
+    "boiler_controller_demand",
+    relative_demand:u8,
+    false,
+    false,
+    stage_1_control:0,
+    stage_2_control:1
+);
+actuator!(
+    ActuatorPositionDemand,
+    DPTActPosDemAbs,
+    104,
+    "207.104",
+    "actuator_position_demand",
+    position:Option<u8>,
+    true,
+    false,
+    absolute_load_priority:1,
+    shift_load_priority:2,
+    emergency_demand:3
+);
+actuator!(
+    ActuatorPositionStatus,
+    DPTStatusAct,
+    105,
+    "207.105",
+    "actuator_position_status",
+    position:u8,
+    false,
+    false,
+    failure:0,
+    manual_override:1,
+    calibration_mode:2,
+    valve_kick:3,
+    synchronization_mode:4
+);
+actuator!(
+    LightingActuatorStatus,
+    DPTStatusLightingActuator,
+    600,
+    "207.600",
+    "lighting_actuator_status",
+    lighting_level:Option<u8>,
+    true,
+    true,
+    locked:1,
+    forced:2,
+    night_mode_active:3,
+    staircase_lighting_function:4,
+    dimming:5,
+    local_override:6,
+    failure:7
+);
 
 /// Borrowed view of a DPT 207 actuator status or demand payload.
 #[derive(Debug, Clone, Copy)]
