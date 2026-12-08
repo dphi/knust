@@ -646,6 +646,7 @@ fn test_dpt_wrapper() {
 
     let bytes = dpt_switch.as_bytes();
     assert_eq!(bytes, &[0x01]);
+    assert_eq!(dpt_switch.encode(), bytes);
 
     let decoded = Dpt::<Switch>::decode(bytes).unwrap();
     assert_eq!(decoded.value(), &switch);

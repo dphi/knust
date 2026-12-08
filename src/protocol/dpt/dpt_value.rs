@@ -268,12 +268,9 @@ impl<T: DptValue> Dpt<T> {
     }
 
     /// Return an owned copy of the value's encoded bytes.
-    ///
-    /// # Errors
-    ///
-    /// This implementation does not return an error.
-    pub fn encode(&self) -> Result<Vec<u8>> {
-        Ok(self.value.as_bytes().to_vec())
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        self.value.as_bytes().to_vec()
     }
 
     /// Get byte slice - true zero-copy

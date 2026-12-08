@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `Dpt::encode` returns its owned bytes directly; encoding a validated wrapper
+  does not fail.
+
 - Scaling speed and scaling step-time datapoints use distinct value and payload types.
 
 - Temperature setpoint shifts use distinct value, payload, and view types from
