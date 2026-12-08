@@ -167,6 +167,7 @@ actuator!(ActuatorPositionDemand,DPTActPosDemAbs,104,"207.104","actuator_positio
 actuator!(ActuatorPositionStatus,DPTStatusAct,105,"207.105","actuator_position_status",position:u8,false,false,failure:0,manual_override:1,calibration_mode:2,valve_kick:3,synchronization_mode:4);
 actuator!(LightingActuatorStatus,DPTStatusLightingActuator,600,"207.600","lighting_actuator_status",lighting_level:Option<u8>,true,true,locked:1,forced:2,night_mode_active:3,staircase_lighting_function:4,dimming:5,local_override:6,failure:7);
 
+/// Borrowed view of a DPT 207 actuator status or demand payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ActuatorView<'payload> {
     pub(super) data: &'payload [u8],

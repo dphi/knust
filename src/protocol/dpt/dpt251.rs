@@ -22,6 +22,7 @@ pub struct ColorRGBW {
     data: [u8; 6],
 }
 
+/// Validity flags for the channels of a DPT 251.600 RGBW value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct ColorRGBWValidity {
     pub red: bool,
@@ -31,6 +32,7 @@ pub struct ColorRGBWValidity {
 }
 
 impl ColorRGBW {
+    /// Create a value with all four channels marked valid.
     #[must_use]
     pub fn new(red: u8, green: u8, blue: u8, white: u8) -> Self {
         Self::new_with_validity(

@@ -28,6 +28,7 @@ pub struct TariffEnergyValidity {
 }
 
 impl TariffActiveEnergy {
+    /// Create a value with both energy and tariff marked valid.
     #[must_use]
     pub fn new(energy: i32, tariff: u8) -> Self {
         Self::new_with_validity(

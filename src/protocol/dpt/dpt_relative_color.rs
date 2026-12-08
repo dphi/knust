@@ -137,6 +137,7 @@ relative!(RelativeControlRGBW,DPTRelativeControlRGBW,5,"252.600","relative_contr
 relative!(RelativeControlXYY,DPTRelativeControlXYY,4,"253.600","relative_control_xyy",true,saturation:Option<ControlDimming> => 0 => 2,colour:Option<ControlDimming> => 1 => 1,brightness:Option<ControlDimming> => 2 => 0);
 relative!(RelativeControlRGB,DPTRelativeControlRGB,3,"254.600","relative_control_rgb",false,red:ControlDimming => 0 => 0,green:ControlDimming => 1 => 0,blue:ControlDimming => 2 => 0);
 
+/// Borrowed view of a DPT 250, 252, 253, or 254 relative color payload.
 #[derive(Debug, Clone, Copy)]
 pub struct RelativeColorView<'payload> {
     pub(super) data: &'payload [u8],

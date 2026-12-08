@@ -29,6 +29,7 @@ pub struct ColorXYYValidity {
 }
 
 impl ColorXYY {
+    /// Create a value with color and brightness marked valid.
     #[must_use]
     pub fn new(x: u16, y: u16, brightness: u8) -> Self {
         Self::new_with_validity(

@@ -92,6 +92,7 @@ impl TryFrom<u8> for ErrorClassSystem {
     }
 }
 
+/// Encoded DPT 20.011 system error class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DPTErrorClassSystem([u8; 1]);
 

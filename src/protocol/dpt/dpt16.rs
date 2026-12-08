@@ -214,6 +214,7 @@ impl DptValue for StringLatin1 {
     }
 }
 
+/// Borrowed view of a DPT 16 ASCII or Latin-1 string payload.
 #[derive(Debug, Clone, Copy)]
 pub struct StrView<'payload> {
     pub(super) data: &'payload [u8],
