@@ -21,7 +21,7 @@ pub mod dpt11; // Date
 pub mod dpt12; // Unsigned 32-bit
 pub mod dpt13; // Signed 32-bit
 pub mod dpt14;
-pub mod dpt15; // 4-byte float
+pub mod dpt15; // Access data
 pub mod dpt16; // String
 pub mod dpt17; // Scene Number
 pub mod dpt18; // Scene Control
@@ -32,7 +32,7 @@ pub mod dpt206;
 pub mod dpt207;
 mod dpt20_modes;
 pub mod dpt217;
-pub mod dpt219; // Version
+pub mod dpt219; // Alarm information
 pub mod dpt225;
 pub mod dpt229;
 pub mod dpt230;
@@ -43,7 +43,7 @@ pub mod dpt236;
 pub mod dpt237;
 pub mod dpt238;
 pub mod dpt240;
-pub mod dpt241; // Tariff Active Energy
+pub mod dpt241; // Shutter and sunblind actuator status
 pub mod dpt242;
 pub mod dpt243; // XYY Color
 pub mod dpt244;
@@ -139,7 +139,7 @@ pub use group_registry::{GroupAddressBinding, GroupAddressRegistry, GroupAddress
 pub(crate) use group_registry::{GroupValueUpdate, GroupWritePermit};
 pub use payload::DptPayload;
 pub use registry::{DptMetadata, DptRegistry};
-pub use unit::Unit;
+pub use unit::{ParseUnitError, Unit};
 pub use view::{
     BoolView, Control2View, ControlView, DateTimeView, DateView, DptView, EnumView, Float2ByteView,
     Float4ByteView, I8View, I16View, I32View, I64View, RgbView, RgbwView, SceneView, TimeView,

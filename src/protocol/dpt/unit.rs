@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 /// All distinct unit types used in KNX datapoint types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -406,8 +407,46 @@ impl Unit {
     }
 }
 
+/// An unrecognized KNX unit symbol.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unrecognized KNX unit symbol: {symbol:?}")]
+pub struct ParseUnitError {
+    symbol: String,
+}
+
+impl FromStr for Unit {
+    type Err = ParseUnitError;
+
+    fn from_str(symbol: &str) -> Result<Self, Self::Err> {
+        Self::from_symbol(symbol).ok_or_else(|| ParseUnitError {
+            symbol: symbol.to_owned(),
+        })
+    }
+}
+
 impl fmt::Display for Unit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Unit;
+
+    #[test]
+    fn unit_symbols_round_trip_and_reject_unknown_input() {
+        for unit in [
+            Unit::Percent,
+            Unit::Ampere,
+            Unit::DegreeCelsius,
+            Unit::Ohm,
+            Unit::MicrogramPerCubicMeter,
+        ] {
+            assert_eq!(unit.to_string().parse::<Unit>(), Ok(unit));
+        }
+        let error = "not-a-unit".parse::<Unit>().unwrap_err();
+        assert!(error.to_string().contains("not-a-unit"));
+        assert_eq!(Unit::from_symbol("not-a-unit"), None);
     }
 }
