@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Temperature setpoint shifts use distinct value, payload, and view types from
+  absolute temperature setpoints; mismatched runtime payloads are rejected.
+
 - KNX/IP headers and frames provide checked `try_new` constructors; oversized
   dynamic outgoing frames return an error instead of wrapping their length.
 

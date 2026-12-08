@@ -15,10 +15,11 @@ use super::{
     RFFilterInfoView, RFModeInfoView, RelativeColorView, RgbView, RgbwView,
     RoomCoolingControllerStatusView, RoomHeatingControllerStatusView,
     RoomHeatingCoolingControllerStatusView, ScalingTimeView, SceneConfigView, SceneInfoView,
-    SceneView, SecurityReportView, Setpoints3View, Setpoints4View, SolarDHWControllerStatusView,
-    StatusHVAView, StatusRTCView, StatusRTSMView, StatusSABView, StrView, SupportedMediaView,
-    TimeView, U8View, U16View, U32View, VentilationControllerStatusView, VersionView,
-    VirtualDryContactView, XYYColorTransitionView, XyyView,
+    SceneView, SecurityReportView, SetpointShifts3View, SetpointShifts4View, Setpoints3View,
+    Setpoints4View, SolarDHWControllerStatusView, StatusHVAView, StatusRTCView, StatusRTSMView,
+    StatusSABView, StrView, SupportedMediaView, TimeView, U8View, U16View, U32View,
+    VentilationControllerStatusView, VersionView, VirtualDryContactView, XYYColorTransitionView,
+    XyyView,
 };
 use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
@@ -932,15 +933,25 @@ impl DptType {
                     subtype: self.sub(),
                 }))
             }
+            222 if self.sub() == 101 => {
+                super::dpt_setpoints::RoomTemperatureSetpointShifts3::decode(bytes, true)?;
+                Ok(DptView::SetpointShifts3(SetpointShifts3View {
+                    data: bytes,
+                }))
+            }
             222 => {
-                let shift = self.sub() == 101;
-                super::dpt_setpoints::RoomTemperatureSetpoints3::decode(bytes, shift)?;
-                Ok(DptView::Setpoints3(Setpoints3View { data: bytes, shift }))
+                super::dpt_setpoints::RoomTemperatureSetpoints3::decode(bytes, false)?;
+                Ok(DptView::Setpoints3(Setpoints3View { data: bytes }))
+            }
+            275 if self.sub() == 101 => {
+                super::dpt_setpoints::RoomTemperatureSetpointShifts4::decode(bytes, true)?;
+                Ok(DptView::SetpointShifts4(SetpointShifts4View {
+                    data: bytes,
+                }))
             }
             275 => {
-                let shift = self.sub() == 101;
-                super::dpt_setpoints::RoomTemperatureSetpoints4::decode(bytes, shift)?;
-                Ok(DptView::Setpoints4(Setpoints4View { data: bytes, shift }))
+                super::dpt_setpoints::RoomTemperatureSetpoints4::decode(bytes, false)?;
+                Ok(DptView::Setpoints4(Setpoints4View { data: bytes }))
             }
             255 => {
                 super::dpt255::GeographicalLocation::decode(
@@ -1362,8 +1373,10 @@ impl DptType {
             (241, DptPayload::StatusSAB(value)) => Ok(value.encode()?.to_vec()),
             (15, DptPayload::AccessData(value)) => Ok(value.encode()?.to_vec()),
             (273, DptPayload::Forecast(value)) => Ok(value.encode(self.sub())?.to_vec()),
-            (222, DptPayload::Setpoints3(value)) => value.encode(self.sub() == 101),
-            (275, DptPayload::Setpoints4(value)) => value.encode(self.sub() == 101),
+            (222, DptPayload::Setpoints3(value)) if self.sub() == 100 => value.encode(false),
+            (222, DptPayload::SetpointShifts3(value)) if self.sub() == 101 => value.encode(true),
+            (275, DptPayload::Setpoints4(value)) if self.sub() == 100 => value.encode(false),
+            (275, DptPayload::SetpointShifts4(value)) if self.sub() == 101 => value.encode(true),
             (255, DptPayload::GeographicalLocation(value)) => Ok(value.encode()?.to_vec()),
             (237, DptPayload::DALIControlGearDiagnostic(value)) => Ok(value.encode()?.to_vec()),
             (236, DptPayload::PrioritisedModeControl(value)) => Ok(vec![value.encode()?]),

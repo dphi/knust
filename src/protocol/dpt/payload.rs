@@ -81,6 +81,8 @@ pub enum DptPayload {
     Forecast(super::dpt273::Forecast),
     Setpoints3(super::dpt_setpoints::RoomTemperatureSetpoints3),
     Setpoints4(super::dpt_setpoints::RoomTemperatureSetpoints4),
+    SetpointShifts3(super::dpt_setpoints::RoomTemperatureSetpointShifts3),
+    SetpointShifts4(super::dpt_setpoints::RoomTemperatureSetpointShifts4),
     Time {
         day: u8,
         hour: u8,
@@ -237,6 +239,8 @@ impl DptPayload {
             Self::Forecast(v) => v.to_string(),
             Self::Setpoints3(v) => v.to_string(),
             Self::Setpoints4(v) => v.to_string(),
+            Self::SetpointShifts3(v) => v.to_string(),
+            Self::SetpointShifts4(v) => v.to_string(),
             Self::Scene(n) => format!("Scene {n}"),
             Self::SceneControl { scene, learn } => format!(
                 "Scene {} ({})",
@@ -356,6 +360,8 @@ impl<'a> From<DptView<'a>> for DptPayload {
             DptView::Forecast(v) => Self::Forecast(v.value()),
             DptView::Setpoints3(v) => Self::Setpoints3(v.value()),
             DptView::Setpoints4(v) => Self::Setpoints4(v.value()),
+            DptView::SetpointShifts3(v) => Self::SetpointShifts3(v.value()),
+            DptView::SetpointShifts4(v) => Self::SetpointShifts4(v.value()),
             DptView::Code(v) => Self::String(v.value()),
             DptView::Time(v) => Self::Time {
                 day: v.day(),

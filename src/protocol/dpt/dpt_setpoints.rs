@@ -18,9 +18,29 @@ pub struct RoomTemperatureSetpoints4 {
 }
 
 /// Temperature shifts for comfort, standby and economy.
-pub type RoomTemperatureSetpointShifts3 = RoomTemperatureSetpoints3;
+///
+/// This is distinct from absolute [`RoomTemperatureSetpoints3`].
+///
+/// ```compile_fail
+/// use knust::protocol::dpt::{DPTRoomTemperatureSetpointShifts3, RoomTemperatureSetpoints3};
+/// let absolute = RoomTemperatureSetpoints3 { comfort: None, standby: None, economy: None };
+/// let _ = DPTRoomTemperatureSetpointShifts3::try_new(absolute);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RoomTemperatureSetpointShifts3 {
+    pub comfort: Option<f64>,
+    pub standby: Option<f64>,
+    pub economy: Option<f64>,
+}
+
 /// Temperature shifts including building protection.
-pub type RoomTemperatureSetpointShifts4 = RoomTemperatureSetpoints4;
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RoomTemperatureSetpointShifts4 {
+    pub comfort: Option<f64>,
+    pub standby: Option<f64>,
+    pub economy: Option<f64>,
+    pub building_protection: Option<f64>,
+}
 
 fn bad() -> crate::error::KnxError {
     ProtocolError::DptError {
@@ -86,8 +106,18 @@ macro_rules! setpoints {
     };
 }
 setpoints!(RoomTemperatureSetpoints3, 3, comfort, standby, economy);
+setpoints!(RoomTemperatureSetpointShifts3, 3, comfort, standby, economy);
 setpoints!(
     RoomTemperatureSetpoints4,
+    4,
+    comfort,
+    standby,
+    economy,
+    building_protection
+);
+
+setpoints!(
+    RoomTemperatureSetpointShifts4,
     4,
     comfort,
     standby,
@@ -149,7 +179,7 @@ datapoint!(
 );
 datapoint!(
     DPTRoomTemperatureSetpointShifts3,
-    RoomTemperatureSetpoints3,
+    RoomTemperatureSetpointShifts3,
     6,
     true,
     "222.101",
@@ -165,49 +195,37 @@ datapoint!(
 );
 datapoint!(
     DPTRoomTemperatureSetpointShifts4,
-    RoomTemperatureSetpoints4,
+    RoomTemperatureSetpointShifts4,
     8,
     true,
     "275.101",
     "room_temperature_setpoint_shifts_4"
 );
 
-#[derive(Debug, Clone, Copy)]
-pub struct Setpoints3View<'payload> {
-    pub(super) data: &'payload [u8],
-    pub(super) shift: bool,
+macro_rules! setpoints_view {
+    ($view:ident, $value:ident, $shift:literal) => {
+        #[derive(Debug, Clone, Copy)]
+        pub struct $view<'payload> {
+            pub(super) data: &'payload [u8],
+        }
+        impl<'payload> $view<'payload> {
+            /// Decode the validated payload.
+            ///
+            /// # Panics
+            ///
+            /// Panics if the stored bytes violate the view's validation invariant.
+            #[must_use]
+            pub fn value(&self) -> $value {
+                $value::decode(self.data, $shift).expect("validated fields")
+            }
+            #[must_use]
+            pub fn raw(&self) -> &'payload [u8] {
+                self.data
+            }
+        }
+    };
 }
-impl<'payload> Setpoints3View<'payload> {
-    #[must_use]
-    ///
-    /// # Panics
-    ///
-    /// Panics if the stored bytes violate the validation invariant established at construction.
-    pub fn value(&self) -> RoomTemperatureSetpoints3 {
-        RoomTemperatureSetpoints3::decode(self.data, self.shift).expect("validated fields")
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.data
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Setpoints4View<'payload> {
-    pub(super) data: &'payload [u8],
-    pub(super) shift: bool,
-}
-impl<'payload> Setpoints4View<'payload> {
-    #[must_use]
-    ///
-    /// # Panics
-    ///
-    /// Panics if the stored bytes violate the validation invariant established at construction.
-    pub fn value(&self) -> RoomTemperatureSetpoints4 {
-        RoomTemperatureSetpoints4::decode(self.data, self.shift).expect("validated fields")
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.data
-    }
-}
+setpoints_view!(Setpoints3View, RoomTemperatureSetpoints3, false);
+setpoints_view!(Setpoints4View, RoomTemperatureSetpoints4, false);
+setpoints_view!(SetpointShifts3View, RoomTemperatureSetpointShifts3, true);
+setpoints_view!(SetpointShifts4View, RoomTemperatureSetpointShifts4, true);

@@ -10,7 +10,9 @@ use super::dpt_hvac_status::{
     VentilationControllerStatusView, VirtualDryContactView,
 };
 use super::dpt_relative_color::RelativeColorView;
-use super::dpt_setpoints::{Setpoints3View, Setpoints4View};
+use super::dpt_setpoints::{
+    SetpointShifts3View, SetpointShifts4View, Setpoints3View, Setpoints4View,
+};
 use super::dpt_type::DptType;
 use super::dpt4::CharacterView;
 use super::dpt15::AccessDataView;
@@ -564,6 +566,8 @@ pub enum DptView<'payload> {
     Forecast(ForecastView<'payload>),
     Setpoints3(Setpoints3View<'payload>),
     Setpoints4(Setpoints4View<'payload>),
+    SetpointShifts3(SetpointShifts3View<'payload>),
+    SetpointShifts4(SetpointShifts4View<'payload>),
     Code(CodeView<'payload>),
     Time(TimeView<'payload>),
     Date(DateView<'payload>),
@@ -651,6 +655,8 @@ impl<'payload> DptView<'payload> {
             | Self::Forecast(_)
             | Self::Setpoints3(_)
             | Self::Setpoints4(_)
+            | Self::SetpointShifts3(_)
+            | Self::SetpointShifts4(_)
             | Self::Code(_)
             | Self::Time(_)
             | Self::Date(_)
@@ -743,6 +749,8 @@ impl<'payload> DptView<'payload> {
             Self::Forecast(v) => v.raw(),
             Self::Setpoints3(v) => v.raw(),
             Self::Setpoints4(v) => v.raw(),
+            Self::SetpointShifts3(v) => v.raw(),
+            Self::SetpointShifts4(v) => v.raw(),
             Self::Code(v) => v.raw(),
             Self::Time(v) => v.raw(),
             Self::Date(v) => v.raw(),
@@ -839,6 +847,8 @@ impl DptView<'_> {
             Self::Forecast(v) => v.value().to_string(),
             Self::Setpoints3(v) => v.value().to_string(),
             Self::Setpoints4(v) => v.value().to_string(),
+            Self::SetpointShifts3(v) => v.value().to_string(),
+            Self::SetpointShifts4(v) => v.value().to_string(),
             Self::Code(v) => v.value(),
             Self::Time(v) => {
                 let base = format!("{:02}:{:02}:{:02}", v.hour(), v.minute(), v.second());

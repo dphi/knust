@@ -4,7 +4,8 @@ use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTRoomTemperatureSetpointShifts3, DPTRoomTemperatureSetpointShifts4,
     DPTRoomTemperatureSetpoints3, DPTRoomTemperatureSetpoints4, DptPayload, DptRegistry, DptType,
-    DptValue, RoomTemperatureSetpoints3, RoomTemperatureSetpoints4,
+    DptValue, RoomTemperatureSetpointShifts3, RoomTemperatureSetpointShifts4,
+    RoomTemperatureSetpoints3, RoomTemperatureSetpoints4,
 };
 
 #[test]
@@ -20,6 +21,17 @@ fn optional_temperature_fields_and_subtype_bounds() {
         economy: a.economy,
         building_protection: Some(8.0),
     };
+    let shift3 = RoomTemperatureSetpointShifts3 {
+        comfort: a.comfort,
+        standby: a.standby,
+        economy: a.economy,
+    };
+    let shift4 = RoomTemperatureSetpointShifts4 {
+        comfort: b.comfort,
+        standby: b.standby,
+        economy: b.economy,
+        building_protection: b.building_protection,
+    };
     let reg = DptRegistry::new();
     let cases = [
         (
@@ -30,7 +42,7 @@ fn optional_temperature_fields_and_subtype_bounds() {
         (
             DptType::RoomTemperatureSetpointShifts3,
             "222.101",
-            DptPayload::Setpoints3(a),
+            DptPayload::SetpointShifts3(shift3),
         ),
         (
             DptType::RoomTemperatureSetpoints4,
@@ -40,7 +52,7 @@ fn optional_temperature_fields_and_subtype_bounds() {
         (
             DptType::RoomTemperatureSetpointShifts4,
             "275.101",
-            DptPayload::Setpoints4(b),
+            DptPayload::SetpointShifts4(shift4),
         ),
     ];
     for (dpt, number, payload) in cases {
@@ -59,7 +71,12 @@ fn optional_temperature_fields_and_subtype_bounds() {
         economy: None,
     };
     assert!(DPTRoomTemperatureSetpoints3::try_new(delta).is_err());
-    assert!(DPTRoomTemperatureSetpointShifts3::try_new(delta).is_ok());
+    let shift_delta = RoomTemperatureSetpointShifts3 {
+        comfort: delta.comfort,
+        standby: delta.standby,
+        economy: delta.economy,
+    };
+    assert!(DPTRoomTemperatureSetpointShifts3::try_new(shift_delta).is_ok());
     let delta4 = RoomTemperatureSetpoints4 {
         comfort: Some(-300.0),
         standby: None,
@@ -67,12 +84,57 @@ fn optional_temperature_fields_and_subtype_bounds() {
         building_protection: None,
     };
     assert!(DPTRoomTemperatureSetpoints4::try_new(delta4).is_err());
-    assert!(DPTRoomTemperatureSetpointShifts4::try_new(delta4).is_ok());
+    let shift_delta4 = RoomTemperatureSetpointShifts4 {
+        comfort: delta4.comfort,
+        standby: delta4.standby,
+        economy: delta4.economy,
+        building_protection: delta4.building_protection,
+    };
+    assert!(DPTRoomTemperatureSetpointShifts4::try_new(shift_delta4).is_ok());
+    assert_payload_types_distinct(a, b, shift3, shift4);
     assert!(
         DptType::RoomTemperatureSetpoints3
             .parse("NaN,none,none")
             .is_err()
     );
+    let address = RawGroupAddress::try_from_raw(1).unwrap();
+    let telegram = Telegram::group_write_value::<DPTRoomTemperatureSetpoints4>(address, b).unwrap();
+    assert_eq!(
+        telegram.payload,
+        DPTRoomTemperatureSetpoints4::try_new(b).unwrap().as_bytes()
+    );
+}
+
+fn assert_payload_types_distinct(
+    a: RoomTemperatureSetpoints3,
+    b: RoomTemperatureSetpoints4,
+    shift3: RoomTemperatureSetpointShifts3,
+    shift4: RoomTemperatureSetpointShifts4,
+) {
+    assert!(
+        DptType::RoomTemperatureSetpoints3
+            .encode(&DptPayload::SetpointShifts3(shift3))
+            .is_err()
+    );
+    assert!(
+        DptType::RoomTemperatureSetpointShifts3
+            .encode(&DptPayload::Setpoints3(a))
+            .is_err()
+    );
+    assert!(
+        DptType::RoomTemperatureSetpoints4
+            .encode(&DptPayload::SetpointShifts4(shift4))
+            .is_err()
+    );
+    assert!(
+        DptType::RoomTemperatureSetpointShifts4
+            .encode(&DptPayload::Setpoints4(b))
+            .is_err()
+    );
+}
+
+#[test]
+fn optional_setpoint_fields_preserve_wire_markers() {
     for mask in 0..16 {
         let fields = std::array::from_fn::<_, 4, _>(|bit| {
             if mask & (1 << bit) == 0 {
@@ -93,10 +155,4 @@ fn optional_temperature_fields_and_subtype_bounds() {
             assert_eq!(field == [0x7f, 0xff], fields[bit].is_none());
         }
     }
-    let address = RawGroupAddress::try_from_raw(1).unwrap();
-    let telegram = Telegram::group_write_value::<DPTRoomTemperatureSetpoints4>(address, b).unwrap();
-    assert_eq!(
-        telegram.payload,
-        DPTRoomTemperatureSetpoints4::try_new(b).unwrap().as_bytes()
-    );
 }
