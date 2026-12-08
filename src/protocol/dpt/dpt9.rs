@@ -160,8 +160,7 @@ const fn subtype_number(text: &str) -> u16 {
 
 macro_rules! dpt9_alias {
     ($name:ident, $main:literal, $sub:literal, $base:ty, $value_type:literal, $unit:expr, $ha_class:expr) => {
-        #[doc = concat!("KNX datapoint ", stringify!($main), ".", stringify!($sub),
-                    " (", $value_type, ") encoded as a two-byte float.")]
+        #[doc = concat!("DPT ", stringify!($main), ".", stringify!($sub), " ", $value_type)]
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name($base);
         impl $name {
