@@ -223,6 +223,10 @@ fn decrypt_group_payload(
 
 /// Build the secure APDU fields for a group CEMI frame.
 ///
+/// The caller must supply a unique, increasing sequence number for each sender,
+/// including across restarts. This function does not maintain the sequence. Reuse
+/// compromises encryption security, and receivers reject non-increasing values.
+///
 /// # Errors
 ///
 /// Returns [`SecurityError::InvalidCredentials`] if the group key is missing or

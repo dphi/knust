@@ -32,6 +32,9 @@ impl Default for ReceiveLimitConfig {
 #[non_exhaustive]
 pub enum ReceiveResult {
     Sent,
+    /// The receiver queue is full or the receiver has been dropped.
+    ///
+    /// Only a full queue increments [`ReceiveStats::dropped_queue_full`].
     DroppedQueueFull,
     DroppedThrottled(RawGroupAddress),
 }
