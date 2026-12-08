@@ -4,6 +4,7 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Manufacturer, identification, version, and medium fields of an M-Bus address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MBusAddress {
     pub manufacturer_id: u16,
@@ -64,6 +65,7 @@ impl std::str::FromStr for MBusAddress {
         Ok(value)
     }
 }
+/// Eight-byte DPT 230.1000 M-Bus address.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTMBusAddress([u8; 8]);
 impl DPTMBusAddress {
@@ -104,6 +106,7 @@ impl WriteValue<DPTMBusAddress> for MBusAddress {
     }
 }
 
+/// Borrowed view of a DPT 230.1000 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct MBusAddressView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> MBusAddressView<'payload> {

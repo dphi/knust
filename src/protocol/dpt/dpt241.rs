@@ -4,6 +4,10 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Decoded DPT 241.800 shutter and sunblind actuator status.
+///
+/// Positions are optional percentages; `None` represents an invalid or
+/// unavailable position in the wire validity flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StatusSAB {
     pub height_position: Option<u8>,
@@ -127,6 +131,7 @@ impl std::str::FromStr for StatusSAB {
         Ok(Self::decode(raw))
     }
 }
+/// Encoded DPT 241.800 shutter and sunblind actuator status.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTStatusSAB([u8; 4]);
 impl DPTStatusSAB {
@@ -165,6 +170,7 @@ impl WriteValue<DPTStatusSAB> for StatusSAB {
     }
 }
 
+/// Borrowed view of a DPT 241.800 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct StatusSABView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> StatusSABView<'payload> {

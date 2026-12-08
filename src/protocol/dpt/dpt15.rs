@@ -4,13 +4,18 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Access code and flags carried by DPT 15.000.
+///
+/// `Debug` redacts the code, while `Display` includes it in the serialized text.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AccessData {
+    /// Decimal access code, encoded as six BCD digits (0 through 999,999).
     pub access_code: u32,
     pub detection_error: bool,
     pub permission: bool,
     pub read_right_to_left: bool,
     pub encrypted: bool,
+    /// Four-bit index (0 through 15).
     pub index: u8,
 }
 impl std::fmt::Debug for AccessData {
@@ -106,6 +111,7 @@ impl std::str::FromStr for AccessData {
         Ok(v)
     }
 }
+/// Validated four-byte DPT 15.000 access data.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct DPTAccessData([u8; 4]);
 impl std::fmt::Debug for DPTAccessData {
@@ -155,6 +161,7 @@ impl WriteValue<DPTAccessData> for AccessData {
     }
 }
 
+/// Borrowed view of a validated DPT 15.000 payload.
 #[derive(Clone, Copy)]
 pub struct AccessDataView<'payload>(pub(super) &'payload [u8]);
 impl std::fmt::Debug for AccessDataView<'_> {

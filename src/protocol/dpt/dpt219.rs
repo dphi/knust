@@ -4,10 +4,13 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Alarm attributes and status carried by DPT 219.001.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AlarmInfo {
     pub log_number: u8,
+    /// Priority 0 through 2, or `None` for the wire value 3.
     pub alarm_priority: Option<u8>,
+    /// Application area code; only defined KNX values can be encoded.
     pub application_area: u8,
     pub error_class: u8,
     pub ack_sup: bool,
@@ -121,6 +124,7 @@ impl std::str::FromStr for AlarmInfo {
         Ok(value)
     }
 }
+/// Validated six-byte DPT 219.001 alarm information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTAlarmInfo([u8; 6]);
 impl DPTAlarmInfo {
@@ -165,6 +169,7 @@ impl WriteValue<DPTAlarmInfo> for AlarmInfo {
     }
 }
 
+/// Borrowed view of a validated DPT 219.001 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct AlarmInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> AlarmInfoView<'payload> {

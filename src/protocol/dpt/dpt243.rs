@@ -4,9 +4,14 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Decoded DPT 243.600 xyY color transition.
+///
+/// `None` for color or brightness means that component is not supplied.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct XYYColorTransition {
+    /// Fade time encoded in tenths, from 0 through 6553.5.
     pub fade_time: f64,
+    /// Optional x and y chromaticity coordinates, each from 0 through 1.
     pub color: Option<(f64, f64)>,
     pub brightness: Option<u8>,
 }
@@ -106,6 +111,7 @@ impl std::str::FromStr for XYYColorTransition {
         Ok(value)
     }
 }
+/// Encoded DPT 243.600 xyY color transition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DPTColorXYYTransition([u8; 8]);
 impl DPTColorXYYTransition {
@@ -145,6 +151,7 @@ impl WriteValue<DPTColorXYYTransition> for XYYColorTransition {
     }
 }
 
+/// Borrowed view of a DPT 243.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct XYYColorTransitionView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> XYYColorTransitionView<'payload> {

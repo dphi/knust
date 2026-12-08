@@ -4,10 +4,14 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Priority and mode selection for DPT 236.001.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PrioritisedModeControl {
+    /// Priority encoded in three bits, from 0 through 7.
     pub priority_level: u8,
+    /// Mode encoded in four bits, from 0 through 15.
     pub mode_level: u8,
+    /// Whether to deactivate the selected priority.
     pub deactivate_priority: bool,
 }
 impl PrioritisedModeControl {
@@ -62,6 +66,7 @@ impl std::str::FromStr for PrioritisedModeControl {
         Ok(value)
     }
 }
+/// Encoded DPT 236.001 prioritised mode control.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTPrioritisedModeControl([u8; 1]);
 impl DPTPrioritisedModeControl {
@@ -107,6 +112,7 @@ impl WriteValue<DPTPrioritisedModeControl> for PrioritisedModeControl {
     }
 }
 
+/// Borrowed view of a DPT 236.001 prioritised mode control payload.
 #[derive(Debug, Clone, Copy)]
 pub struct PrioritisedModeControlView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> PrioritisedModeControlView<'payload> {

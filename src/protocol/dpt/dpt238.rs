@@ -3,16 +3,24 @@ use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
+/// Scene number and enable flags for DPT 238.001.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SceneConfig {
+    /// Scene number from 1 through 64.
     pub scene_number: u8,
+    /// Whether the scene is active.
     pub scene_active: bool,
+    /// Whether scene storage is enabled.
     pub storage_enabled: bool,
 }
+/// DALI device address and diagnostic flags for DPT 238.600.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DALIDiagnostics {
+    /// DALI address from 0 through 63.
     pub address: u8,
+    /// Lamp failure flag.
     pub lamp_failure: bool,
+    /// Ballast failure flag.
     pub ballast_failure: bool,
 }
 
@@ -99,6 +107,7 @@ text_value!(
 );
 macro_rules! datapoint {
     ($name:ident, $value:ty, $number:literal, $kind:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 1]);
         impl $name {
@@ -149,6 +158,7 @@ datapoint!(
     "dali_diagnostics"
 );
 
+/// Borrowed view of a DPT 238.001 scene configuration payload.
 #[derive(Debug, Clone, Copy)]
 pub struct SceneConfigView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> SceneConfigView<'payload> {
@@ -162,6 +172,7 @@ impl<'payload> SceneConfigView<'payload> {
     }
 }
 
+/// Borrowed view of a DPT 238.600 DALI diagnostics payload.
 #[derive(Debug, Clone, Copy)]
 pub struct DALIDiagnosticsView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> DALIDiagnosticsView<'payload> {

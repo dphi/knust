@@ -4,8 +4,12 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Decoded DPT 244.600 DALI emergency converter status.
+///
+/// Mode and test/failure fields retain their numeric KNX codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterStatus {
+    /// Converter mode code, in the range 0 through 9.
     pub mode: u8,
     pub hardwired_inhibit_active: bool,
     pub hardwired_switch_on: bool,
@@ -90,6 +94,7 @@ impl std::str::FromStr for ConverterStatus {
         Ok(v)
     }
 }
+/// Encoded DPT 244.600 DALI emergency converter status.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTConverterStatus([u8; 2]);
 impl DPTConverterStatus {
@@ -134,6 +139,7 @@ impl WriteValue<DPTConverterStatus> for ConverterStatus {
     }
 }
 
+/// Borrowed view of a DPT 244.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterStatusView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterStatusView<'payload> {

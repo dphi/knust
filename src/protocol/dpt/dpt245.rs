@@ -4,6 +4,9 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Decoded DPT 245.600 DALI emergency converter test results.
+///
+/// Test results and start methods retain their numeric KNX codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConverterTestResult {
     pub function_test_result: u8,
@@ -12,7 +15,9 @@ pub struct ConverterTestResult {
     pub function_test_start_method: u8,
     pub duration_test_start_method: u8,
     pub partial_duration_test_start_method: u8,
+    /// Duration test discharge time; encoded values are limited to 0 through 510.
     pub duration_test_discharge_time: u16,
+    /// Optional charge-level byte; wire value 255 represents `None`.
     pub partial_duration_test_charge_level: Option<u8>,
 }
 fn bad() -> crate::error::KnxError {
@@ -116,6 +121,7 @@ impl std::str::FromStr for ConverterTestResult {
         Ok(value)
     }
 }
+/// Encoded DPT 245.600 DALI emergency converter test results.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTConverterTestResult([u8; 6]);
 impl DPTConverterTestResult {
@@ -161,6 +167,7 @@ impl WriteValue<DPTConverterTestResult> for ConverterTestResult {
     }
 }
 
+/// Borrowed view of a DPT 245.600 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterTestResultView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterTestResultView<'payload> {

@@ -4,9 +4,15 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Optional blind height and slat positions for DPT 240.800.
+///
+/// Positions are percentages from 0 through 100; `None` marks a position
+/// as unspecified on the wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CombinedPosition {
+    /// Blind height percentage, if specified.
     pub height_position: Option<u8>,
+    /// Slat position percentage, if specified.
     pub slats_position: Option<u8>,
 }
 fn bad() -> crate::error::KnxError {
@@ -64,6 +70,7 @@ impl std::str::FromStr for CombinedPosition {
         Ok(value)
     }
 }
+/// Encoded DPT 240.800 combined blind position.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTCombinedPosition([u8; 3]);
 impl DPTCombinedPosition {
@@ -102,6 +109,7 @@ impl WriteValue<DPTCombinedPosition> for CombinedPosition {
     }
 }
 
+/// Borrowed view of a DPT 240.800 combined blind position payload.
 #[derive(Debug, Clone, Copy)]
 pub struct CombinedPositionView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> CombinedPositionView<'payload> {

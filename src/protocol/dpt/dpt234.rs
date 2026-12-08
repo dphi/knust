@@ -30,9 +30,11 @@ pub(super) fn decode_code(bytes: &[u8], uppercase: bool) -> Result<String> {
 }
 macro_rules! code {
     ($name:ident, $number:literal, $kind:literal, $upper:literal) => {
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
         pub struct $name([u8; 2]);
         impl $name {
+            /// Encode two ASCII letters, normalizing their case for this subtype.
             ///
             /// # Errors
             ///
@@ -78,6 +80,7 @@ code!(
     true
 );
 
+/// Borrowed view of a two-letter DPT 234 language or region code.
 #[derive(Debug, Clone, Copy)]
 pub struct CodeView<'payload> {
     pub(super) data: &'payload [u8],

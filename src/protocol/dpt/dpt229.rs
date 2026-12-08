@@ -164,6 +164,7 @@ impl std::str::FromStr for MeteringValue {
         Ok(value)
     }
 }
+/// Validated six-byte DPT 229.001 metering value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTMeteringValue([u8; 6]);
 impl DPTMeteringValue {
@@ -208,6 +209,7 @@ impl WriteValue<DPTMeteringValue> for MeteringValue {
     }
 }
 
+/// Borrowed view of a validated DPT 229.001 payload.
 #[derive(Debug, Clone, Copy)]
 pub struct MeteringValueView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> MeteringValueView<'payload> {

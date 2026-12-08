@@ -4,13 +4,20 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// DALI control gear address and diagnostic flags for DPT 237.600.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DALIControlGearDiagnostic {
+    /// Group address 0 through 15 or device address 0 through 63.
     pub address: u8,
+    /// Whether `address` identifies a group rather than a device.
     pub group: bool,
+    /// Whether the value requests a diagnostic read.
     pub read_request: bool,
+    /// Lamp failure flag.
     pub lamp_failure: bool,
+    /// Ballast failure flag.
     pub ballast_failure: bool,
+    /// Converter error flag.
     pub converter_error: bool,
 }
 fn bad(details: &str) -> crate::error::KnxError {
@@ -79,6 +86,7 @@ impl std::str::FromStr for DALIControlGearDiagnostic {
         Ok(v)
     }
 }
+/// Encoded DPT 237.600 DALI control gear diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTDALIControlGearDiagnostic([u8; 2]);
 impl DPTDALIControlGearDiagnostic {
@@ -123,6 +131,7 @@ impl WriteValue<DPTDALIControlGearDiagnostic> for DALIControlGearDiagnostic {
     }
 }
 
+/// Borrowed view of a validated DPT 237.600 diagnostic payload.
 #[derive(Debug, Clone, Copy)]
 pub struct DALIControlGearDiagnosticView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> DALIControlGearDiagnosticView<'payload> {

@@ -4,11 +4,13 @@ use crate::error::{ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
+/// Decoded DPT 246.600 DALI emergency battery status and charge level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BatteryInfo {
     pub battery_failure: bool,
     pub battery_duration_failure: bool,
     pub battery_fully_charged: bool,
+    /// Optional charge-level byte; wire value 255 represents `None`.
     pub charge_level: Option<u8>,
 }
 fn bad() -> crate::error::KnxError {
@@ -77,6 +79,7 @@ impl std::str::FromStr for BatteryInfo {
         Ok(value)
     }
 }
+/// Encoded DPT 246.600 DALI emergency battery information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTBatteryInfo([u8; 2]);
 impl DPTBatteryInfo {
