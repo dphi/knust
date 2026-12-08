@@ -74,6 +74,7 @@ impl Percent for Option<u8> {
 }
 macro_rules! actuator {
     ($value:ident,$dpt:ident,$sub:literal,$number:literal,$kind:literal,$percent:ident:$pt:ty,$optional:expr,$scaled:expr,$($field:ident:$bit:expr),+) => {
+        #[doc = concat!("Decoded percentage and status flags for KNX datapoint ", $number, ".")]
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)] pub struct $value { pub $percent: $pt, $(pub $field: bool,)+ }
         impl $value {
             pub(super) fn encode(self) -> Result<[u8;2]> {
@@ -97,6 +98,7 @@ macro_rules! actuator {
                 if flags.next().is_some() { return Err(bad($number)); } value.encode()?; Ok(value)
             }
         }
+        #[doc = concat!("Encoded KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Clone, PartialEq, Eq, Hash)] pub struct $dpt([u8;2]);
         impl $dpt {
             ///
