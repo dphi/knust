@@ -617,7 +617,7 @@ impl DptType {
     /// # Panics
     ///
     /// Panics if the internal DPT byte-length invariant is violated.
-    pub fn decode_ref<'a>(&self, bytes: &'a [u8]) -> Result<DptView<'a>> {
+    pub fn decode_ref<'payload>(&self, bytes: &'payload [u8]) -> Result<DptView<'payload>> {
         let expected_len = self.byte_length();
         if expected_len > 0 && bytes.len() != expected_len {
             log_protocol!(

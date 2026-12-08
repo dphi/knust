@@ -189,14 +189,14 @@ status!(CombinedStatusRTC,DPTCombinedStatusRTC,2,"22.103","combined_status_rtc",
 macro_rules! status_view {
     ($view:ident,$value:ident) => {
         #[derive(Debug, Clone, Copy)]
-        pub struct $view<'a>(pub(super) &'a [u8]);
-        impl<'a> $view<'a> {
+        pub struct $view<'payload>(pub(super) &'payload [u8]);
+        impl<'payload> $view<'payload> {
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(self.0)
             }
             #[must_use]
-            pub fn raw(&self) -> &'a [u8] {
+            pub fn raw(&self) -> &'payload [u8] {
                 self.0
             }
         }

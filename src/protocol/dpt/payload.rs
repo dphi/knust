@@ -288,8 +288,8 @@ impl DptPayload {
     }
 }
 
-impl<'a> From<DptView<'a>> for DptPayload {
-    fn from(view: DptView<'a>) -> Self {
+impl<'payload> From<DptView<'payload>> for DptPayload {
+    fn from(view: DptView<'payload>) -> Self {
         match view {
             DptView::Bool(v) => Self::Bool(v.value()),
             DptView::Control2(v) => Self::BinaryControl {

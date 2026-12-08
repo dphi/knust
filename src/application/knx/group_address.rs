@@ -440,7 +440,10 @@ impl Knx {
     /// for callers (e.g. a bus monitor) that see telegrams for addresses
     /// they don't hold a specific handle for.
     #[must_use]
-    pub fn decode_group_value<'a>(&self, telegram: &'a Telegram) -> Option<Result<DptView<'a>>> {
+    pub fn decode_group_value<'telegram>(
+        &self,
+        telegram: &'telegram Telegram,
+    ) -> Option<Result<DptView<'telegram>>> {
         let Address::Group(address) = telegram.destination else {
             return None;
         };
