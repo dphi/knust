@@ -41,6 +41,7 @@ impl FrameRouter {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn register(&self, service_type: ServiceType) -> oneshot::Receiver<KnxIpFrame> {
         self.register_matching(service_type, None, None)
     }
