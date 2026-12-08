@@ -29,7 +29,7 @@ pub mod frame_transport;
 pub mod heartbeat;
 pub mod jittered_backoff;
 pub mod queue;
-pub mod rate_limit;
+pub mod rate_limiter;
 pub mod receive_limiter;
 pub mod routing;
 #[cfg(feature = "server")]
@@ -62,7 +62,7 @@ pub use frame_transport::{
 };
 pub use jittered_backoff::JitteredBackoff;
 pub use queue::{QueueConfig, QueueStats, TelegramQueue};
-pub use rate_limit::{RateLimitConfig, RateLimiter};
+pub use rate_limiter::{RateLimitConfig, RateLimiter};
 pub use receive_limiter::{
     ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats,
 };

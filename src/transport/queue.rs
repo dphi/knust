@@ -2,7 +2,7 @@
 
 use crate::error::{Result, TransportError};
 use crate::protocol::telegram::{Priority, Telegram};
-use crate::transport::rate_limit::{RateLimitConfig, RateLimiter};
+use crate::transport::rate_limiter::{RateLimitConfig, RateLimiter};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
 use std::sync::Arc;
