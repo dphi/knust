@@ -64,7 +64,7 @@ impl std::fmt::Display for ColorTemperatureTransition {
     }
 }
 impl std::str::FromStr for ColorTemperatureTransition {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         fn p<T: std::str::FromStr>(v: &str) -> Result<Option<T>> {
             if v.trim() == "none" {
@@ -103,7 +103,7 @@ impl DPTColorTemperatureTransition {
     }
 }
 impl TryFrom<ColorTemperatureTransition> for DPTColorTemperatureTransition {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ColorTemperatureTransition) -> Result<Self> {
         Self::try_new(value)

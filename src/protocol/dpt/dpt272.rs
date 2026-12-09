@@ -69,7 +69,7 @@ impl std::fmt::Display for ConverterInfo {
     }
 }
 impl std::str::FromStr for ConverterInfo {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let info_valid: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
@@ -119,7 +119,7 @@ impl DPTConverterInfo {
     }
 }
 impl TryFrom<ConverterInfo> for DPTConverterInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ConverterInfo) -> Result<Self> {
         Self::try_new(value)

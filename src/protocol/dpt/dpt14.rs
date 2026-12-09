@@ -1,7 +1,7 @@
 //! DPT 14.xxx - 4-byte float values
 
 use super::DptValue;
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 14.000 - 4-byte IEEE 754 float base type (m/s²).
@@ -39,7 +39,7 @@ impl Dpt14Float {
 }
 
 impl TryFrom<f32> for Dpt14Float {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: f32) -> Result<Self> {
         Self::try_new(value)

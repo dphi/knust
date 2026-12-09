@@ -1,6 +1,6 @@
 //! DPT 25.1000 busy and NAK repetitions.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -39,7 +39,7 @@ impl std::fmt::Display for DoubleNibble {
 }
 
 impl std::str::FromStr for DoubleNibble {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "25.1000".into(),
@@ -75,7 +75,7 @@ impl DPTDoubleNibble {
     }
 }
 impl TryFrom<DoubleNibble> for DPTDoubleNibble {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: DoubleNibble) -> Result<Self> {
         Self::try_new(value)

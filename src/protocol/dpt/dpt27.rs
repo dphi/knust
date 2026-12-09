@@ -1,6 +1,6 @@
 //! DPT 27.001 combined on/off information.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -49,7 +49,7 @@ impl std::fmt::Display for CombinedInfoOnOff {
     }
 }
 impl std::str::FromStr for CombinedInfoOnOff {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "27.001".into(),

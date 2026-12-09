@@ -93,7 +93,7 @@ impl std::fmt::Display for AccessData {
     }
 }
 impl std::str::FromStr for AccessData {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let v = Self {
@@ -137,7 +137,7 @@ impl DPTAccessData {
     }
 }
 impl TryFrom<AccessData> for DPTAccessData {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: AccessData) -> Result<Self> {
         Self::try_new(value)

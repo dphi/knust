@@ -1,6 +1,6 @@
 //! DPT 26.001 scene information.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -36,7 +36,7 @@ impl std::fmt::Display for SceneInfo {
     }
 }
 impl std::str::FromStr for SceneInfo {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "26.001".into(),
@@ -68,7 +68,7 @@ impl DPTSceneInfo {
     }
 }
 impl TryFrom<SceneInfo> for DPTSceneInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: SceneInfo) -> Result<Self> {
         Self::try_new(value)

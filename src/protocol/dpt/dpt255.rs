@@ -43,7 +43,7 @@ impl std::fmt::Display for GeographicalLocation {
     }
 }
 impl std::str::FromStr for GeographicalLocation {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let (lon, lat) = s.split_once(',').ok_or_else(bad)?;
         let value = Self {
@@ -76,7 +76,7 @@ impl DPTGeographicalLocation {
     }
 }
 impl TryFrom<GeographicalLocation> for DPTGeographicalLocation {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: GeographicalLocation) -> Result<Self> {
         Self::try_new(value)

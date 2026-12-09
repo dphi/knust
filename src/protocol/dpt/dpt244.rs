@@ -75,7 +75,7 @@ impl std::fmt::Display for ConverterStatus {
     }
 }
 impl std::str::FromStr for ConverterStatus {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let v = Self {
@@ -115,7 +115,7 @@ impl DPTConverterStatus {
     }
 }
 impl TryFrom<ConverterStatus> for DPTConverterStatus {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ConverterStatus) -> Result<Self> {
         Self::try_new(value)

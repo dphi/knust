@@ -63,7 +63,7 @@ impl std::fmt::Display for ConverterTestInfo {
     }
 }
 impl std::str::FromStr for ConverterTestInfo {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let date = hex::decode(p.next().ok_or_else(bad)?).map_err(|_| bad())?;
@@ -100,7 +100,7 @@ impl DPTConverterTestInfo {
     }
 }
 impl TryFrom<ConverterTestInfo> for DPTConverterTestInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ConverterTestInfo) -> Result<Self> {
         Self::try_new(value)

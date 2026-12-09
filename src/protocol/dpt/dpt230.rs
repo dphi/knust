@@ -1,6 +1,6 @@
 //! DPT 230.1000 M-Bus address.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -46,7 +46,7 @@ impl std::fmt::Display for MBusAddress {
     }
 }
 impl std::str::FromStr for MBusAddress {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "230.1000".into(),

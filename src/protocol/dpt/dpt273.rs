@@ -104,7 +104,7 @@ impl std::fmt::Display for Forecast {
     }
 }
 impl std::str::FromStr for Forecast {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         fn p<T: std::str::FromStr>(v: &str) -> Result<Option<T>> {
             if v.trim() == "none" {

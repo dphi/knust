@@ -52,7 +52,7 @@ impl std::fmt::Display for CombinedPosition {
     }
 }
 impl std::str::FromStr for CombinedPosition {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let parse = |s: &str| -> Result<Option<u8>> {
             if s.trim() == "none" {
@@ -87,7 +87,7 @@ impl DPTCombinedPosition {
     }
 }
 impl TryFrom<CombinedPosition> for DPTCombinedPosition {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: CombinedPosition) -> Result<Self> {
         Self::try_new(value)

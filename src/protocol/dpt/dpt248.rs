@@ -107,7 +107,7 @@ impl std::fmt::Display for ConverterInfoFix {
     }
 }
 impl std::str::FromStr for ConverterInfoFix {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         fn level(s: &str) -> Result<Option<u8>> {
             if s == "none" {
@@ -168,7 +168,7 @@ impl DPTConverterInfoFix {
     }
 }
 impl TryFrom<ConverterInfoFix> for DPTConverterInfoFix {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ConverterInfoFix) -> Result<Self> {
         Self::try_new(value)

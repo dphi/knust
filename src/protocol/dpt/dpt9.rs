@@ -1,7 +1,7 @@
 //! DPT 9.xxx - 2-byte float values (true zero-copy)
 
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 9.001 - Temperature (°C) - stores raw 2-byte representation
@@ -39,7 +39,7 @@ impl Temperature {
 }
 
 impl TryFrom<f32> for Temperature {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: f32) -> Result<Self> {
         Self::try_new(value)

@@ -67,7 +67,7 @@ impl std::fmt::Display for DALIControlGearDiagnostic {
     }
 }
 impl std::str::FromStr for DALIControlGearDiagnostic {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let err = || bad("Expected address,group,read,lamp,ballast,converter");
         let mut p = s.split(',').map(str::trim);
@@ -107,7 +107,7 @@ impl DPTDALIControlGearDiagnostic {
     }
 }
 impl TryFrom<DALIControlGearDiagnostic> for DPTDALIControlGearDiagnostic {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: DALIControlGearDiagnostic) -> Result<Self> {
         Self::try_new(value)

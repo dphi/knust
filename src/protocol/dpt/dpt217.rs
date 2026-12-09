@@ -1,7 +1,7 @@
 //! DPT 217.001 - KNX version information (U5U5U6).
 
 use super::{DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -69,7 +69,7 @@ impl std::fmt::Display for KnxVersion {
 }
 
 impl std::str::FromStr for KnxVersion {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(value: &str) -> Result<Self> {
         let mut parts = value.split('.');
@@ -113,7 +113,7 @@ impl Version {
 }
 
 impl TryFrom<KnxVersion> for Version {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: KnxVersion) -> Result<Self> {
         Self::try_new(value)

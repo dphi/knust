@@ -75,7 +75,7 @@ impl std::fmt::Display for XYYColorTransition {
     }
 }
 impl std::str::FromStr for XYYColorTransition {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         fn p<T: std::str::FromStr>(s: &str) -> Result<Option<T>> {
             if s.trim() == "none" {
@@ -129,7 +129,7 @@ impl DPTColorXYYTransition {
     }
 }
 impl TryFrom<XYYColorTransition> for DPTColorXYYTransition {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: XYYColorTransition) -> Result<Self> {
         Self::try_new(value)

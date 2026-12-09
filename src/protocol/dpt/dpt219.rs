@@ -94,7 +94,7 @@ impl std::fmt::Display for AlarmInfo {
     }
 }
 impl std::str::FromStr for AlarmInfo {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let log_number: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
@@ -145,7 +145,7 @@ impl DPTAlarmInfo {
     }
 }
 impl TryFrom<AlarmInfo> for DPTAlarmInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: AlarmInfo) -> Result<Self> {
         Self::try_new(value)

@@ -1,7 +1,7 @@
 //! DPT 16.xxx - String values
 
 use super::DptValue;
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 fn validate_string_length(value: &str, dpt_type: &'static str) -> Result<()> {
@@ -96,7 +96,7 @@ impl StringAscii {
 }
 
 impl std::str::FromStr for StringAscii {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(value: &str) -> Result<Self> {
         Self::try_new(value)
@@ -176,7 +176,7 @@ impl StringLatin1 {
 }
 
 impl std::str::FromStr for StringLatin1 {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(value: &str) -> Result<Self> {
         Self::try_new(value)

@@ -291,7 +291,7 @@ impl std::fmt::Display for RFModeInfo {
     }
 }
 impl std::str::FromStr for RFModeInfo {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut bytes = s.bytes();
         let mut next = || -> Result<bool> {
@@ -329,7 +329,7 @@ impl DPTRFModeInfo {
     }
 }
 impl TryFrom<RFModeInfo> for DPTRFModeInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: RFModeInfo) -> Result<Self> {
         Self::try_new(value)

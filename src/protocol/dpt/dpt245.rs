@@ -87,7 +87,7 @@ impl std::fmt::Display for ConverterTestResult {
     }
 }
 impl std::str::FromStr for ConverterTestResult {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let function_test_result: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
@@ -147,7 +147,7 @@ impl DPTConverterTestResult {
     }
 }
 impl TryFrom<ConverterTestResult> for DPTConverterTestResult {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: ConverterTestResult) -> Result<Self> {
         Self::try_new(value)

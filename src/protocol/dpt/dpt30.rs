@@ -1,6 +1,6 @@
 //! DPT 30.1010 channel activation.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -37,7 +37,7 @@ impl std::fmt::Display for ChannelActivation24 {
     }
 }
 impl std::str::FromStr for ChannelActivation24 {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "30.1010".into(),

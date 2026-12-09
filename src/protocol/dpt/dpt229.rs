@@ -144,7 +144,7 @@ impl std::fmt::Display for MeteringValue {
     }
 }
 impl std::str::FromStr for MeteringValue {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
         let value = Self {
@@ -185,7 +185,7 @@ impl DPTMeteringValue {
     }
 }
 impl TryFrom<MeteringValue> for DPTMeteringValue {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: MeteringValue) -> Result<Self> {
         Self::try_new(value)

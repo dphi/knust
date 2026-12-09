@@ -118,7 +118,7 @@ impl std::fmt::Display for StatusSAB {
     }
 }
 impl std::str::FromStr for StatusSAB {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let (position, flags) = s.rsplit_once(',').ok_or_else(bad)?;
         let position: CombinedPosition = position.parse()?;
@@ -158,7 +158,7 @@ impl DPTStatusSAB {
     }
 }
 impl TryFrom<StatusSAB> for DPTStatusSAB {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: StatusSAB) -> Result<Self> {
         Self::try_new(value)

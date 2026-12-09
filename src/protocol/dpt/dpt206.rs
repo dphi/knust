@@ -55,7 +55,7 @@ impl std::fmt::Display for ModeNext {
     }
 }
 impl std::str::FromStr for ModeNext {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         fn p<T: std::str::FromStr>(s: &str) -> Result<Option<T>> {
             if s.trim() == "none" {

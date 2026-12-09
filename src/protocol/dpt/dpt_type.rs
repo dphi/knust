@@ -21,7 +21,7 @@ use super::{
     VentilationControllerStatusView, VersionView, VirtualDryContactView, XYYColorTransitionView,
     XyyView,
 };
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
 use std::fmt::Formatter;
@@ -611,7 +611,7 @@ impl std::fmt::Display for DptType {
 }
 
 impl std::str::FromStr for DptType {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     /// Parse a DPT number such as `"9.001"` or `"9.1"`.
     fn from_str(s: &str) -> Result<Self> {

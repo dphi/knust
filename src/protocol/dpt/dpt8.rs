@@ -1,7 +1,7 @@
 //! DPT 8.xxx - Signed 16-bit values
 
 use super::DptValue;
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// DPT 8.001 - Value 2 Byte Signed
@@ -188,7 +188,7 @@ impl DPTPercentV16 {
 }
 
 impl TryFrom<f64> for DPTPercentV16 {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: f64) -> Result<Self> {
         Self::try_new(value)

@@ -1,7 +1,7 @@
 //! DPT 20.xxx - HVAC values, including the legacy Eberle status octet.
 
 use super::DptValue;
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// KNX system error classes used by DPT 20.011.
@@ -79,7 +79,7 @@ impl ErrorClassSystem {
 }
 
 impl TryFrom<u8> for ErrorClassSystem {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: u8) -> std::result::Result<Self, Self::Error> {
         Self::ALL.get(usize::from(value)).copied().ok_or_else(|| {
@@ -187,7 +187,7 @@ impl HVACMode {
 }
 
 impl TryFrom<u8> for HVACMode {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: u8) -> Result<Self> {
         Self::try_new(value)
@@ -274,7 +274,7 @@ impl HVACControllerMode {
 }
 
 impl TryFrom<u8> for HVACControllerMode {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: u8) -> Result<Self> {
         Self::try_new(value)

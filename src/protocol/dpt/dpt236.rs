@@ -1,6 +1,6 @@
 //! DPT 236.001 prioritised mode control.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -47,7 +47,7 @@ impl std::fmt::Display for PrioritisedModeControl {
     }
 }
 impl std::str::FromStr for PrioritisedModeControl {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let bad = || ProtocolError::DptError {
             dpt_type: "236.001".into(),
@@ -83,7 +83,7 @@ impl DPTPrioritisedModeControl {
     }
 }
 impl TryFrom<PrioritisedModeControl> for DPTPrioritisedModeControl {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(value: PrioritisedModeControl) -> Result<Self> {
         Self::try_new(value)
