@@ -281,11 +281,17 @@ pub struct FunctionPropertyExtStateResponse {
 /// One of the standard or extended function-property APDU services.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FunctionPropertyService {
+    /// Standard function-property command.
     Command(FunctionPropertyCommand),
+    /// Standard function-property state read.
     StateRead(FunctionPropertyStateRead),
+    /// Standard function-property state response.
     StateResponse(FunctionPropertyStateResponse),
+    /// Extended function-property command.
     ExtCommand(FunctionPropertyExtCommand),
+    /// Extended function-property state read.
     ExtStateRead(FunctionPropertyExtStateRead),
+    /// Extended function-property state response.
     ExtStateResponse(FunctionPropertyExtStateResponse),
 }
 

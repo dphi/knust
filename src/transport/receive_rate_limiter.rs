@@ -35,11 +35,13 @@ impl Default for ReceiveLimitConfig {
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub enum ReceiveResult {
+    /// The telegram was sent to the receiver queue.
     Sent,
     /// The receiver queue is full or the receiver has been dropped.
     ///
     /// Only a full queue increments [`ReceiveStats::dropped_queue_full`].
     DroppedQueueFull,
+    /// The telegram exceeded the rate limit for the returned group address.
     DroppedThrottled(RawGroupAddress),
 }
 

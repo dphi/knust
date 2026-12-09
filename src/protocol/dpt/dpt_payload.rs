@@ -172,11 +172,7 @@ pub enum DptPayload {
     ///
     /// Encoding checks that the month is 1–12 and the day is 1–31, but does
     /// not check whether that day exists in the specified month and year.
-    Date {
-        day: u8,
-        month: u8,
-        year: u16,
-    },
+    Date { day: u8, month: u8, year: u16 },
     /// DPT 19 date and time with a four-digit year in 1900–2155.
     ///
     /// Encoding requires day of week 0 for unspecified or 1–7 for Monday–Sunday,
@@ -204,26 +200,14 @@ pub enum DptPayload {
     },
     /// Numeric value of a DPT enumeration; meaning depends on its DPT subtype.
     Enum(u8),
-    ColorRGB {
-        r: u8,
-        g: u8,
-        b: u8,
-    },
+    /// DPT 232 red, green, and blue channel values.
+    ColorRGB { r: u8, g: u8, b: u8 },
     /// DPT 251 RGBW channels without their wire validity flags.
-    ColorRGBW {
-        r: u8,
-        g: u8,
-        b: u8,
-        w: u8,
-    },
+    ColorRGBW { r: u8, g: u8, b: u8, w: u8 },
     /// DPT 242 color coordinates normalized to 0–1 and raw brightness.
     ///
     /// This representation omits the wire validity flags.
-    ColorXYY {
-        x: f32,
-        y: f32,
-        brightness: u8,
-    },
+    ColorXYY { x: f32, y: f32, brightness: u8 },
 }
 
 impl DptPayload {

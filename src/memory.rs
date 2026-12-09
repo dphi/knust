@@ -567,15 +567,18 @@ pub enum MemoryError {
     #[error("Memory limit {memory_limit_mb} MiB exceeds the maximum representable byte count")]
     InvalidLimit { memory_limit_mb: u64 },
 
+    /// A requested allocation exceeds the limit or the representable byte count.
     #[error("Memory limit exceeded: current {current} bytes, limit {limit} bytes")]
     LimitExceeded { current: u64, limit: u64 },
 
+    /// No connection is available and the pool has reached its maximum size.
     #[error("Connection pool exhausted: {current_size}/{max_size} connections")]
     PoolExhausted {
         max_size: usize,
         current_size: usize,
     },
 
+    /// Creating a pooled connection failed.
     #[error("Failed to create connection: {reason}")]
     ConnectionCreationFailed { reason: String },
 }

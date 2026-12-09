@@ -27,7 +27,9 @@ use crate::logging::LogLevel;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TransportKind {
+    /// UDP datagrams.
     Udp,
+    /// A TCP byte stream.
     Tcp,
 }
 
