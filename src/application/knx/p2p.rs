@@ -113,7 +113,7 @@ pub enum ProgrammingMode {
 ///
 /// Methods require `&mut self`, so requests on one link are serialized and each
 /// connected-data sequence has a single owner.
-#[must_use = "dropping the connection closes its context"]
+#[must_use = "dropping the connection releases its session"]
 pub struct P2pConnection {
     pub(super) knx: Knx,
     pub(super) destination: IndividualAddress,
