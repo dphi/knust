@@ -34,6 +34,17 @@ pub struct KnxBuilder {
     stored_callbacks: Vec<StoredCallback>,
 }
 
+impl std::fmt::Debug for KnxBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KnxBuilder")
+            .field("connection_type", &self.config.connection_type)
+            .field("gateway", &self.config.gateway)
+            .field("memory_limit_mb", &self.memory_limit_mb)
+            .field("max_connections", &self.max_connections)
+            .finish_non_exhaustive()
+    }
+}
+
 impl KnxBuilder {
     /// Create a new builder with default configuration
     #[must_use]
@@ -323,5 +334,20 @@ impl KnxBuilder {
 impl Default for KnxBuilder {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod debug_tests {
+    use super::KnxBuilder;
+    use crate::transport::SecurityConfig;
+
+    #[test]
+    fn builder_debug_omits_credentials() {
+        let mut builder = KnxBuilder::new();
+        builder.config.security = Some(SecurityConfig::new("device-secret", "user-secret"));
+        let output = format!("{builder:?}");
+        assert!(!output.contains("device-secret"));
+        assert!(!output.contains("user-secret"));
     }
 }

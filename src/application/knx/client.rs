@@ -277,6 +277,15 @@ pub struct Knx {
     pub(super) refresh_task: TaskSlot,
 }
 
+impl std::fmt::Debug for Knx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Knx")
+            .field("connection_type", &self.config.connection_type)
+            .field("gateway", &self.config.gateway)
+            .finish_non_exhaustive()
+    }
+}
+
 struct GroupValueReadCallback {
     address: RawGroupAddress,
     tx: mpsc::Sender<Telegram>,

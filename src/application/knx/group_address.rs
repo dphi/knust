@@ -87,6 +87,15 @@ pub struct GroupAddress<T: DptValue> {
     _dpt_value: PhantomData<T>,
 }
 
+impl<T: DptValue> std::fmt::Debug for GroupAddress<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GroupAddress")
+            .field("address", &self.address)
+            .field("dpt", &self.dpt)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Latest-value feed for one typed group address.
 ///
 /// If several telegrams arrive between reads, only the newest value is
@@ -94,6 +103,14 @@ pub struct GroupAddress<T: DptValue> {
 pub struct GroupSubscription<T: DptValue> {
     updates: tokio::sync::watch::Receiver<GroupValueUpdate>,
     value_type: PhantomData<T>,
+}
+
+impl<T: DptValue> std::fmt::Debug for GroupSubscription<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GroupSubscription")
+            .field("value_type", &std::any::type_name::<T>())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<T: DptValue> GroupSubscription<T> {

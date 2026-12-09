@@ -124,6 +124,14 @@ pub struct P2pConnection {
     pub(super) closed: bool,
 }
 
+impl std::fmt::Debug for P2pConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("P2pConnection")
+            .field("destination", &self.destination)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An address-scoped receive context for unnumbered individual telegrams.
 ///
 /// Dropping the context releases its address reservation. Use [`Self::close`] to
@@ -131,6 +139,14 @@ pub struct P2pConnection {
 pub struct P2pConnectionless {
     registration: P2pCallbackRegistration,
     receiver: tokio::sync::broadcast::Receiver<Telegram>,
+}
+
+impl std::fmt::Debug for P2pConnectionless {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("P2pConnectionless")
+            .field("destination", &self.registration.key.0)
+            .finish_non_exhaustive()
+    }
 }
 
 impl P2pConnectionless {
