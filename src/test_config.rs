@@ -141,6 +141,7 @@ impl TestConfig {
     }
 
     /// Check if the gateway is reachable via ping
+    #[must_use]
     pub async fn is_gateway_reachable(&mut self) -> bool {
         // Return cached result if available
         if let Some(reachable) = self.gateway_reachable {
