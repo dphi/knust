@@ -782,7 +782,9 @@ impl ConnectResponse {
 /// KNX/IP frame structure
 #[derive(Debug, Clone)]
 pub struct KnxIpFrame {
+    /// KNX/IP frame header.
     pub header: KnxIpHeader,
+    /// Encoded service body.
     pub body: Vec<u8>,
 }
 
@@ -863,7 +865,9 @@ impl KnxIpFrame {
 /// Secure session handshake: the client's control endpoint and ECDH public key.
 #[derive(Debug, Clone)]
 pub struct SessionRequest {
+    /// Endpoint used for control messages.
     pub control_endpoint: Hpai,
+    /// ECDH public key.
     pub public_key: [u8; 32],
 }
 
@@ -906,8 +910,11 @@ impl SessionRequest {
 /// ECDH public key, and device-authentication MAC.
 #[derive(Debug, Clone)]
 pub struct SessionResponse {
+    /// Identifier assigned to the secure session.
     pub session_id: u16,
+    /// ECDH public key.
     pub public_key: [u8; 32],
+    /// Message authentication code.
     pub mac: [u8; 16],
 }
 
@@ -953,7 +960,9 @@ impl SessionResponse {
 /// and authentication MAC, proving it knows the user password.
 #[derive(Debug, Clone)]
 pub struct SessionAuthenticate {
+    /// User identifier used for authentication.
     pub user_id: u8,
+    /// Message authentication code.
     pub mac: [u8; 16],
 }
 
@@ -994,6 +1003,7 @@ impl SessionAuthenticate {
 /// secure session handshake.
 #[derive(Debug, Clone)]
 pub struct SessionStatus {
+    /// Status code reported by the peer.
     pub status: u8,
 }
 
@@ -1038,8 +1048,11 @@ impl SessionStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimerNotify {
     timer: [u8; 6],
+    /// Serial number of the sending device.
     pub serial_number: [u8; 6],
+    /// Message tag carried by the notification.
     pub message_tag: [u8; 2],
+    /// Message authentication code.
     pub mac: [u8; 16],
 }
 
@@ -1133,7 +1146,9 @@ impl TimerNotify {
 /// Used for heartbeat: client sends this every 60s to verify connection is alive.
 #[derive(Debug, Clone)]
 pub struct ConnectionstateRequest {
+    /// Identifier of the communication channel.
     pub communication_channel_id: u8,
+    /// Endpoint used for control messages.
     pub control_endpoint: Hpai,
 }
 
@@ -1189,7 +1204,9 @@ impl ConnectionstateRequest {
 /// Status 0x00 = OK, connection is alive.
 #[derive(Debug, Clone)]
 pub struct ConnectionstateResponse {
+    /// Identifier of the communication channel.
     pub communication_channel_id: u8,
+    /// Status code reported by the peer.
     pub status: u8,
 }
 
@@ -1245,7 +1262,9 @@ impl ConnectionstateResponse {
 /// Disconnect Request message
 #[derive(Debug, Clone)]
 pub struct DisconnectRequest {
+    /// Identifier of the communication channel.
     pub communication_channel_id: u8,
+    /// Endpoint used for control messages.
     pub control_endpoint: Hpai,
 }
 
@@ -1300,7 +1319,9 @@ impl DisconnectRequest {
 /// Disconnect Response message
 #[derive(Debug, Clone)]
 pub struct DisconnectResponse {
+    /// Identifier of the communication channel.
     pub communication_channel_id: u8,
+    /// Status code reported by the peer.
     pub status: u8,
 }
 
