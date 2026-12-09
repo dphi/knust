@@ -1,11 +1,20 @@
 //! DPT 222 and 275 room temperature setpoints and shifts.
+//!
+//! The value types format and parse comma-separated fields in comfort,
+//! standby, economy, then building-protection order. The lowercase string
+//! `none` represents an invalid or unavailable field. Parsing accepts numbers
+//! without validating their wire range; the encoded types' constructors
+//! perform that validation.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// Absolute comfort, standby, and economy setpoints for DPT 222.100.
 ///
-/// `None` represents an unspecified setpoint on the wire.
+/// Values are in degrees Celsius. Each must be finite and between -273 and
+/// 670,433.28 inclusive when encoded. `None` represents the KNX invalid-data
+/// marker `0x7fff` for that field. Encoded values may be rounded to the
+/// nearest representable two-byte float.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpoints3 {
     pub comfort: Option<f64>,
@@ -14,7 +23,8 @@ pub struct RoomTemperatureSetpoints3 {
 }
 /// Absolute setpoints including building protection for DPT 275.100.
 ///
-/// `None` represents an unspecified setpoint on the wire.
+/// Units, ranges, and invalid-data markers are the same as for
+/// [`RoomTemperatureSetpoints3`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpoints4 {
     pub comfort: Option<f64>,
@@ -26,7 +36,9 @@ pub struct RoomTemperatureSetpoints4 {
 /// Temperature shifts for comfort, standby and economy.
 ///
 /// This is distinct from absolute [`RoomTemperatureSetpoints3`]. `None`
-/// represents an unspecified shift on the wire.
+/// represents the KNX invalid-data marker `0x7fff`. Shifts are in kelvin;
+/// each must be finite and between -671,088.64 and 670,433.28 inclusive when
+/// encoded. Encoding can round to the nearest representable two-byte float.
 ///
 /// ```compile_fail
 /// use knust::protocol::dpt::{DPTRoomTemperatureSetpointShifts3, RoomTemperatureSetpoints3};
@@ -42,7 +54,8 @@ pub struct RoomTemperatureSetpointShifts3 {
 
 /// Temperature shifts including building protection for DPT 275.101.
 ///
-/// `None` represents an unspecified shift on the wire.
+/// Units, ranges, and invalid-data markers are the same as for
+/// [`RoomTemperatureSetpointShifts3`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoomTemperatureSetpointShifts4 {
     pub comfort: Option<f64>,
@@ -140,7 +153,10 @@ macro_rules! datapoint {
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name([u8; $length]);
         impl $name {
+            /// Encode the fields as KNX two-byte floats.
             ///
+            /// Present values can be rounded; `None` becomes the invalid-data
+            /// marker. Both input and rounded values must meet the subtype range.
             /// # Errors
             ///
             /// Returns an error if a specified setpoint is invalid for the datapoint subtype or cannot be
@@ -148,6 +164,7 @@ macro_rules! datapoint {
             pub fn try_new(value: $value) -> Result<Self> {
                 Ok(Self(value.encode($shift)?.try_into().expect("fixed size")))
             }
+            /// Decode the stored wire values, including any rounding applied during encoding.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(&self.0, $shift).expect("validated fields")
@@ -236,6 +253,7 @@ macro_rules! setpoints_view {
             pub fn value(&self) -> $value {
                 $value::decode(self.data, $shift).expect("validated fields")
             }
+            /// Return the original encoded payload without copying.
             #[must_use]
             pub fn raw(&self) -> &'payload [u8] {
                 self.data
