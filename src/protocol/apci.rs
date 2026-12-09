@@ -75,8 +75,9 @@ impl GroupValueService {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if `apci_data` is empty or encodes
-    /// a service other than `GroupValueRead`/`Response`/`Write`.
+    /// Returns [`ProtocolError::DptError`] if `apci_data` is empty, the service
+    /// is unsupported, a read has a payload, or a multi-octet response or
+    /// write also sets compact payload bits.
     pub fn decode(tpci: u8, apci_data: &[u8]) -> Result<Self> {
         let first_apci = apci_data
             .first()

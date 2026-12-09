@@ -44,7 +44,7 @@ pub struct CemiFrame {
 }
 
 impl CemiFrame {
-    /// Parse a CEMI frame from raw bytes using zero-copy approach
+    /// Parse a CEMI frame from raw bytes into owned fields.
     ///
     /// # Errors
     ///

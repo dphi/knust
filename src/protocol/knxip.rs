@@ -140,6 +140,11 @@ impl KnxIpHeader {
         })
     }
 
+    /// Parse a KNX/IP header from the beginning of `data`.
+    ///
+    /// This reads the declared total length but does not check it against the
+    /// available bytes or validate the frame body.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::ParseError`] if `data` is shorter than
