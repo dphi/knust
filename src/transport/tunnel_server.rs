@@ -463,7 +463,10 @@ impl TunnelServer {
             }
             #[cfg(feature = "secure")]
             ServiceType::SecureWrapper => self.handle_secure_wrapper(data, link).await,
-            _ => self.dispatch_plain_frame(frame, link, false).await,
+            _ => {
+                self.dispatch_plain_frame(frame, link, /* was_encrypted= */ false)
+                    .await
+            }
         }
     }
 

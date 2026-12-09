@@ -185,6 +185,7 @@ impl TunnelServer {
             );
             return Ok(());
         }
-        self.dispatch_plain_frame(inner, link, true).await
+        self.dispatch_plain_frame(inner, link, /* was_encrypted= */ true)
+            .await
     }
 }
