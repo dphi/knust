@@ -158,13 +158,21 @@ status!(
     1,
     "21.102",
     "room_heating_controller_status",
+    /// The controller reports a fault.
     fault:0,
+    /// Economy mode is active.
     status_eco:1,
+    /// The flow temperature limit is active.
     temp_flow_limit:2,
+    /// The return temperature limit is active.
     temp_return_limit:3,
+    /// Morning boost is active.
     status_morning_boost:4,
+    /// Start optimization is active.
     status_start_optim:5,
+    /// Stop optimization is active.
     status_stop_optim:6,
+    /// Summer mode is active.
     summer_mode:7
 );
 status!(
@@ -173,8 +181,11 @@ status!(
     1,
     "21.103",
     "solar_dhw_controller_status",
+    /// The controller reports a fault.
     fault:0,
+    /// Solar domestic hot-water loading is active.
     sdhw_load_active:1,
+    /// The solar load is sufficient.
     solar_load_sufficient:2
 );
 status!(FuelTypeSet,DPTFuelTypeSet,1,"21.104","fuel_type_set",oil:0,gas:1,solid_state:2);
@@ -184,6 +195,7 @@ status!(
     1,
     "21.105",
     "room_cooling_controller_status",
+    /// The controller reports a fault.
     fault:0
 );
 status!(
@@ -192,9 +204,13 @@ status!(
     1,
     "21.106",
     "ventilation_controller_status",
+    /// The controller reports a fault.
     fault:0,
+    /// The fan is active.
     fan_active:1,
+    /// Heating is active.
     heat:2,
+    /// Cooling is active.
     cool:3
 );
 status!(
@@ -203,12 +219,19 @@ status!(
     1,
     "21.601",
     "light_actuator_error_info",
+    /// Load detection failed.
     load_detection_error:0,
+    /// Undervoltage was detected.
     undervoltage:1,
+    /// Overcurrent was detected.
     overcurrent:2,
+    /// An underload was detected.
     underload:3,
+    /// A defective load was detected.
     defective_load:4,
+    /// A lamp failure was detected.
     lamp_failure:5,
+    /// An overheat was detected.
     overheat:6
 );
 status!(RFFilterInfo,DPTRFFilterInfo,1,"21.1001","rf_filter_info",doa:0,knx_sn:1,doa_and_knx_sn:2);
