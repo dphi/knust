@@ -150,6 +150,7 @@ macro_rules! forecast {
             pub fn try_new(value: Forecast) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> Forecast {
                 Forecast::decode(&self.0, $sub).expect("validated forecast")
@@ -231,6 +232,7 @@ impl<'payload> ForecastView<'payload> {
     pub fn value(&self) -> Forecast {
         Forecast::decode(self.data, self.subtype).expect("validated forecast")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

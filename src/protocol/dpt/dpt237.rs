@@ -151,6 +151,7 @@ impl<'payload> DALIControlGearDiagnosticView<'payload> {
     pub fn value(&self) -> DALIControlGearDiagnostic {
         DALIControlGearDiagnostic::decode([self.0[0], self.0[1]]).expect("validated address")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

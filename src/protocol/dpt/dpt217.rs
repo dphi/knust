@@ -106,6 +106,7 @@ impl Version {
         Ok(Self(value.encode()?))
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> KnxVersion {
         KnxVersion::from_raw(self.0)
@@ -160,11 +161,13 @@ pub type DPTVersion = Version;
 pub struct VersionView<'payload>(pub(super) &'payload [u8]);
 
 impl<'payload> VersionView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> KnxVersion {
         KnxVersion::from_raw([self.0[0], self.0[1]])
     }
 
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

@@ -42,6 +42,7 @@ macro_rules! code {
             pub fn try_new(value: &str) -> Result<Self> {
                 Ok(Self(encode_code(value, $upper)?))
             }
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> String {
                 decode_code(&self.0, $upper).expect("validated code")
@@ -102,6 +103,7 @@ impl<'payload> CodeView<'payload> {
     pub fn value(&self) -> String {
         decode_code(self.data, self.uppercase).expect("validated code")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

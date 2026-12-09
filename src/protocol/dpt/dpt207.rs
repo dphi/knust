@@ -151,6 +151,7 @@ macro_rules! actuator {
                 Ok(Self(value.encode()?))
             }
 
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(self.0).expect("validated percentage")
@@ -328,6 +329,7 @@ impl<'payload> ActuatorView<'payload> {
     pub fn value(&self) -> super::DptPayload {
         decode_payload([self.data[0], self.data[1]], self.subtype).expect("validated actuator")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

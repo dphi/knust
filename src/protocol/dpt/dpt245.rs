@@ -192,6 +192,7 @@ impl<'payload> ConverterTestResultView<'payload> {
         ConverterTestResult::decode(self.0.try_into().expect("validated length"))
             .expect("validated result")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

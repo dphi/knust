@@ -152,6 +152,7 @@ impl DPTStatusSAB {
     pub fn try_new(value: StatusSAB) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> StatusSAB {
         StatusSAB::decode(self.0)
@@ -192,10 +193,12 @@ impl WriteValue<DPTStatusSAB> for StatusSAB {
 #[derive(Debug, Clone, Copy)]
 pub struct StatusSABView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> StatusSABView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> StatusSAB {
         StatusSAB::decode([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

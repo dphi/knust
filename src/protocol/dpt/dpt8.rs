@@ -18,6 +18,7 @@ impl Value2ByteSigned {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i16 {
         i16::from_be_bytes(self.data)
@@ -181,6 +182,7 @@ impl DPTPercentV16 {
         })
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> f64 {
         f64::from(i16::from_be_bytes(self.data)) * 0.01

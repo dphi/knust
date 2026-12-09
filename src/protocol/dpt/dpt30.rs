@@ -65,6 +65,7 @@ impl DPTChannelActivation24 {
     pub fn new(value: ChannelActivation24) -> Self {
         Self(value.encode())
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> ChannelActivation24 {
         ChannelActivation24::decode(self.0)
@@ -108,10 +109,12 @@ impl WriteValue<DPTChannelActivation24> for ChannelActivation24 {
 #[derive(Debug, Clone, Copy)]
 pub struct ChannelActivation24View<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ChannelActivation24View<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> ChannelActivation24 {
         ChannelActivation24::decode([self.0[0], self.0[1], self.0[2]])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

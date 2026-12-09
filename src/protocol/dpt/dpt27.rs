@@ -78,6 +78,7 @@ impl DPTCombinedInfoOnOff {
     pub fn new(value: CombinedInfoOnOff) -> Self {
         Self(value.encode())
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> CombinedInfoOnOff {
         CombinedInfoOnOff::decode(self.0)
@@ -134,10 +135,12 @@ mod tests {
 #[derive(Debug, Clone, Copy)]
 pub struct CombinedInfoOnOffView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> CombinedInfoOnOffView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> CombinedInfoOnOff {
         CombinedInfoOnOff::decode([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

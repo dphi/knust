@@ -229,6 +229,7 @@ impl<'payload> MeteringValueView<'payload> {
     pub fn value(&self) -> MeteringValue {
         MeteringValue::decode(self.0.try_into().expect("validated length")).expect("validated unit")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

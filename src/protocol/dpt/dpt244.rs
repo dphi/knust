@@ -159,6 +159,7 @@ impl<'payload> ConverterStatusView<'payload> {
     pub fn value(&self) -> ConverterStatus {
         ConverterStatus::decode([self.0[0], self.0[1]]).expect("validated status")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

@@ -118,6 +118,7 @@ macro_rules! datapoint {
             pub fn try_new(value: $value) -> Result<Self> {
                 Ok(Self([value.encode()?]))
             }
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 <$value>::decode(self.0[0])
@@ -169,10 +170,12 @@ datapoint!(
 #[derive(Debug, Clone, Copy)]
 pub struct SceneConfigView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> SceneConfigView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> SceneConfig {
         SceneConfig::decode(self.0[0])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0
@@ -183,10 +186,12 @@ impl<'payload> SceneConfigView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct DALIDiagnosticsView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> DALIDiagnosticsView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> DALIDiagnostics {
         DALIDiagnostics::decode(self.0[0])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

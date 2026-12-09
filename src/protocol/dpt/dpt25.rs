@@ -66,6 +66,7 @@ impl DPTDoubleNibble {
     pub fn try_new(value: DoubleNibble) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> DoubleNibble {
         DoubleNibble {
@@ -116,6 +117,7 @@ impl WriteValue<DPTDoubleNibble> for DoubleNibble {
 #[derive(Debug, Clone, Copy)]
 pub struct DoubleNibbleView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> DoubleNibbleView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> DoubleNibble {
         DoubleNibble {
@@ -123,6 +125,7 @@ impl<'payload> DoubleNibbleView<'payload> {
             nak: self.0[0] & 15,
         }
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

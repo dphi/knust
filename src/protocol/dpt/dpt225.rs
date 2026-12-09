@@ -76,6 +76,7 @@ macro_rules! scaling_time {
             pub fn try_new(value: $value) -> Result<Self> {
                 Ok(Self(value.encode()?))
             }
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(self.0)
@@ -133,6 +134,7 @@ macro_rules! scaling_view {
             pub fn value(&self) -> $value {
                 $value::decode([self.data[0], self.data[1], self.data[2]])
             }
+            /// Return the original encoded payload bytes.
             #[must_use]
             pub fn raw(&self) -> &'payload [u8] {
                 self.data

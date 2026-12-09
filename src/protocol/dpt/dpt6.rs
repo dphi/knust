@@ -18,6 +18,7 @@ impl PercentV8 {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i8 {
         self.data[0] as i8
@@ -82,6 +83,7 @@ impl Value1Count {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i8 {
         self.data[0] as i8

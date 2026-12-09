@@ -62,6 +62,7 @@ impl DPTSceneInfo {
     pub fn try_new(value: SceneInfo) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> SceneInfo {
         SceneInfo::decode(self.0[0])
@@ -109,10 +110,12 @@ impl WriteValue<DPTSceneInfo> for SceneInfo {
 #[derive(Debug, Clone, Copy)]
 pub struct SceneInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> SceneInfoView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> SceneInfo {
         SceneInfo::decode(self.0[0])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

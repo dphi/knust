@@ -77,6 +77,7 @@ impl DPTPrioritisedModeControl {
     pub fn try_new(value: PrioritisedModeControl) -> Result<Self> {
         Ok(Self([value.encode()?]))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> PrioritisedModeControl {
         PrioritisedModeControl::decode(self.0[0])
@@ -124,10 +125,12 @@ impl WriteValue<DPTPrioritisedModeControl> for PrioritisedModeControl {
 #[derive(Debug, Clone, Copy)]
 pub struct PrioritisedModeControlView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> PrioritisedModeControlView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> PrioritisedModeControl {
         PrioritisedModeControl::decode(self.0[0])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

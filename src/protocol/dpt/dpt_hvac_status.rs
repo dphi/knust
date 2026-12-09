@@ -85,6 +85,7 @@ macro_rules! status {
                 Self(value.encode())
             }
 
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(&self.0)
@@ -324,6 +325,7 @@ impl DPTRFModeInfo {
     pub fn try_new(value: RFModeInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> RFModeInfo {
         RFModeInfo::decode(&self.0)
@@ -496,10 +498,12 @@ macro_rules! status_view {
         #[derive(Debug, Clone, Copy)]
         pub struct $view<'payload>(pub(super) &'payload [u8]);
         impl<'payload> $view<'payload> {
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(self.0)
             }
+            /// Return the original encoded payload bytes.
             #[must_use]
             pub fn raw(&self) -> &'payload [u8] {
                 self.0

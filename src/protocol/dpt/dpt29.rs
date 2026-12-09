@@ -20,6 +20,7 @@ impl ActiveEnergy8Byte {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i64 {
         self.value

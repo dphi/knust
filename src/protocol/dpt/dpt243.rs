@@ -123,6 +123,7 @@ impl DPTColorXYYTransition {
     pub fn try_new(value: XYYColorTransition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> XYYColorTransition {
         XYYColorTransition::decode(self.0)
@@ -171,6 +172,7 @@ impl<'payload> XYYColorTransitionView<'payload> {
     pub fn value(&self) -> XYYColorTransition {
         XYYColorTransition::decode(self.0.try_into().expect("validated length"))
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

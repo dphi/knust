@@ -97,6 +97,7 @@ impl DPTColorTemperatureTransition {
     pub fn try_new(value: ColorTemperatureTransition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> ColorTemperatureTransition {
         ColorTemperatureTransition::decode(self.0)
@@ -145,6 +146,7 @@ impl<'payload> ColorTemperatureTransitionView<'payload> {
     pub fn value(&self) -> ColorTemperatureTransition {
         ColorTemperatureTransition::decode(self.0.try_into().expect("validated length"))
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

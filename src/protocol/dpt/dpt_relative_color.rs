@@ -130,6 +130,7 @@ macro_rules! relative {
                 Self(value.encode())
             }
 
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(&self.0).expect("validated length")
@@ -254,6 +255,7 @@ impl<'payload> RelativeColorView<'payload> {
     pub fn value(&self) -> super::DptPayload {
         decode_payload(self.data, self.main_type).expect("validated length")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

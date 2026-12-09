@@ -18,6 +18,7 @@ impl Value4ByteUnsigned {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> u32 {
         u32::from_be_bytes(self.data)

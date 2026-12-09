@@ -189,6 +189,7 @@ impl<'payload> AlarmInfoView<'payload> {
     pub fn value(&self) -> AlarmInfo {
         AlarmInfo::decode(self.0.try_into().expect("validated length")).expect("validated alarm")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

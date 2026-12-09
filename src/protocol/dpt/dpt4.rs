@@ -110,6 +110,7 @@ impl<'payload> CharacterView<'payload> {
         }
     }
 
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

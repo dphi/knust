@@ -18,6 +18,7 @@ impl Value4ByteSigned {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i32 {
         i32::from_be_bytes(self.data)
@@ -83,6 +84,7 @@ impl ActiveEnergy {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> i32 {
         i32::from_be_bytes(self.data)

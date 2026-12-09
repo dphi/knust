@@ -81,6 +81,7 @@ impl DPTCombinedPosition {
     pub fn try_new(value: CombinedPosition) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> CombinedPosition {
         CombinedPosition::decode(self.0)
@@ -121,10 +122,12 @@ impl WriteValue<DPTCombinedPosition> for CombinedPosition {
 #[derive(Debug, Clone, Copy)]
 pub struct CombinedPositionView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> CombinedPositionView<'payload> {
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> CombinedPosition {
         CombinedPosition::decode([self.0[0], self.0[1], self.0[2]])
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

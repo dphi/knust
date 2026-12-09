@@ -180,6 +180,7 @@ impl HVACMode {
         })
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> u8 {
         self.value
@@ -267,6 +268,7 @@ impl HVACControllerMode {
         })
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> u8 {
         self.value

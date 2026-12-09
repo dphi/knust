@@ -42,6 +42,7 @@ impl BinaryControl {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> bool {
         (self.0[0] & 0x01) != 0

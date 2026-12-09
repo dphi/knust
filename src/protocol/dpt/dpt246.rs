@@ -91,6 +91,7 @@ impl DPTBatteryInfo {
     pub fn try_new(value: BatteryInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> BatteryInfo {
         BatteryInfo::decode(self.0)
@@ -136,11 +137,13 @@ impl<'payload> BatteryInfoView<'payload> {
         Ok(Self(bytes.try_into().map_err(|_| bad())?))
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> BatteryInfo {
         BatteryInfo::decode(*self.0)
     }
 
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

@@ -18,6 +18,7 @@ impl Value2ByteUnsigned {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> u16 {
         u16::from_be_bytes(self.data)
@@ -83,6 +84,7 @@ impl Brightness {
         }
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> u16 {
         u16::from_be_bytes(self.data)

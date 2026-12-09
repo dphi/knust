@@ -89,6 +89,7 @@ impl StringAscii {
         })
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> &str {
         &self.value
@@ -169,6 +170,7 @@ impl StringLatin1 {
         })
     }
 
+    /// Return the datapoint value.
     #[must_use]
     pub fn value(&self) -> &str {
         &self.value
@@ -254,6 +256,7 @@ impl<'payload> StrView<'payload> {
             .unwrap_or(self.data.len());
         std::str::from_utf8(&self.data[..end]).unwrap_or("")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data

@@ -85,6 +85,7 @@ macro_rules! mode {
             pub fn try_new(value: ModeNext) -> Result<Self> {
                 Ok(Self(value.encode($sub)?))
             }
+            /// Return the datapoint value.
             #[must_use]
             pub fn value(&self) -> ModeNext {
                 ModeNext::decode(self.0, $sub).expect("validated mode")
@@ -144,6 +145,7 @@ impl<'payload> ModeNextView<'payload> {
         ModeNext::decode([self.data[0], self.data[1], self.data[2]], self.subtype)
             .expect("validated mode")
     }
+    /// Return the original encoded payload bytes.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.data
