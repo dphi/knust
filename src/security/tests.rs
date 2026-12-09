@@ -16,10 +16,24 @@ mod unit_tests {
         assert!(pair_debug.contains("public_key"));
         assert!(!pair_debug.contains("private_key"));
 
-        let session = SecureSession::new(&SessionConfig::default());
+        let config = SessionConfig {
+            user_password: "user-secret".to_owned(),
+            device_auth_password: Some("device-secret".to_owned()),
+            ..SessionConfig::default()
+        };
+        let config_debug = format!("{config:?}");
+        assert!(!config_debug.contains("user-secret"));
+        assert!(!config_debug.contains("device-secret"));
+
+        let session = SecureSession::new(&config);
         let session_debug = format!("{session:?}");
         assert!(!session_debug.contains("password"));
         assert!(!session_debug.contains("session_key"));
+        assert!(!session_debug.contains("user-secret"));
+        assert!(!session_debug.contains("device-secret"));
+
+        let key = SecurityKey::new(vec![17, 34, 51, 68]);
+        assert!(!format!("{key:?}").contains("17, 34, 51, 68"));
     }
 
     #[test]
