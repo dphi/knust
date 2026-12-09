@@ -842,7 +842,7 @@ impl MemoryRead {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is not exactly 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, _) = decode_memory(apdu, APCI_MEMORY_READ, true)?;
+        let (address, count, _) = decode_memory(apdu, APCI_MEMORY_READ, /* read */ true)?;
         Ok(Self { address, count })
     }
 }
@@ -864,7 +864,8 @@ impl MemoryResponse {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_RESPONSE, false)?;
+        let (address, count, data) =
+            decode_memory(apdu, APCI_MEMORY_RESPONSE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -890,7 +891,7 @@ impl MemoryWrite {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_WRITE, false)?;
+        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_WRITE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -916,7 +917,8 @@ impl UserMemoryRead {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is not exactly 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, _) = decode_user_memory(apdu, APCI_USER_MEMORY_READ, true)?;
+        let (address, count, _) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_READ, /* read */ true)?;
         Ok(Self { address, count })
     }
 }
@@ -944,7 +946,8 @@ impl UserMemoryResponse {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is shorter than five bytes.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_RESPONSE, false)?;
+        let (address, count, data) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_RESPONSE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -970,7 +973,8 @@ impl UserMemoryWrite {
     /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
     /// or the APDU is shorter than 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_WRITE, false)?;
+        let (address, count, data) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_WRITE, /* read */ false)?;
         Ok(Self {
             address,
             count,
