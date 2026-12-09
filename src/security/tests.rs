@@ -365,11 +365,21 @@ mod property_tests {
             let counter_0 = [0u8; 16];
             let mac_input = [0u8; 16];
 
-            let primitives::CtrOutput { payload: encrypted, mac: encrypted_mac } = primitives::encrypt_ctr(&key, &counter_0, &mac_input, &payload).unwrap();
-            let primitives::CtrOutput { payload: decrypted, mac: decrypted_mac } = primitives::decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).unwrap();
+            let primitives::CtrOutput {
+                payload: encrypted,
+                mac: encrypted_mac,
+            } = primitives::encrypt_ctr(&key, &counter_0, &mac_input, &payload).unwrap();
+            let primitives::CtrOutput {
+                payload: decrypted,
+                mac: decrypted_mac,
+            } = primitives::decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).unwrap();
 
             prop_assert_eq!(decrypted, payload, "Decrypted data should match original");
-            prop_assert_eq!(decrypted_mac.as_slice(), &mac_input[..], "Decrypted MAC should match original");
+            prop_assert_eq!(
+                decrypted_mac.as_slice(),
+                &mac_input[..],
+                "Decrypted MAC should match original"
+            );
         }
 
         #[test]

@@ -12,7 +12,10 @@ use std::ops::RangeInclusive;
 /// without `checked`, the constructor and `From` must be infallible.
 #[macro_export]
 macro_rules! dpt_alias {
-    ($name:ident, $main:literal, $sub:literal, $base:ty, $value_type:literal, $unit:expr, $ha_class:expr $(, $checked:ident)?) => {
+    (
+        $name:ident, $main:literal, $sub:literal, $base:ty,
+        $value_type:literal, $unit:expr, $ha_class:expr $(, $checked:ident)?
+    ) => {
         #[doc = concat!("KNX datapoint ", stringify!($main), ".", stringify!($sub),
             " (", $value_type, "), represented by `", stringify!($base), "`.")]
         #[derive(Debug, Clone, PartialEq)]
@@ -96,10 +99,14 @@ macro_rules! dpt_alias {
         }
     };
     (@conversion $name:ident, $base:ty, checked) => {
-        impl ::core::convert::TryFrom<<$base as $crate::protocol::dpt::DptInnerType>::InnerType> for $name {
+        impl ::core::convert::TryFrom<
+            <$base as $crate::protocol::dpt::DptInnerType>::InnerType,
+        > for $name {
             type Error = $crate::error::KnxError;
 
-            fn try_from(value: <$base as $crate::protocol::dpt::DptInnerType>::InnerType) -> $crate::error::Result<Self> {
+            fn try_from(
+                value: <$base as $crate::protocol::dpt::DptInnerType>::InnerType,
+            ) -> $crate::error::Result<Self> {
                 Self::try_new(value)
             }
         }

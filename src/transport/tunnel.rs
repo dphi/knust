@@ -615,7 +615,8 @@ impl Tunnel {
                         if Instant::now() < activity.last().await + interval {
                             continue;
                         }
-                        let Ok(encrypted) = session.read().await.encrypt_frame(&keepalive).await else {
+                        let Ok(encrypted) = session.read().await.encrypt_frame(&keepalive).await
+                        else {
                             break;
                         };
                         if transport.send_frame(&encrypted).await.is_err() {

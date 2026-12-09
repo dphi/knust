@@ -349,10 +349,17 @@ impl CemiFrame {
             apci_data,
         };
 
-        log::debug!(target: "protocol", "CEMI parsed: code=0x{:02x}, src={}, dst={}, payload={} bytes",
-            message_code.to_u8(), source_addr,
-            match dest_addr { Address::Group(a) => a.to_string(), Address::Individual(a) => a.to_string() },
-            data_length as usize);
+        log::debug!(
+            target: "protocol",
+            "CEMI parsed: code=0x{:02x}, src={}, dst={}, payload={} bytes",
+            message_code.to_u8(),
+            source_addr,
+            match dest_addr {
+                Address::Group(addr) => addr.to_string(),
+                Address::Individual(addr) => addr.to_string(),
+            },
+            data_length as usize
+        );
 
         timer.finish_with_message(&format!(
             "CEMI frame parsed: {} -> {}",

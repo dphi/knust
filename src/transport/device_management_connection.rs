@@ -124,7 +124,12 @@ impl SecureManagementTransport {
                             SessionStatus { status: SessionStatus::STATUS_KEEPALIVE }.serialize(),
                         )
                         .serialize();
-                        let Ok(encrypted) = task_session.read().await.encrypt_frame(&keepalive).await else {
+                        let Ok(encrypted) = task_session
+                            .read()
+                            .await
+                            .encrypt_frame(&keepalive)
+                            .await
+                        else {
                             break;
                         };
                         if task_transport.send(task_destination, &encrypted).await.is_err() {
