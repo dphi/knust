@@ -417,7 +417,7 @@ async fn udp_send_ignores_foreign_and_stale_acknowledgements() {
         .serialize();
         let sending = tokio::spawn({
             let connection = connection.clone();
-            async move { Knx::send_telegram_frame(&connection, &data, 2, &mut None).await }
+            async move { Knx::send_telegram_frame(connection.as_ref(), &data, 2, &mut None).await }
         });
         assert_eq!(
             receive(&peer).await.header.service_type,
@@ -479,7 +479,7 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
     let sending = tokio::spawn({
         let connection = connection.clone();
         let data = data.clone();
-        async move { Knx::send_telegram_frame(&connection, &data, 2, &mut None).await }
+        async move { Knx::send_telegram_frame(connection.as_ref(), &data, 2, &mut None).await }
     });
     let first = receive(&peer).await.serialize();
     let mut bytes = [0; 1024];
@@ -499,14 +499,14 @@ async fn udp_retry_reuses_identical_sequence_and_cancellation_releases_sender() 
     let cancelled = tokio::spawn({
         let connection = connection.clone();
         let data = data.clone();
-        async move { Knx::send_telegram_frame(&connection, &data, 2, &mut None).await }
+        async move { Knx::send_telegram_frame(connection.as_ref(), &data, 2, &mut None).await }
     });
     receive(&peer).await;
     cancelled.abort();
     let _ = cancelled.await;
     let next = tokio::spawn({
         let connection = connection.clone();
-        async move { Knx::send_telegram_frame(&connection, &data, 1, &mut None).await }
+        async move { Knx::send_telegram_frame(connection.as_ref(), &data, 1, &mut None).await }
     });
     receive(&peer).await;
     let ack = TunnellingAck::new(7, 9, TunnellingAck::STATUS_ERROR_SEQUENCE_NUMBER);

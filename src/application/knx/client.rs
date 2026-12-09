@@ -1490,19 +1490,19 @@ impl Knx {
                     #[cfg(feature = "secure")]
                     let frame_result = Self::build_outgoing_frame_with_security(
                         telegram,
-                        &connection,
+                        connection.as_ref(),
                         &data_secure_keyring,
                         &data_secure_sequence,
                     )
                     .await;
                     #[cfg(not(feature = "secure"))]
                     let frame_result =
-                        Self::build_outgoing_frame_for_connection(telegram, &connection);
+                        Self::build_outgoing_frame_for_connection(telegram, connection.as_ref());
                     let frame_was_built = frame_result.is_ok();
                     let result = match frame_result {
                         Ok(frame_data) => {
                             Self::send_telegram_frame_with_confirmation(
-                                &connection,
+                                connection.as_ref(),
                                 &frame_data,
                                 2,
                                 &mut receipt,
@@ -1570,7 +1570,7 @@ impl Knx {
     }
 
     async fn send_telegram_frame(
-        connection: &Arc<dyn Connection>,
+        connection: &dyn Connection,
         frame: &[u8],
         attempts: u8,
         receipt: &mut Option<SendReceipt>,
@@ -1598,7 +1598,7 @@ impl Knx {
     }
 
     async fn send_telegram_frame_with_confirmation(
-        connection: &Arc<dyn Connection>,
+        connection: &dyn Connection,
         frame: &[u8],
         attempts: u8,
         receipt: &mut Option<SendReceipt>,
@@ -2039,7 +2039,7 @@ impl Knx {
                 Self::handle_tunnelling_request(
                     &knx_frame,
                     telegram_queue,
-                    connection,
+                    connection.as_ref(),
                     receive_limiter,
                     pending_cemi_confirmation,
                     #[cfg(feature = "secure")]
@@ -2108,7 +2108,7 @@ impl Knx {
     async fn handle_tunnelling_request(
         knx_frame: &KnxIpFrame,
         telegram_queue: &TelegramQueue,
-        connection: &Arc<dyn Connection>,
+        connection: &dyn Connection,
         receive_limiter: Option<&ReceiveRateLimiter>,
         pending_cemi_confirmation: Option<&CemiConfirmationSlot>,
         #[cfg(feature = "secure")] data_secure_keyring: &RwLock<Option<KeyRing>>,
@@ -2557,7 +2557,7 @@ impl Knx {
         crate::protocol::telegram::Telegram::from_cemi_frame(CemiFrame::parse(cemi_data)?)
     }
 
-    fn cemi_frame_for_telegram(telegram: &Telegram, connection: &Arc<dyn Connection>) -> CemiFrame {
+    fn cemi_frame_for_telegram(telegram: &Telegram, connection: &dyn Connection) -> CemiFrame {
         use crate::protocol::cemi::{CemiFrame, MessageCode};
 
         let message_code = if connection.as_any().is::<Tunnel>() {
@@ -2568,10 +2568,7 @@ impl Knx {
         CemiFrame::from_telegram(telegram, message_code)
     }
 
-    fn serialize_outgoing_cemi(
-        cemi: CemiFrame,
-        connection: &Arc<dyn Connection>,
-    ) -> Result<Vec<u8>> {
+    fn serialize_outgoing_cemi(cemi: CemiFrame, connection: &dyn Connection) -> Result<Vec<u8>> {
         use crate::protocol::knxip::{KnxIpFrame, ServiceType, TunnellingRequest};
 
         let raw_cemi = cemi.serialize()?;
@@ -2593,7 +2590,7 @@ impl Knx {
     #[cfg(feature = "secure")]
     async fn build_outgoing_frame_with_security(
         telegram: &Telegram,
-        connection: &Arc<dyn Connection>,
+        connection: &dyn Connection,
         keyring: &RwLock<Option<KeyRing>>,
         sequence: &AtomicU64,
     ) -> Result<Vec<u8>> {
@@ -2614,7 +2611,7 @@ impl Knx {
     #[cfg(any(test, not(feature = "secure")))]
     fn build_outgoing_frame_for_connection(
         telegram: &Telegram,
-        connection: &Arc<dyn Connection>,
+        connection: &dyn Connection,
     ) -> Result<Vec<u8>> {
         Self::serialize_outgoing_cemi(
             Self::cemi_frame_for_telegram(telegram, connection),

@@ -780,11 +780,7 @@ impl TunnelServer {
         Ok(())
     }
 
-    async fn send_cemi_confirmation(
-        &self,
-        session: &Arc<ClientSession>,
-        raw_cemi: &[u8],
-    ) -> Result<()> {
+    async fn send_cemi_confirmation(&self, session: &ClientSession, raw_cemi: &[u8]) -> Result<()> {
         let mut cemi = CemiFrame::parse(raw_cemi)?;
         if cemi.message_code != MessageCode::LDataReq {
             return Ok(());
@@ -895,7 +891,7 @@ impl TunnelServer {
     }
 
     /// Send one CEMI frame, retrying UDP once after an ACK timeout.
-    async fn send_cemi_to_session(&self, session: &Arc<ClientSession>, cemi: &[u8]) -> Result<()> {
+    async fn send_cemi_to_session(&self, session: &ClientSession, cemi: &[u8]) -> Result<()> {
         let _guard = session.send_lock.lock().await;
         let seq = session.send_seq.load(Ordering::SeqCst);
         let request = TunnellingRequest::new(session.channel_id, seq, cemi.to_vec());

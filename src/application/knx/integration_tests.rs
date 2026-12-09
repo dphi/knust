@@ -2927,7 +2927,7 @@ fn individual_apdus_preserve_connectionless_and_connected_tpci() {
     let telegram = Telegram::individual_data(destination, apdu.clone());
     let connection: Arc<dyn Connection> =
         Arc::new(Tunnel::new_with_udp("127.0.0.1:3671".parse().unwrap()));
-    let wire = Knx::build_outgoing_frame_for_connection(&telegram, &connection).unwrap();
+    let wire = Knx::build_outgoing_frame_for_connection(&telegram, connection.as_ref()).unwrap();
     let frame = KnxIpFrame::parse(&wire).unwrap();
     let request = TunnellingRequest::parse(&frame.body).unwrap();
     let cemi = CemiFrame::parse(&request.raw_cemi).unwrap();
@@ -2944,7 +2944,7 @@ fn individual_apdus_preserve_connectionless_and_connected_tpci() {
     let received = Telegram::from_cemi_frame(connected).unwrap();
     assert_eq!(received.tpci, 0x44);
     assert_eq!(received.payload, apdu);
-    let wire = Knx::build_outgoing_frame_for_connection(&received, &connection).unwrap();
+    let wire = Knx::build_outgoing_frame_for_connection(&received, connection.as_ref()).unwrap();
     let frame = KnxIpFrame::parse(&wire).unwrap();
     let request = TunnellingRequest::parse(&frame.body).unwrap();
     let cemi = CemiFrame::parse(&request.raw_cemi).unwrap();
@@ -2962,7 +2962,8 @@ fn individual_apdus_preserve_connectionless_and_connected_tpci() {
         let received = Telegram::from_cemi_frame(control).unwrap();
         assert_eq!(received.telegram_type, TelegramType::IndividualControl);
         assert_eq!(received.tpci, tpci);
-        let wire = Knx::build_outgoing_frame_for_connection(&received, &connection).unwrap();
+        let wire =
+            Knx::build_outgoing_frame_for_connection(&received, connection.as_ref()).unwrap();
         let frame = KnxIpFrame::parse(&wire).unwrap();
         let request = TunnellingRequest::parse(&frame.body).unwrap();
         let cemi = CemiFrame::parse(&request.raw_cemi).unwrap();
@@ -2991,7 +2992,8 @@ fn octet_telegrams_preserve_full_octets_and_service_on_wire() {
                 0x40,
             ),
         ] {
-            let wire = Knx::build_outgoing_frame_for_connection(&telegram, &connection).unwrap();
+            let wire =
+                Knx::build_outgoing_frame_for_connection(&telegram, connection.as_ref()).unwrap();
             let frame = KnxIpFrame::parse(&wire).unwrap();
             let request = TunnellingRequest::parse(&frame.body).unwrap();
             let cemi = CemiFrame::parse(&request.raw_cemi).unwrap();
@@ -3148,9 +3150,14 @@ async fn data_secure_group_telegrams_are_wrapped_and_replay_checked() {
     let mut telegram = Telegram::group_read(destination);
     telegram.source = source;
 
-    let wire = Knx::build_outgoing_frame_with_security(&telegram, &connection, &keyring, &sequence)
-        .await
-        .unwrap();
+    let wire = Knx::build_outgoing_frame_with_security(
+        &telegram,
+        connection.as_ref(),
+        &keyring,
+        &sequence,
+    )
+    .await
+    .unwrap();
     let knxip = KnxIpFrame::parse(&wire).unwrap();
     let request = TunnellingRequest::parse(&knxip.body).unwrap();
     let secure = CemiFrame::parse(&request.raw_cemi).unwrap();
