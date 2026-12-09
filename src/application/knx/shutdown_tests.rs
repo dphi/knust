@@ -4,6 +4,7 @@ use crate::protocol::{RawGroupAddress, Telegram};
 use crate::transport::{
     Connection, ConnectionConfig, ConnectionStats, ConnectionType, TransportState,
 };
+use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::{Notify, Semaphore};
@@ -45,7 +46,7 @@ impl Connection for BlockingConnection {
     fn stats(&self) -> ConnectionStats {
         ConnectionStats::default()
     }
-    fn as_any(&self) -> &dyn std::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }

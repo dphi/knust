@@ -10,6 +10,7 @@ use crate::protocol::{
 use crate::transport::{
     Connection, ConnectionConfig, ConnectionStats, ConnectionType, TransportState,
 };
+use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio::sync::{Mutex, mpsc};
@@ -49,7 +50,7 @@ impl Connection for Peer {
     fn stats(&self) -> ConnectionStats {
         ConnectionStats::default()
     }
-    fn as_any(&self) -> &dyn std::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }

@@ -2,6 +2,7 @@
 
 use crate::error::Result;
 use async_trait::async_trait;
+use std::any::Any;
 use std::fmt;
 use std::time::Instant;
 
@@ -43,7 +44,7 @@ pub trait Connection: Send + Sync {
 
     /// Get reference to underlying concrete type (for downcasting)
     #[must_use]
-    fn as_any(&self) -> &dyn std::any::Any;
+    fn as_any(&self) -> &dyn Any;
 }
 
 /// Connection state enumeration

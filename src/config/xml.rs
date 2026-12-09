@@ -1,8 +1,11 @@
 //! XML attribute escaping for keyring files.
 
+#[cfg(feature = "secure")]
+use std::borrow::Cow;
+
 /// Escape `& < > " '` for safe interpolation into an XML attribute value.
 #[cfg(feature = "secure")]
-pub(crate) fn escape_xml(s: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn escape_xml(s: &str) -> Cow<'_, str> {
     if s.contains(['&', '<', '>', '"', '\'']) {
         let mut out = String::with_capacity(s.len());
         for c in s.chars() {
@@ -15,17 +18,17 @@ pub(crate) fn escape_xml(s: &str) -> std::borrow::Cow<'_, str> {
                 _ => out.push(c),
             }
         }
-        std::borrow::Cow::Owned(out)
+        Cow::Owned(out)
     } else {
-        std::borrow::Cow::Borrowed(s)
+        Cow::Borrowed(s)
     }
 }
 
 /// Unescape the five predefined XML entities produced by [`escape_xml`].
 #[cfg(feature = "secure")]
-pub(crate) fn unescape_xml(s: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn unescape_xml(s: &str) -> Cow<'_, str> {
     if !s.contains('&') {
-        return std::borrow::Cow::Borrowed(s);
+        return Cow::Borrowed(s);
     }
     let out = s
         .replace("&lt;", "<")
@@ -33,5 +36,5 @@ pub(crate) fn unescape_xml(s: &str) -> std::borrow::Cow<'_, str> {
         .replace("&quot;", "\"")
         .replace("&apos;", "'")
         .replace("&amp;", "&");
-    std::borrow::Cow::Owned(out)
+    Cow::Owned(out)
 }

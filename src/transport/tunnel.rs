@@ -13,6 +13,7 @@
 //! Constructors perform no network I/O; the transport is established lazily in
 //! [`Tunnel::connect`] (or `Tunnel::connect_secure` with the `secure` feature).
 
+use std::any::Any;
 use std::fmt::{Debug, Formatter};
 use std::net::SocketAddr;
 use std::sync::Mutex as StdMutex;
@@ -1216,7 +1217,7 @@ impl Connection for Tunnel {
         Tunnel::stats(self)
     }
 
-    fn as_any(&self) -> &dyn std::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }

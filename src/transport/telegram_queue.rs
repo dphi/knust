@@ -1,6 +1,6 @@
 //! Telegram queue implementation for ordered processing with priority support.
 
-use crate::error::{Result, TransportError};
+use crate::error::{KnxError, Result, TransportError};
 use crate::protocol::telegram::{Priority, Telegram};
 use crate::transport::rate_limiter::{RateLimitConfig, RateLimiter};
 use std::cmp::Ordering;
@@ -412,7 +412,7 @@ impl TelegramQueue {
         self.config.max_outgoing_age
     }
 
-    pub(crate) fn outgoing_timeout_error(&self) -> crate::error::KnxError {
+    pub(crate) fn outgoing_timeout_error(&self) -> KnxError {
         TransportError::QueueTimeout {
             timeout_ms: u64::try_from(self.config.max_outgoing_age.as_millis()).unwrap_or(u64::MAX),
         }

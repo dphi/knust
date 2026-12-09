@@ -5,6 +5,7 @@ use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType};
+use std::any::Any;
 use std::fmt::{Debug, Formatter};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex as StdMutex;
@@ -435,7 +436,7 @@ impl Connection for RoutingConnection {
         stats
     }
 
-    fn as_any(&self) -> &dyn std::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }

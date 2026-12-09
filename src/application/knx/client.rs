@@ -34,6 +34,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::sync::{Notify, RwLock, mpsc};
+#[cfg(test)]
+use tokio::task::AbortHandle;
 use tokio::task::JoinHandle;
 
 use super::KnxBuilder;
@@ -73,7 +75,7 @@ impl TaskSlot {
     }
 
     #[cfg(test)]
-    fn abort_handle(&self) -> Option<tokio::task::AbortHandle> {
+    fn abort_handle(&self) -> Option<AbortHandle> {
         self.0
             .lock()
             .expect("task slot lock poisoned")

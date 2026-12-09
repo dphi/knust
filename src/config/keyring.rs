@@ -13,7 +13,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use sha2::Sha256;
 
 use super::xml;
-use crate::error::{ConfigurationError, Result};
+use crate::error::{ConfigurationError, KnxError, Result};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 use crate::security::primitives;
 use crate::security::{KeyRing, SecurityKey};
@@ -749,7 +749,7 @@ impl KeyringParser {
         Ok(groups)
     }
 
-    fn xml_error(reason: &str) -> crate::error::KnxError {
+    fn xml_error(reason: &str) -> KnxError {
         ConfigurationError::ParseError {
             file: "keyring XML".to_string(),
             reason: reason.to_string(),

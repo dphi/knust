@@ -2,6 +2,7 @@ use clap::{Args, Subcommand};
 use knust::protocol::dpt::{DptRegistry, DptType};
 use knust::protocol::{RawGroupAddress, Telegram};
 use knust::{Knx, KnxBuilder};
+use std::error::Error;
 use std::net::{IpAddr, SocketAddr};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -53,7 +54,7 @@ enum Command {
     },
 }
 
-pub(super) async fn run(options: Options) -> Result<ExitCode, Box<dyn std::error::Error>> {
+pub(super) async fn run(options: Options) -> Result<ExitCode, Box<dyn Error>> {
     match &options.command {
         Command::Read {
             address,
@@ -106,7 +107,7 @@ pub(super) async fn run(options: Options) -> Result<ExitCode, Box<dyn std::error
 }
 
 impl Options {
-    async fn builder(&self) -> Result<KnxBuilder, Box<dyn std::error::Error>> {
+    async fn builder(&self) -> Result<KnxBuilder, Box<dyn Error>> {
         let gateway = match &self.gateway {
             Some(value) => resolve_gateway(value, self.tcp, self.local_ip).await?,
             None => {
@@ -155,7 +156,7 @@ async fn resolve_gateway(
     value: &str,
     tcp: bool,
     local: Option<IpAddr>,
-) -> Result<SocketAddr, Box<dyn std::error::Error>> {
+) -> Result<SocketAddr, Box<dyn Error>> {
     if let Ok(address) = value.parse::<SocketAddr>() {
         return Ok(address);
     }
@@ -183,7 +184,7 @@ fn parse_dpt(value: &str) -> knust::Result<DptType> {
     })
 }
 
-fn parse_raw_payload(value: &str) -> Result<(Vec<u8>, bool), Box<dyn std::error::Error>> {
+fn parse_raw_payload(value: &str) -> Result<(Vec<u8>, bool), Box<dyn Error>> {
     if let Some(hex) = value
         .strip_prefix("0x")
         .or_else(|| value.strip_prefix("0X"))
