@@ -64,10 +64,12 @@ impl<'payload> BoolView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct ControlView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> ControlView<'payload> {
+    /// Returns the direction bit; its meaning depends on the DPT subtype.
     #[must_use]
     pub fn step(&self) -> bool {
         (self.0[0] & 0x08) != 0
     }
+    /// Returns the encoded step size in the range 0–7.
     #[must_use]
     pub fn step_code(&self) -> u8 {
         self.0[0] & 0x07
