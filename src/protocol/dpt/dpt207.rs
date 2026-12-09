@@ -78,6 +78,7 @@ macro_rules! actuator {
         #[doc = concat!("Decoded percentage and status flags for KNX datapoint ", $number, ".")]
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub struct $value {
+            /// Percentage from 0 through 100; `None` means invalid when optional.
             pub $percent: $pt,
             $(pub $field: bool,)+
         }
@@ -143,7 +144,7 @@ macro_rules! actuator {
         pub struct $dpt([u8; 2]);
 
         impl $dpt {
-            ///
+            /// Encode the percentage and status flags.
             /// # Errors
             ///
             /// Returns an error if the percentage is greater than 100.
