@@ -10,6 +10,7 @@ use crate::config::{Configuration, KeyringConfig};
 /// Result of configuration validation.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
+#[must_use]
 pub struct ValidationResult {
     /// Whether validation passed
     pub is_valid: bool,
@@ -68,7 +69,6 @@ impl ConfigValidator {
     }
 
     /// Validate a configuration.
-    #[must_use]
     pub fn validate(&self, config: &Configuration) -> ValidationResult {
         let mut result = ValidationResult {
             is_valid: true,

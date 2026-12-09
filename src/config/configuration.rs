@@ -114,7 +114,6 @@ impl Configuration {
 
     /// Validate the configuration.
     #[cfg(feature = "secure")]
-    #[must_use]
     pub fn validate(&self) -> ValidationResult {
         let validator = ConfigValidator::new();
         validator.validate(self)
