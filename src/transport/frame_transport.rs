@@ -178,6 +178,12 @@ pub struct TcpFrameTransport {
     read: tokio::sync::Mutex<TcpReader>,
 }
 
+impl std::fmt::Debug for TcpFrameTransport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TcpFrameTransport").finish_non_exhaustive()
+    }
+}
+
 impl TcpFrameTransport {
     /// Connect a TCP stream to the gateway (with timeout) and split it for
     /// concurrent send/recv. Returns the transport and the local address.

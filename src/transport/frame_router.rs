@@ -24,6 +24,19 @@ pub struct FrameRouter {
     waiters: Mutex<HashMap<u16, Vec<Waiter>>>,
 }
 
+impl std::fmt::Debug for FrameRouter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let waiter_count = self
+            .waiters
+            .try_lock()
+            .ok()
+            .map(|waiters| waiters.values().map(Vec::len).sum::<usize>());
+        f.debug_struct("FrameRouter")
+            .field("waiter_count", &waiter_count)
+            .finish_non_exhaustive()
+    }
+}
+
 struct Waiter {
     channel: Option<u8>,
     sequence: Option<u8>,
