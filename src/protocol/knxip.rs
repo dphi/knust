@@ -3,7 +3,7 @@
 //! This module implements the KNX/IP protocol messages used for connection
 //! establishment, data transmission, and connection management.
 
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
 use crate::protocol::address::IndividualAddress;
@@ -1453,7 +1453,7 @@ impl TunnellingAck {
 }
 
 impl TryFrom<&[u8]> for KnxIpHeader {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1461,7 +1461,7 @@ impl TryFrom<&[u8]> for KnxIpHeader {
 }
 
 impl TryFrom<&[u8]> for Hpai {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1469,7 +1469,7 @@ impl TryFrom<&[u8]> for Hpai {
 }
 
 impl TryFrom<&[u8]> for ConnectionRequestInfo {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1477,7 +1477,7 @@ impl TryFrom<&[u8]> for ConnectionRequestInfo {
 }
 
 impl TryFrom<&[u8]> for ConnectRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1485,7 +1485,7 @@ impl TryFrom<&[u8]> for ConnectRequest {
 }
 
 impl TryFrom<&[u8]> for ConnectResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1493,7 +1493,7 @@ impl TryFrom<&[u8]> for ConnectResponse {
 }
 
 impl TryFrom<&[u8]> for KnxIpFrame {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1501,7 +1501,7 @@ impl TryFrom<&[u8]> for KnxIpFrame {
 }
 
 impl TryFrom<&[u8]> for SessionRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1509,7 +1509,7 @@ impl TryFrom<&[u8]> for SessionRequest {
 }
 
 impl TryFrom<&[u8]> for SessionResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1517,7 +1517,7 @@ impl TryFrom<&[u8]> for SessionResponse {
 }
 
 impl TryFrom<&[u8]> for SessionAuthenticate {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1525,7 +1525,7 @@ impl TryFrom<&[u8]> for SessionAuthenticate {
 }
 
 impl TryFrom<&[u8]> for SessionStatus {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1533,7 +1533,7 @@ impl TryFrom<&[u8]> for SessionStatus {
 }
 
 impl TryFrom<&[u8]> for TimerNotify {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1541,7 +1541,7 @@ impl TryFrom<&[u8]> for TimerNotify {
 }
 
 impl TryFrom<&[u8]> for ConnectionstateRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1549,7 +1549,7 @@ impl TryFrom<&[u8]> for ConnectionstateRequest {
 }
 
 impl TryFrom<&[u8]> for ConnectionstateResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1557,7 +1557,7 @@ impl TryFrom<&[u8]> for ConnectionstateResponse {
 }
 
 impl TryFrom<&[u8]> for DisconnectRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1565,7 +1565,7 @@ impl TryFrom<&[u8]> for DisconnectRequest {
 }
 
 impl TryFrom<&[u8]> for DisconnectResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1573,7 +1573,7 @@ impl TryFrom<&[u8]> for DisconnectResponse {
 }
 
 impl TryFrom<&[u8]> for TunnellingRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)
@@ -1581,7 +1581,7 @@ impl TryFrom<&[u8]> for TunnellingRequest {
 }
 
 impl TryFrom<&[u8]> for TunnellingAck {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(data: &[u8]) -> Result<Self> {
         Self::parse(data)

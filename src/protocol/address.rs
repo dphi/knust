@@ -3,7 +3,7 @@
 //! This module provides type-safe wrappers around KNX addresses with compile-time
 //! validation and comprehensive trait implementations following Rust 2024 best practices.
 
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt;
 use std::str::FromStr;
 
@@ -39,7 +39,7 @@ impl From<IndividualAddress> for Address {
 }
 
 impl TryFrom<&str> for Address {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(s: &str) -> Result<Self> {
         // Try parsing as group address first (contains '/')
@@ -58,7 +58,7 @@ impl TryFrom<&str> for Address {
 }
 
 impl FromStr for Address {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(s: &str) -> Result<Self> {
         Self::try_from(s)
@@ -348,7 +348,7 @@ impl fmt::Display for RawGroupAddress {
 }
 
 impl FromStr for RawGroupAddress {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(s: &str) -> Result<Self> {
         let parts: Vec<&str> = s.split('/').collect();
@@ -580,7 +580,7 @@ impl Default for IndividualAddress {
 }
 
 impl FromStr for IndividualAddress {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(s: &str) -> Result<Self> {
         let parts: Vec<&str> = s.split('.').collect();

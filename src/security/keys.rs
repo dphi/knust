@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fmt::{Debug, Formatter};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-use crate::error::{Result, SecurityError};
+use crate::error::{KnxError, Result, SecurityError};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 
 /// A security key with automatic zeroization on drop.
@@ -62,7 +62,7 @@ impl SecurityKey {
 }
 
 impl std::str::FromStr for SecurityKey {
-    type Err = crate::error::KnxError;
+    type Err = KnxError;
 
     fn from_str(hex: &str) -> Result<Self> {
         Self::from_hex(hex)

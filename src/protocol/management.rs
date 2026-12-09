@@ -18,7 +18,7 @@
 //! `A_DeviceDescriptor_Response` has the APCI code `0x0340`. The low six data
 //! bits of the second byte carry the descriptor type.
 
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
 use crate::protocol::IndividualAddress;
@@ -1459,7 +1459,7 @@ impl PropertyDescriptionRead {
 }
 
 impl TryFrom<&[u8]> for IndividualAddressSerialResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1467,7 +1467,7 @@ impl TryFrom<&[u8]> for IndividualAddressSerialResponse {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyService {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1475,7 +1475,7 @@ impl TryFrom<&[u8]> for FunctionPropertyService {
 }
 
 impl TryFrom<&[u8]> for DeviceDescriptorResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1483,7 +1483,7 @@ impl TryFrom<&[u8]> for DeviceDescriptorResponse {
 }
 
 impl TryFrom<&[u8]> for PropertyDescriptionResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1491,7 +1491,7 @@ impl TryFrom<&[u8]> for PropertyDescriptionResponse {
 }
 
 impl TryFrom<&[u8]> for AuthorizeRequest {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1499,7 +1499,7 @@ impl TryFrom<&[u8]> for AuthorizeRequest {
 }
 
 impl TryFrom<&[u8]> for AuthorizeResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1507,7 +1507,7 @@ impl TryFrom<&[u8]> for AuthorizeResponse {
 }
 
 impl TryFrom<&[u8]> for RestartMasterReset {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1515,7 +1515,7 @@ impl TryFrom<&[u8]> for RestartMasterReset {
 }
 
 impl TryFrom<&[u8]> for RestartMasterResetResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1523,7 +1523,7 @@ impl TryFrom<&[u8]> for RestartMasterResetResponse {
 }
 
 impl TryFrom<&[u8]> for MemoryRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1531,7 +1531,7 @@ impl TryFrom<&[u8]> for MemoryRead {
 }
 
 impl TryFrom<&[u8]> for MemoryResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1539,7 +1539,7 @@ impl TryFrom<&[u8]> for MemoryResponse {
 }
 
 impl TryFrom<&[u8]> for MemoryWrite {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1547,7 +1547,7 @@ impl TryFrom<&[u8]> for MemoryWrite {
 }
 
 impl TryFrom<&[u8]> for UserMemoryRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1555,7 +1555,7 @@ impl TryFrom<&[u8]> for UserMemoryRead {
 }
 
 impl TryFrom<&[u8]> for UserMemoryResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1563,7 +1563,7 @@ impl TryFrom<&[u8]> for UserMemoryResponse {
 }
 
 impl TryFrom<&[u8]> for UserMemoryWrite {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1571,7 +1571,7 @@ impl TryFrom<&[u8]> for UserMemoryWrite {
 }
 
 impl TryFrom<&[u8]> for PropertyValueRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1579,7 +1579,7 @@ impl TryFrom<&[u8]> for PropertyValueRead {
 }
 
 impl TryFrom<&[u8]> for PropertyValueResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1587,7 +1587,7 @@ impl TryFrom<&[u8]> for PropertyValueResponse {
 }
 
 impl TryFrom<&[u8]> for PropertyValueWrite {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1595,7 +1595,7 @@ impl TryFrom<&[u8]> for PropertyValueWrite {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyCommand {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1603,7 +1603,7 @@ impl TryFrom<&[u8]> for FunctionPropertyCommand {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyStateRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1611,7 +1611,7 @@ impl TryFrom<&[u8]> for FunctionPropertyStateRead {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyExtCommand {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1619,7 +1619,7 @@ impl TryFrom<&[u8]> for FunctionPropertyExtCommand {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyExtStateRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1627,7 +1627,7 @@ impl TryFrom<&[u8]> for FunctionPropertyExtStateRead {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyStateResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1635,7 +1635,7 @@ impl TryFrom<&[u8]> for FunctionPropertyStateResponse {
 }
 
 impl TryFrom<&[u8]> for FunctionPropertyExtStateResponse {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
@@ -1643,7 +1643,7 @@ impl TryFrom<&[u8]> for FunctionPropertyExtStateResponse {
 }
 
 impl TryFrom<&[u8]> for PropertyDescriptionRead {
-    type Error = crate::error::KnxError;
+    type Error = KnxError;
 
     fn try_from(bytes: &[u8]) -> Result<Self> {
         Self::decode(bytes)
