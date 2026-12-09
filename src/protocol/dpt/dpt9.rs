@@ -182,7 +182,10 @@ macro_rules! dpt9_alias {
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name($base);
         impl $name {
-            /// Construct a subtype value without silently replacing invalid input.
+            /// Encode a subtype value as a two-byte KNX float.
+            ///
+            /// Values are rounded to the nearest representable wire value;
+            /// the rounded value must also be within the subtype's range.
             ///
             /// # Errors
             ///
@@ -203,6 +206,7 @@ macro_rules! dpt9_alias {
                 )?;
                 Ok(Self(raw))
             }
+            /// Return the decoded wire value after rounding.
             #[must_use]
             pub fn value(&self) -> f32 {
                 self.0.value()
