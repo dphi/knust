@@ -15,6 +15,7 @@ pub struct JitteredBackoff {
 }
 
 impl JitteredBackoff {
+    /// Create a backoff starting at its first attempt.
     #[must_use]
     pub fn new(config: BackoffConfig) -> Self {
         Self { config, attempt: 0 }

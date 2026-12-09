@@ -56,6 +56,7 @@ pub struct HeartbeatMonitor {
 }
 
 impl HeartbeatMonitor {
+    /// Create a monitor for a channel with no recorded heartbeat yet.
     #[must_use]
     pub fn new(config: HeartbeatConfig, channel_id: u8, label: String) -> Self {
         Self {

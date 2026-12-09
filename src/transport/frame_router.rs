@@ -45,6 +45,7 @@ struct Waiter {
 }
 
 impl FrameRouter {
+    /// Create an empty frame router.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

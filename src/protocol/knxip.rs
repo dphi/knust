@@ -41,6 +41,7 @@ pub enum ServiceType {
 }
 
 impl ServiceType {
+    /// Convert a KNX/IP service code, returning `None` for an unknown code.
     #[must_use]
     pub fn from_u16(value: u16) -> Option<Self> {
         match value {
@@ -362,6 +363,7 @@ impl ConnectionRequestInfo {
     pub const TUNNEL_CONNECTION: u8 = 0x04;
     pub const TUNNEL_LINKLAYER: u8 = 0x02;
 
+    /// Create a link-layer tunnelling request without a requested individual address.
     #[must_use]
     pub fn new_with_tunnel() -> Self {
         Self {
@@ -487,6 +489,7 @@ pub struct ConnectRequest {
 }
 
 impl ConnectRequest {
+    /// Create a tunnelling request with explicit control and data endpoints.
     #[must_use]
     pub fn new(control_addr: SocketAddr, data_addr: SocketAddr) -> Self {
         Self {
@@ -496,6 +499,7 @@ impl ConnectRequest {
         }
     }
 
+    /// Create a tunnelling request using TCP route-back endpoints.
     #[must_use]
     pub fn new_with_tcp_route_back() -> Self {
         Self {
@@ -1079,6 +1083,7 @@ pub struct ConnectionstateRequest {
 impl ConnectionstateRequest {
     pub const LENGTH: usize = 2 + Hpai::LENGTH;
 
+    /// Create a connection-state request for a channel and control endpoint.
     #[must_use]
     pub fn new(communication_channel_id: u8, control_endpoint: Hpai) -> Self {
         Self {
@@ -1134,6 +1139,7 @@ impl ConnectionstateResponse {
     pub const LENGTH: usize = 2;
     pub const STATUS_OK: u8 = 0x00;
 
+    /// Create a connection-state response for a channel and status.
     #[must_use]
     pub fn new(communication_channel_id: u8, status: u8) -> Self {
         Self {
@@ -1186,6 +1192,7 @@ pub struct DisconnectRequest {
 impl DisconnectRequest {
     pub const LENGTH: usize = 2 + Hpai::LENGTH;
 
+    /// Create a disconnect request for a channel and control endpoint.
     #[must_use]
     pub fn new(communication_channel_id: u8, control_endpoint: Hpai) -> Self {
         Self {
@@ -1241,6 +1248,7 @@ impl DisconnectResponse {
     pub const STATUS_OK: u8 = 0x00;
     pub const STATUS_ERROR_CONNECTION_ID: u8 = 0x21;
 
+    /// Create a disconnect response for a channel and status.
     #[must_use]
     pub fn new(communication_channel_id: u8, status: u8) -> Self {
         Self {
@@ -1297,6 +1305,7 @@ pub struct TunnellingRequest {
 impl TunnellingRequest {
     pub const HEADER_LENGTH: usize = 4;
 
+    /// Create a tunnelling request carrying encoded cEMI data.
     #[must_use]
     pub fn new(communication_channel_id: u8, sequence_counter: u8, raw_cemi: Vec<u8>) -> Self {
         Self {
@@ -1383,6 +1392,7 @@ impl TunnellingAck {
     pub const STATUS_ERROR_CONNECTION_OPTION: u8 = 0x23;
     pub const STATUS_ERROR_NO_MORE_CONNECTIONS: u8 = 0x24;
 
+    /// Create a tunnelling acknowledgment with the given status.
     #[must_use]
     pub fn new(communication_channel_id: u8, sequence_counter: u8, status_code: u8) -> Self {
         Self {
@@ -1392,11 +1402,13 @@ impl TunnellingAck {
         }
     }
 
+    /// Create a successful tunnelling acknowledgment.
     #[must_use]
     pub fn new_with_ok_status(communication_channel_id: u8, sequence_counter: u8) -> Self {
         Self::new(communication_channel_id, sequence_counter, Self::STATUS_OK)
     }
 
+    /// Create a tunnelling acknowledgment reporting a sequence error.
     #[must_use]
     pub fn new_with_sequence_error(communication_channel_id: u8, sequence_counter: u8) -> Self {
         Self::new(
