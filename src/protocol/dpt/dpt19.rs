@@ -14,19 +14,31 @@ use std::ops::RangeInclusive;
 pub struct DateTime {
     /// Year offset from 1900, covering 1900 through 2155.
     pub year: u8,
-    pub month: u8,       // 1-12
-    pub day: u8,         // 1-31
-    pub day_of_week: u8, // 0-7 (0=no day, 1=Monday, ..., 7=Sunday)
+    /// Month, from 1 through 12 unless `no_date` is set.
+    pub month: u8,
+    /// Day of the month, from 1 through 31 unless `no_date` is set.
+    pub day: u8,
+    /// Day of the week: 0 is unspecified, and 1 through 7 are Monday through Sunday.
+    pub day_of_week: u8,
+    /// Hour, from 0 through 24 unless `no_time` is set.
     pub hour: u8,
-    pub minute: u8, // 0-59
-    pub second: u8, // 0-59
+    /// Minute, from 0 through 59 unless `no_time` is set.
+    pub minute: u8,
+    /// Second, from 0 through 59 unless `no_time` is set.
+    pub second: u8,
+    /// A clock fault makes the date and time unreliable.
     pub fault: bool,
+    /// The date is a working day, unless `no_wd` is set.
     pub working_day: bool,
     /// The working-day flag is invalid.
     pub no_wd: bool,
+    /// The year is absent.
     pub no_year: bool,
+    /// The month and day of month are absent.
     pub no_date: bool,
+    /// The day of week is absent.
     pub no_dow: bool,
+    /// The hour, minute, and second are absent.
     pub no_time: bool,
     /// Summer time is in effect; the time already includes the adjustment.
     pub suti: bool,
@@ -46,11 +58,17 @@ pub struct DateTime {
 pub struct DateTimeParts {
     /// Year offset from 1900, covering 1900 through 2155.
     pub year: u8,
+    /// Month, from 1 through 12 when present.
     pub month: u8,
+    /// Day of the month, from 1 through 31 when present.
     pub day: u8,
+    /// Day of the week: 0 is unspecified, and 1 through 7 are Monday through Sunday.
     pub day_of_week: u8,
+    /// Hour, from 0 through 24 when present.
     pub hour: u8,
+    /// Minute, from 0 through 59 when present.
     pub minute: u8,
+    /// Second, from 0 through 59 when present.
     pub second: u8,
 }
 
