@@ -32,361 +32,654 @@ use std::fmt::{Display, Formatter};
 #[non_exhaustive]
 pub enum DptType {
     // DPT 1.xxx - Boolean
+    /// KNX datapoint type 1.001.
     Switch = 100_001,
+    /// KNX datapoint type 1.002.
     Bool = 100_002,
+    /// KNX datapoint type 1.003.
     Enable = 100_003,
+    /// KNX datapoint type 1.004.
     Ramp = 100_004,
+    /// KNX datapoint type 1.005.
     Alarm = 100_005,
+    /// KNX datapoint type 1.006.
     BinaryValue = 100_006,
+    /// KNX datapoint type 1.007.
     Step = 100_007,
+    /// KNX datapoint type 1.008.
     UpDown = 100_008,
+    /// KNX datapoint type 1.009.
     OpenClose = 100_009,
+    /// KNX datapoint type 1.010.
     Start = 100_010,
+    /// KNX datapoint type 1.011.
     State = 100_011,
+    /// KNX datapoint type 1.012.
     Invert = 100_012,
+    /// KNX datapoint type 1.013.
     DimSendStyle = 100_013,
+    /// KNX datapoint type 1.014.
     InputSource = 100_014,
+    /// KNX datapoint type 1.015.
     Reset = 100_015,
+    /// KNX datapoint type 1.016.
     Ack = 100_016,
+    /// KNX datapoint type 1.017.
     Trigger = 100_017,
+    /// KNX datapoint type 1.018.
     Occupancy = 100_018,
+    /// KNX datapoint type 1.019.
     WindowDoor = 100_019,
+    /// KNX datapoint type 1.021.
     LogicalFunction = 100_021,
+    /// KNX datapoint type 1.022.
     SceneAB = 100_022,
+    /// KNX datapoint type 1.023.
     ShutterBlindsMode = 100_023,
+    /// KNX datapoint type 1.024.
     DayNight = 100_024,
+    /// KNX datapoint type 1.100.
     HeatCool = 100_100,
+    /// KNX datapoint type 1.1200.
     ConsumerProducer = 101_200,
+    /// KNX datapoint type 1.1201.
     EnergyDirection = 101_201,
 
     // DPT 2.xxx - 2-bit control (control bit + value bit)
+    /// KNX datapoint type 2.001.
     SwitchControl = 200_001,
+    /// KNX datapoint type 2.002.
     BoolControl = 200_002,
+    /// KNX datapoint type 2.003.
     EnableControl = 200_003,
+    /// KNX datapoint type 2.004.
     RampControl = 200_004,
+    /// KNX datapoint type 2.005.
     AlarmControl = 200_005,
+    /// KNX datapoint type 2.006.
     BinaryValueControl = 200_006,
+    /// KNX datapoint type 2.007.
     StepControl = 200_007,
+    /// KNX datapoint type 2.008.
     Direction1Control = 200_008,
+    /// KNX datapoint type 2.009.
     Direction2Control = 200_009,
+    /// KNX datapoint type 2.010.
     StartControl = 200_010,
+    /// KNX datapoint type 2.011.
     StateControl = 200_011,
+    /// KNX datapoint type 2.012.
     InvertControl = 200_012,
 
     // DPT 3.xxx - Control
+    /// KNX datapoint type 3.007.
     ControlDimming = 300_007,
+    /// KNX datapoint type 3.008.
     ControlBlinds = 300_008,
 
     // DPT 4.xxx - Character
+    /// KNX datapoint type 4.001.
     Character = 400_001,
+    /// KNX datapoint type 4.002.
     CharacterLatin1 = 400_002,
 
     // DPT 5.xxx - Unsigned 8-bit
+    /// KNX datapoint type 5.001.
     Scaling = 500_001,
+    /// KNX datapoint type 5.003.
     Angle = 500_003,
+    /// KNX datapoint type 5.004.
     PercentU8 = 500_004,
+    /// KNX datapoint type 5.005.
     DecimalFactor = 500_005,
+    /// KNX datapoint type 5.006.
     Tariff = 500_006,
     /// One-byte unsigned count (DPT 5.010).
+    /// KNX datapoint type 5.010.
     Value1Ucount = 500_010,
+    /// KNX datapoint type 5.100.
     FanStage = 500_100,
 
     // DPT 6.xxx - Signed 8-bit
     /// Signed one-byte percentage value (DPT 6.001).
+    /// KNX datapoint type 6.001.
     PercentV8 = 600_001,
     /// One-byte signed count (DPT 6.010).
+    /// KNX datapoint type 6.010.
     Value1Count = 600_010,
 
     // DPT 7.xxx - Unsigned 16-bit
     /// Two-byte unsigned count (DPT 7.001).
+    /// KNX datapoint type 7.001.
     Value2Ucount = 700_001,
+    /// KNX datapoint type 7.002.
     TimePeriodMsec = 700_002,
+    /// KNX datapoint type 7.003.
     TimePeriod10Msec = 700_003,
+    /// KNX datapoint type 7.004.
     TimePeriod100Msec = 700_004,
+    /// KNX datapoint type 7.005.
     TimePeriodSec = 700_005,
+    /// KNX datapoint type 7.006.
     TimePeriodMin = 700_006,
+    /// KNX datapoint type 7.007.
     TimePeriodHrs = 700_007,
     /// KNX property-data-type identifier (DPT 7.010).
+    /// KNX datapoint type 7.010.
     PropDataType = 700_010,
+    /// KNX datapoint type 7.011.
     LengthMm = 700_011,
     /// Unsigned electric current in milliamperes (DPT 7.012).
+    /// KNX datapoint type 7.012.
     UElCurrentmA = 700_012,
+    /// KNX datapoint type 7.013.
     Brightness = 700_013,
+    /// KNX datapoint type 7.600.
     ColorTemperature = 700_600,
 
     // DPT 8.xxx - Signed 16-bit
     /// Two-byte signed count (DPT 8.001).
+    /// KNX datapoint type 8.001.
     Value2Count = 800_001,
+    /// KNX datapoint type 8.002.
     DeltaTimeMsec = 800_002,
+    /// KNX datapoint type 8.003.
     DeltaTime10Msec = 800_003,
+    /// KNX datapoint type 8.004.
     DeltaTime100Msec = 800_004,
+    /// KNX datapoint type 8.005.
     DeltaTimeSec = 800_005,
+    /// KNX datapoint type 8.006.
     DeltaTimeMin = 800_006,
+    /// KNX datapoint type 8.007.
     DeltaTimeHrs = 800_007,
+    /// KNX datapoint type 8.010.
     PercentV16 = 800_010,
+    /// KNX datapoint type 8.011.
     RotationAngle = 800_011,
+    /// KNX datapoint type 8.012.
     LengthM = 800_012,
 
     // DPT 9.xxx - 2-byte float
+    /// KNX datapoint type 9.001.
     Temperature = 900_001,
+    /// KNX datapoint type 9.002.
     TemperatureDifference2Byte = 900_002,
     /// Temperature change per hour, in kelvins per hour (DPT 9.003).
+    /// KNX datapoint type 9.003.
     TemperatureA = 900_003,
+    /// KNX datapoint type 9.004.
     Lux = 900_004,
     /// Wind speed in metres per second (DPT 9.005).
+    /// KNX datapoint type 9.005.
     Wsp = 900_005,
+    /// KNX datapoint type 9.006.
     Pressure2Byte = 900_006,
+    /// KNX datapoint type 9.007.
     Humidity = 900_007,
+    /// KNX datapoint type 9.008.
     PartsPerMillion = 900_008,
+    /// KNX datapoint type 9.009.
     AirFlow = 900_009,
     /// Time interval in seconds (DPT 9.010).
+    /// KNX datapoint type 9.010.
     Time1 = 900_010,
     /// Time interval in milliseconds (DPT 9.011).
+    /// KNX datapoint type 9.011.
     Time2 = 900_011,
+    /// KNX datapoint type 9.020.
     Voltage = 900_020,
+    /// KNX datapoint type 9.021.
     Current = 900_021,
+    /// KNX datapoint type 9.022.
     PowerDensity = 900_022,
+    /// KNX datapoint type 9.023.
     KelvinPerPercent = 900_023,
+    /// KNX datapoint type 9.024.
     Power2Byte = 900_024,
+    /// KNX datapoint type 9.025.
     VolumeFlow = 900_025,
+    /// KNX datapoint type 9.026.
     RainAmount = 900_026,
+    /// KNX datapoint type 9.027.
     TemperatureF = 900_027,
     /// Wind speed in kilometres per hour (DPT 9.028).
+    /// KNX datapoint type 9.028.
     WspKmh = 900_028,
+    /// KNX datapoint type 9.029.
     AbsoluteHumidity = 900_029,
+    /// KNX datapoint type 9.030.
     ConcentrationUGM3 = 900_030,
+    /// KNX datapoint type 9.60000.
     Enthalpy = 960_000,
 
     // DPT 10.xxx - Time
+    /// KNX datapoint type 10.001.
     TimeOfDay = 1_000_001,
 
     // DPT 11.xxx - Date
+    /// KNX datapoint type 11.001.
     Date = 1_100_001,
 
     // DPT 12.xxx - Unsigned 32-bit
     /// Four-byte unsigned count (DPT 12.001).
+    /// KNX datapoint type 12.001.
     Value4Ucount = 1_200_001,
+    /// KNX datapoint type 12.100.
     LongTimePeriodSec = 1_200_100,
+    /// KNX datapoint type 12.101.
     LongTimePeriodMin = 1_200_101,
+    /// KNX datapoint type 12.102.
     LongTimePeriodHrs = 1_200_102,
+    /// KNX datapoint type 12.1200.
     VolumeLiquidLitre = 1_201_200,
+    /// KNX datapoint type 12.1201.
     VolumeM3 = 1_201_201,
 
     // DPT 13.xxx - Signed 32-bit
     /// Four-byte signed count (DPT 13.001).
+    /// KNX datapoint type 13.001.
     Value4Count = 1_300_001,
+    /// KNX datapoint type 13.002.
     FlowRateM3H = 1_300_002,
+    /// KNX datapoint type 13.010.
     ActiveEnergy = 1_300_010,
+    /// KNX datapoint type 13.011.
     ApparantEnergy = 1_300_011,
+    /// KNX datapoint type 13.012.
     ReactiveEnergy = 1_300_012,
+    /// KNX datapoint type 13.013.
     ActiveEnergykWh = 1_300_013,
+    /// KNX datapoint type 13.014.
     ApparantEnergykVAh = 1_300_014,
+    /// KNX datapoint type 13.015.
     ReactiveEnergykVARh = 1_300_015,
+    /// KNX datapoint type 13.016.
     ActiveEnergyMWh = 1_300_016,
+    /// KNX datapoint type 13.100.
     LongDeltaTimeSec = 1_300_100,
+    /// KNX datapoint type 13.1200.
     DeltaVolumeLiquidLitre = 1_301_200,
+    /// KNX datapoint type 13.1201.
     DeltaVolumeM3 = 1_301_201,
 
     // DPT 14.xxx - 4-byte float
+    /// KNX datapoint type 14.000.
     Acceleration = 1_400_000,
+    /// KNX datapoint type 14.001.
     AccelerationAngular = 1_400_001,
+    /// KNX datapoint type 14.002.
     ActivationEnergy = 1_400_002,
+    /// KNX datapoint type 14.003.
     Activity = 1_400_003,
+    /// KNX datapoint type 14.004.
     Mol = 1_400_004,
+    /// KNX datapoint type 14.005.
     Amplitude = 1_400_005,
+    /// KNX datapoint type 14.006.
     AngleRad = 1_400_006,
+    /// KNX datapoint type 14.007.
     AngleDeg = 1_400_007,
+    /// KNX datapoint type 14.008.
     AngularMomentum = 1_400_008,
+    /// KNX datapoint type 14.009.
     AngularVelocity = 1_400_009,
+    /// KNX datapoint type 14.010.
     Area = 1_400_010,
+    /// KNX datapoint type 14.011.
     Capacitance = 1_400_011,
+    /// KNX datapoint type 14.012.
     ChargeDensitySurface = 1_400_012,
+    /// KNX datapoint type 14.013.
     ChargeDensityVolume = 1_400_013,
+    /// KNX datapoint type 14.014.
     Compressibility = 1_400_014,
+    /// KNX datapoint type 14.015.
     Conductance = 1_400_015,
+    /// KNX datapoint type 14.016.
     ElectricalConductivity = 1_400_016,
+    /// KNX datapoint type 14.017.
     Density = 1_400_017,
+    /// KNX datapoint type 14.018.
     ElectricCharge = 1_400_018,
+    /// KNX datapoint type 14.019.
     ElectricCurrent = 1_400_019,
+    /// KNX datapoint type 14.020.
     ElectricCurrentDensity = 1_400_020,
+    /// KNX datapoint type 14.021.
     ElectricDipoleMoment = 1_400_021,
+    /// KNX datapoint type 14.022.
     ElectricDisplacement = 1_400_022,
+    /// KNX datapoint type 14.023.
     ElectricFieldStrength = 1_400_023,
+    /// KNX datapoint type 14.024.
     ElectricFlux = 1_400_024,
+    /// KNX datapoint type 14.025.
     ElectricFluxDensity = 1_400_025,
+    /// KNX datapoint type 14.026.
     ElectricPolarization = 1_400_026,
+    /// KNX datapoint type 14.027.
     ElectricPotential = 1_400_027,
+    /// KNX datapoint type 14.028.
     ElectricPotentialDifference = 1_400_028,
+    /// KNX datapoint type 14.029.
     ElectromagneticMoment = 1_400_029,
+    /// KNX datapoint type 14.030.
     ElectromotiveForce = 1_400_030,
+    /// KNX datapoint type 14.031.
     Energy = 1_400_031,
+    /// KNX datapoint type 14.032.
     Force = 1_400_032,
+    /// KNX datapoint type 14.033.
     Frequency = 1_400_033,
+    /// KNX datapoint type 14.034.
     AngularFrequency = 1_400_034,
+    /// KNX datapoint type 14.035.
     HeatCapacity = 1_400_035,
+    /// KNX datapoint type 14.036.
     HeatFlowRate = 1_400_036,
+    /// KNX datapoint type 14.037.
     HeatQuantity = 1_400_037,
+    /// KNX datapoint type 14.038.
     Impedance = 1_400_038,
+    /// KNX datapoint type 14.039.
     Length = 1_400_039,
+    /// KNX datapoint type 14.040.
     LightQuantity = 1_400_040,
+    /// KNX datapoint type 14.041.
     Luminance = 1_400_041,
+    /// KNX datapoint type 14.042.
     LuminousFlux = 1_400_042,
+    /// KNX datapoint type 14.043.
     LuminousIntensity = 1_400_043,
+    /// KNX datapoint type 14.044.
     MagneticFieldStrength = 1_400_044,
+    /// KNX datapoint type 14.045.
     MagneticFlux = 1_400_045,
+    /// KNX datapoint type 14.046.
     MagneticFluxDensity = 1_400_046,
+    /// KNX datapoint type 14.047.
     MagneticMoment = 1_400_047,
+    /// KNX datapoint type 14.048.
     MagneticPolarization = 1_400_048,
+    /// KNX datapoint type 14.049.
     Magnetization = 1_400_049,
+    /// KNX datapoint type 14.050.
     MagnetomotiveForce = 1_400_050,
+    /// KNX datapoint type 14.051.
     Mass = 1_400_051,
+    /// KNX datapoint type 14.052.
     MassFlux = 1_400_052,
+    /// KNX datapoint type 14.053.
     Momentum = 1_400_053,
+    /// KNX datapoint type 14.054.
     PhaseAngleRad = 1_400_054,
+    /// KNX datapoint type 14.055.
     PhaseAngleDeg = 1_400_055,
+    /// KNX datapoint type 14.056.
     Power = 1_400_056,
+    /// KNX datapoint type 14.057.
     PowerFactor = 1_400_057,
+    /// KNX datapoint type 14.058.
     Pressure = 1_400_058,
+    /// KNX datapoint type 14.059.
     Reactance = 1_400_059,
+    /// KNX datapoint type 14.060.
     Resistance = 1_400_060,
+    /// KNX datapoint type 14.061.
     Resistivity = 1_400_061,
+    /// KNX datapoint type 14.062.
     SelfInductance = 1_400_062,
+    /// KNX datapoint type 14.063.
     SolidAngle = 1_400_063,
+    /// KNX datapoint type 14.064.
     SoundIntensity = 1_400_064,
+    /// KNX datapoint type 14.065.
     Speed = 1_400_065,
+    /// KNX datapoint type 14.066.
     Stress = 1_400_066,
+    /// KNX datapoint type 14.067.
     SurfaceTension = 1_400_067,
+    /// KNX datapoint type 14.068.
     CommonTemperature = 1_400_068,
+    /// KNX datapoint type 14.069.
     AbsoluteTemperature = 1_400_069,
+    /// KNX datapoint type 14.070.
     TemperatureDifference = 1_400_070,
+    /// KNX datapoint type 14.071.
     ThermalCapacity = 1_400_071,
+    /// KNX datapoint type 14.072.
     ThermalConductivity = 1_400_072,
+    /// KNX datapoint type 14.073.
     ThermoelectricPower = 1_400_073,
+    /// KNX datapoint type 14.074.
     TimeSeconds = 1_400_074,
+    /// KNX datapoint type 14.075.
     Torque = 1_400_075,
+    /// KNX datapoint type 14.076.
     Volume = 1_400_076,
+    /// KNX datapoint type 14.077.
     VolumeFlux = 1_400_077,
+    /// KNX datapoint type 14.078.
     Weight = 1_400_078,
+    /// KNX datapoint type 14.079.
     Work = 1_400_079,
+    /// KNX datapoint type 14.080.
     ApparentPower = 1_400_080,
+    /// KNX datapoint type 14.1200.
     VolumeFluxMeter = 1_401_200,
+    /// KNX datapoint type 14.1201.
     VolumeFluxLs = 1_401_201,
 
     // DPT 217.001 - Version
+    /// KNX datapoint type 217.001.
     Version = 21_700_001,
+    /// KNX datapoint type 25.1000.
     DoubleNibble = 2_501_000,
+    /// KNX datapoint type 26.001.
     SceneInfo = 2_600_001,
+    /// KNX datapoint type 27.001.
     CombinedInfoOnOff = 2_700_001,
+    /// KNX datapoint type 30.1010.
     ChannelActivation24 = 3_001_010,
+    /// KNX datapoint type 230.1000.
     MBusAddress = 23_001_000,
+    /// KNX datapoint type 236.001.
     PrioritisedModeControl = 23_600_001,
+    /// KNX datapoint type 238.001.
     SceneConfig = 23_800_001,
+    /// KNX datapoint type 238.600.
     DALIDiagnostics = 23_800_600,
+    /// KNX datapoint type 237.600.
     DALIControlGearDiagnostic = 23_700_600,
+    /// KNX datapoint type 255.001.
     GeographicalLocation = 25_500_001,
+    /// KNX datapoint type 240.800.
     CombinedPosition = 24_000_800,
     /// Combined sunblind and shutter actuator status (DPT 241.800).
+    /// KNX datapoint type 241.800.
     StatusSAB = 24_100_800,
+    /// KNX datapoint type 15.000.
     AccessData = 1_500_000,
+    /// KNX datapoint type 206.100.
     HVACModeNext = 20_600_100,
+    /// KNX datapoint type 206.102.
     DHWModeNext = 20_600_102,
+    /// KNX datapoint type 206.104.
     OccupancyModeNext = 20_600_104,
+    /// KNX datapoint type 206.105.
     BuildingModeNext = 20_600_105,
+    /// KNX datapoint type 207.100.
     BurnerControllerStatus = 20_700_100,
+    /// KNX datapoint type 207.101.
     LockingSignal = 20_700_101,
+    /// KNX datapoint type 207.102.
     BoilerControllerDemand = 20_700_102,
+    /// KNX datapoint type 207.104.
     ActuatorPositionDemand = 20_700_104,
+    /// KNX datapoint type 207.105.
     ActuatorPositionStatus = 20_700_105,
+    /// KNX datapoint type 207.600.
     LightingActuatorStatus = 20_700_600,
+    /// KNX datapoint type 225.001.
     ScalingSpeed = 22_500_001,
+    /// KNX datapoint type 225.002.
     ScalingStepTime = 22_500_002,
+    /// KNX datapoint type 229.001.
     MeteringValue = 22_900_001,
+    /// KNX datapoint type 219.001.
     AlarmInfo = 21_900_001,
+    /// KNX datapoint type 246.600.
     BatteryInfo = 24_600_600,
+    /// KNX datapoint type 244.600.
     ConverterStatus = 24_400_600,
+    /// KNX datapoint type 248.600.
     ConverterInfoFix = 24_800_600,
+    /// KNX datapoint type 272.600.
     ConverterInfo = 27_200_600,
+    /// KNX datapoint type 245.600.
     ConverterTestResult = 24_500_600,
+    /// KNX datapoint type 247.600.
     ConverterTestInfo = 24_700_600,
+    /// KNX datapoint type 249.600.
     ColorTemperatureTransition = 24_900_600,
+    /// KNX datapoint type 243.600.
     XYYColorTransition = 24_300_600,
+    /// KNX datapoint type 250.600.
     ColorTemperatureControl = 25_000_600,
+    /// KNX datapoint type 252.600.
     RelativeControlRGBW = 25_200_600,
+    /// KNX datapoint type 253.600.
     RelativeControlXYY = 25_300_600,
+    /// KNX datapoint type 254.600.
     RelativeControlRGB = 25_400_600,
+    /// KNX datapoint type 21.100.
     ForcingSignal = 2_100_100,
+    /// KNX datapoint type 21.101.
     ForcingSignalCool = 2_100_101,
+    /// KNX datapoint type 21.102.
     RoomHeatingControllerStatus = 2_100_102,
+    /// KNX datapoint type 21.103.
     SolarDHWControllerStatus = 2_100_103,
+    /// KNX datapoint type 21.104.
     FuelTypeSet = 2_100_104,
+    /// KNX datapoint type 21.105.
     RoomCoolingControllerStatus = 2_100_105,
+    /// KNX datapoint type 21.106.
     VentilationControllerStatus = 2_100_106,
+    /// KNX datapoint type 21.601.
     LightActuatorErrorInfo = 2_100_601,
+    /// KNX datapoint type 21.1001.
     RFFilterInfo = 2_101_001,
+    /// KNX datapoint type 21.1002.
     SecurityReport = 2_101_002,
+    /// KNX datapoint type 21.1010.
     ChannelActivation8 = 2_101_010,
+    /// KNX datapoint type 21.1200.
     VirtualDryContact = 2_101_200,
+    /// KNX datapoint type 21.1201.
     PhasesStatus = 2_101_201,
+    /// KNX datapoint type 21.1000.
     RFModeInfo = 2_101_000,
+    /// KNX datapoint type 21.107.
     CombinedStatusRTSM = 2_100_107,
+    /// KNX datapoint type 21.001.
     GeneralStatus = 2_100_001,
+    /// KNX datapoint type 21.002.
     DeviceControl = 2_100_002,
+    /// KNX datapoint type 22.100.
     DHWControllerStatus = 2_200_100,
+    /// KNX datapoint type 22.1000.
     SupportedMedia = 2_201_000,
+    /// KNX datapoint type 22.1010.
     ChannelActivation16 = 2_201_010,
+    /// KNX datapoint type 22.101.
     RoomHeatingCoolingControllerStatus = 2_200_101,
+    /// KNX datapoint type 22.102.
     CombinedStatusHVA = 2_200_102,
+    /// KNX datapoint type 22.103.
     CombinedStatusRTC = 2_200_103,
+    /// KNX datapoint type 273.001.
     ForecastTemperature = 27_300_001,
+    /// KNX datapoint type 273.002.
     ForecastWindSpeed = 27_300_002,
+    /// KNX datapoint type 273.003.
     ForecastRelativeHumidity = 27_300_003,
+    /// KNX datapoint type 273.004.
     ForecastAbsoluteHumidity = 27_300_004,
+    /// KNX datapoint type 273.005.
     ForecastCO2 = 27_300_005,
+    /// KNX datapoint type 273.006.
     ForecastAirPollutants = 27_300_006,
+    /// KNX datapoint type 273.007.
     ForecastSunIntensity = 27_300_007,
+    /// KNX datapoint type 222.100.
     RoomTemperatureSetpoints3 = 22_200_100,
+    /// KNX datapoint type 222.101.
     RoomTemperatureSetpointShifts3 = 22_200_101,
+    /// KNX datapoint type 275.100.
     RoomTemperatureSetpoints4 = 27_500_100,
+    /// KNX datapoint type 275.101.
     RoomTemperatureSetpointShifts4 = 27_500_101,
+    /// KNX datapoint type 234.001.
     LanguageCodeAlpha2 = 23_400_001,
+    /// KNX datapoint type 234.002.
     RegionCodeAlpha2 = 23_400_002,
 
     // DPT 16.xxx - String
+    /// KNX datapoint type 16.000.
     StringAscii = 1_600_000,
+    /// KNX datapoint type 16.001.
     StringLatin1 = 1_600_001,
 
     // DPT 17.xxx - Scene Number
+    /// KNX datapoint type 17.001.
     SceneNumber = 1_700_001,
 
     // DPT 18.xxx - Scene Control
+    /// KNX datapoint type 18.001.
     SceneControl = 1_800_001,
 
     // DPT 19.xxx - Date and Time
+    /// KNX datapoint type 19.001.
     DateTime = 1_900_001,
 
     // DPT 20.xxx - HVAC
+    /// KNX datapoint type 20.011.
     ErrorClassSystem = 2_000_011,
+    /// KNX datapoint type 20.102.
     HVACMode = 2_000_102,
+    /// KNX datapoint type 20.105.
     HVACContrMode = 2_000_105,
+    /// KNX datapoint type 20.60102.
     HVACStatus = 2_060_102,
+    /// KNX datapoint type 20.107.
     ChangeoverMode = 2_000_107,
+    /// KNX datapoint type 20.116.
     EnableHCStage = 2_000_116,
 
     // DPT 29.xxx - Signed 64-bit
+    /// KNX datapoint type 29.010.
     ActiveEnergy8Byte = 2_900_010,
+    /// KNX datapoint type 29.011.
     ApparantEnergy8Byte = 2_900_011,
+    /// KNX datapoint type 29.012.
     ReactiveEnergy8Byte = 2_900_012,
 
     // DPT 232.xxx - RGB Color
+    /// KNX datapoint type 232.600.
     ColorRGB = 23_200_600,
 
     // DPT 235.xxx - Tariff Active Energy
+    /// KNX datapoint type 235.001.
     TariffActiveEnergy = 23_500_001,
 
     // DPT 242.xxx - XYY Color
+    /// KNX datapoint type 242.600.
     ColorXYY = 24_200_600,
 
     // DPT 251.xxx - RGBW Color
+    /// KNX datapoint type 251.600.
     ColorRGBW = 25_100_600,
 }
 
