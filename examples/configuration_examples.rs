@@ -23,7 +23,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let basic_config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         local_ip: None, // Auto-detect
         individual_address: "1.1.240".parse()?,
         security: None,
@@ -49,7 +53,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let routing_config = ConnectionConfig {
         connection_type: ConnectionType::Routing,
         gateway: None,
-        local_ip: Some("192.168.1.50".parse().unwrap()), // Specify interface
+        local_ip: Some(
+            "192.168.1.50"
+                .parse()
+                .expect("example interface address is valid"),
+        ), // Specify interface
         individual_address: "1.1.241".parse()?,
         security: None,
         timeout: std::time::Duration::from_millis(3000),
@@ -82,8 +90,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let advanced_config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
-        local_ip: Some("192.168.1.50".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
+        local_ip: Some(
+            "192.168.1.50"
+                .parse()
+                .expect("example interface address is valid"),
+        ),
         individual_address: "1.1.242".parse()?,
         security: None,
         timeout: std::time::Duration::from_millis(8000),
@@ -122,7 +138,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let secure_config = ConnectionConfig {
         connection_type: ConnectionType::SecureTunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         local_ip: None,
         individual_address: "1.1.243".parse()?,
         security: Some(security_config),

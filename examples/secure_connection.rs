@@ -38,7 +38,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let secure_config = knust::ConnectionConfig {
         connection_type: ConnectionType::SecureTunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         individual_address: "1.1.240".parse()?,
         security: Some(security_config),
         timeout: std::time::Duration::from_secs(10),
