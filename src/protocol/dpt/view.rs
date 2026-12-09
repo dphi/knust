@@ -342,6 +342,7 @@ impl<'payload> DateView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct DateTimeView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> DateTimeView<'payload> {
+    /// Expand the encoded year offset to a four-digit year from 1900 to 2155.
     #[must_use]
     pub fn year(&self) -> u16 {
         u16::from(self.0[0]) + 1900
@@ -354,6 +355,7 @@ impl<'payload> DateTimeView<'payload> {
     pub fn day(&self) -> u8 {
         self.0[2] & 0x1F
     }
+    /// Return 0 for unspecified, or 1–7 for Monday through Sunday.
     #[must_use]
     pub fn day_of_week(&self) -> u8 {
         (self.0[3] >> 5) & 0x07
@@ -468,6 +470,7 @@ impl<'payload> RgbwView<'payload> {
 
 /// A borrowed view of xy chromaticity coordinates and brightness.
 ///
+/// Coordinates are normalized to `0.0..=1.0`; brightness is the raw byte.
 /// Accessors return the encoded fields without checking the DPT 242 validity
 /// flags. Inspect [`Self::raw`] when field validity matters.
 #[derive(Debug, Clone, Copy)]
