@@ -322,14 +322,23 @@ impl EcdhKeyPair {
         }
     }
 
-    /// Perform ECDH key exchange with peer's public key.
-    #[must_use]
-    pub fn exchange(&self, peer_public_key: &[u8; 32]) -> Vec<u8> {
+    /// Perform ECDH key exchange with the peer's public key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SecurityError::CryptographicError`] if the peer's public key
+    /// produces an all-zero shared secret.
+    pub fn exchange(&self, peer_public_key: &[u8; 32]) -> Result<Vec<u8>> {
         let peer_pk = PublicKey::from(*peer_public_key);
-        self.private_key
-            .diffie_hellman(&peer_pk)
-            .to_bytes()
-            .to_vec()
+        let shared = self.private_key.diffie_hellman(&peer_pk);
+        if !shared.was_contributory() {
+            return Err(SecurityError::CryptographicError {
+                operation: "ECDH key exchange".to_string(),
+                reason: "Peer public key produces an all-zero shared secret".to_string(),
+            }
+            .into());
+        }
+        Ok(shared.to_bytes().to_vec())
     }
 }
 

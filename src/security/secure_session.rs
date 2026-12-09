@@ -160,7 +160,9 @@ impl SecureSession {
     ///
     /// Returns [`SecurityError::InvalidConfiguration`] if [`Self::initialize`]
     /// hasn't been called yet, or [`SecurityError::AuthenticationFailed`] if
-    /// device authentication is configured and the server's MAC doesn't verify.
+    /// device authentication is configured and the server's MAC doesn't verify,
+    /// or [`SecurityError::CryptographicError`] if the server's public key
+    /// produces an all-zero shared secret.
     pub async fn process_session_response(
         &mut self,
         session_id: u16,
@@ -201,15 +203,14 @@ impl SecureSession {
             }
         }
 
-        self.session_id = session_id;
-
         // Calculate session key from ECDH shared secret
-        let shared_secret = key_pair.exchange(server_public_key);
+        let shared_secret = key_pair.exchange(server_public_key)?;
         let session_key_full = primitives::sha256_hash(&shared_secret);
         let mut session_key = SessionKey::default();
         session_key.key.copy_from_slice(&session_key_full[..16]);
         session_key.initialized = true;
         *self.session_key.write().await = session_key;
+        self.session_id = session_id;
 
         // Generate SessionAuthenticate MAC
         self.generate_authenticate_mac(server_public_key)
@@ -269,7 +270,8 @@ impl SecureSession {
     /// # Errors
     ///
     /// Returns [`SecurityError::InvalidConfiguration`] if [`Self::initialize`]
-    /// hasn't been called yet.
+    /// hasn't been called yet, or [`SecurityError::CryptographicError`] if the
+    /// client's public key produces an all-zero shared secret.
     pub async fn process_session_request(
         &mut self,
         client_public_key: &[u8; 32],
@@ -282,14 +284,13 @@ impl SecureSession {
                     details: "Session not initialized".to_string(),
                 })?;
 
-        self.session_id = session_id;
-
-        let shared_secret = key_pair.exchange(client_public_key);
+        let shared_secret = key_pair.exchange(client_public_key)?;
         let session_key_full = primitives::sha256_hash(&shared_secret);
         let mut session_key = SessionKey::default();
         session_key.key.copy_from_slice(&session_key_full[..16]);
         session_key.initialized = true;
         *self.session_key.write().await = session_key;
+        self.session_id = session_id;
 
         let Some(ref device_auth) = self.device_auth_code else {
             return Ok(vec![0u8; 16]);

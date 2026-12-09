@@ -83,11 +83,48 @@ mod unit_tests {
         let alice = EcdhKeyPair::generate();
         let bob = EcdhKeyPair::generate();
 
-        let alice_shared = alice.exchange(&bob.public_key);
-        let bob_shared = bob.exchange(&alice.public_key);
+        let alice_shared = alice.exchange(&bob.public_key).unwrap();
+        let bob_shared = bob.exchange(&alice.public_key).unwrap();
 
         assert_eq!(alice_shared, bob_shared);
         assert_eq!(alice_shared.len(), 32);
+    }
+
+    #[test]
+    fn ecdh_rejects_noncontributory_public_keys() {
+        let pair = EcdhKeyPair::generate();
+        let mut one = [0; 32];
+        one[0] = 1;
+
+        for public_key in [[0; 32], one] {
+            assert!(matches!(
+                pair.exchange(&public_key),
+                Err(crate::error::KnxError::Security(
+                    crate::error::SecurityError::CryptographicError { .. }
+                ))
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn handshake_rejects_noncontributory_peer_keys() {
+        let config = SessionConfig::default();
+        let mut client = SecureSession::new(&config);
+        let mut server = SecureSession::new(&config);
+        client.initialize().await;
+        server.initialize().await;
+
+        assert!(
+            client
+                .process_session_response(42, &[0; 32], &[])
+                .await
+                .is_err()
+        );
+        assert!(server.process_session_request(&[0; 32], 42).await.is_err());
+        assert_eq!(client.session_id(), 0);
+        assert_eq!(server.session_id(), 0);
+        assert!(client.encrypt_frame(&[]).await.is_err());
+        assert!(server.encrypt_frame(&[]).await.is_err());
     }
 
     #[test]
@@ -435,8 +472,8 @@ mod property_tests {
             let bob = EcdhKeyPair::generate();
 
             // Both parties should derive the same shared secret
-            let alice_shared = alice.exchange(&bob.public_key);
-            let bob_shared = bob.exchange(&alice.public_key);
+            let alice_shared = alice.exchange(&bob.public_key).unwrap();
+            let bob_shared = bob.exchange(&alice.public_key).unwrap();
 
             prop_assert_eq!(&alice_shared, &bob_shared, "ECDH shared secrets should match");
             prop_assert_eq!(alice_shared.len(), 32, "Shared secret should be 32 bytes");

@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `EcdhKeyPair::exchange` returns a `Result` and rejects peer public keys that
+  produce an all-zero shared secret; secure session handshakes reject them too.
+
 - `ConnectionRequestInfo` constructors use `new_with_tunnel` and
   `new_with_device_management`; `TunnellingAck` convenience constructors use
   `new_with_ok_status` and `new_with_sequence_error`.
