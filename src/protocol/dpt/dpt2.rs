@@ -33,6 +33,7 @@ impl BinaryControl {
         Self([(u8::from(control) << 1) | u8::from(value)])
     }
 
+    /// Return whether the control bit is active.
     #[must_use]
     pub fn control(&self) -> ControlBit {
         if self.0[0] & 0x02 == 0 {

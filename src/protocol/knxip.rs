@@ -1056,6 +1056,7 @@ impl TimerNotify {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -1110,6 +1111,7 @@ impl ConnectionstateRequest {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -1161,11 +1163,13 @@ impl ConnectionstateResponse {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         vec![self.communication_channel_id, self.status]
     }
 
+    /// Return whether the response indicates success.
     #[must_use]
     pub fn is_success(&self) -> bool {
         self.status == Self::STATUS_OK
@@ -1214,6 +1218,7 @@ impl DisconnectRequest {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -1265,11 +1270,13 @@ impl DisconnectResponse {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         vec![self.communication_channel_id, self.status]
     }
 
+    /// Return whether the response indicates success.
     #[must_use]
     pub fn is_success(&self) -> bool {
         self.status == Self::STATUS_OK
@@ -1341,6 +1348,7 @@ impl TunnellingRequest {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::HEADER_LENGTH + self.raw_cemi.len());
@@ -1431,6 +1439,7 @@ impl TunnellingAck {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         vec![
@@ -1441,6 +1450,7 @@ impl TunnellingAck {
         ]
     }
 
+    /// Return whether the response indicates success.
     #[must_use]
     pub fn is_success(&self) -> bool {
         self.status_code == Self::STATUS_OK

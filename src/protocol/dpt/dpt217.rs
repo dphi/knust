@@ -27,6 +27,7 @@ impl KnxVersion {
         }
     }
 
+    /// Return whether this is the reserved invalid version value.
     #[must_use]
     pub fn is_invalid(&self) -> bool {
         *self == Self::invalid()

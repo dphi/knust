@@ -52,6 +52,7 @@ impl ErrorClassSystem {
         Self::GroupObjectTypeTooLong,
     ];
 
+    /// Return a human-readable description of the device error.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

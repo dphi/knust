@@ -1160,6 +1160,7 @@ impl PropertyValueWrite {
 }
 
 impl FunctionPropertyCommand {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut result = APCI_FUNCTION_PROPERTY_COMMAND.to_vec();
@@ -1193,6 +1194,7 @@ impl FunctionPropertyCommand {
 }
 
 impl FunctionPropertyStateRead {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut result = APCI_FUNCTION_PROPERTY_STATE_READ.to_vec();
