@@ -552,85 +552,165 @@ impl<'payload> XyyView<'payload> {
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub enum DptView<'payload> {
+    /// A borrowed [`BoolView`].
     Bool(BoolView<'payload>),
+    /// A borrowed [`Control2View`].
     Control2(Control2View<'payload>),
+    /// A borrowed [`ControlView`].
     Control(ControlView<'payload>),
+    /// A borrowed [`U8View`].
     U8(U8View<'payload>),
+    /// A borrowed [`I8View`].
     I8(I8View<'payload>),
+    /// A borrowed [`U16View`].
     U16(U16View<'payload>),
+    /// A borrowed [`I16View`].
     I16(I16View<'payload>),
+    /// A borrowed [`Float2ByteView`].
     Float2Byte(Float2ByteView<'payload>),
+    /// A borrowed [`U32View`].
     U32(U32View<'payload>),
+    /// A borrowed [`I32View`].
     I32(I32View<'payload>),
+    /// A borrowed [`Float4ByteView`].
     Float4Byte(Float4ByteView<'payload>),
+    /// A borrowed [`I64View`].
     I64(I64View<'payload>),
+    /// A borrowed [`StrView`].
     Str(StrView<'payload>),
+    /// A borrowed [`CharacterView`].
     Character(CharacterView<'payload>),
+    /// A borrowed [`VersionView`].
     Version(VersionView<'payload>),
+    /// A borrowed [`DoubleNibbleView`].
     DoubleNibble(DoubleNibbleView<'payload>),
+    /// A borrowed [`SceneInfoView`].
     SceneInfo(SceneInfoView<'payload>),
+    /// A borrowed [`CombinedInfoOnOffView`].
     CombinedInfoOnOff(CombinedInfoOnOffView<'payload>),
+    /// A borrowed [`ChannelActivation24View`].
     ChannelActivation24(ChannelActivation24View<'payload>),
+    /// A borrowed [`MBusAddressView`].
     MBusAddress(MBusAddressView<'payload>),
+    /// A borrowed [`PrioritisedModeControlView`].
     PrioritisedModeControl(PrioritisedModeControlView<'payload>),
+    /// A borrowed [`SceneConfigView`].
     SceneConfig(SceneConfigView<'payload>),
+    /// A borrowed [`DALIDiagnosticsView`].
     DALIDiagnostics(DALIDiagnosticsView<'payload>),
+    /// A borrowed [`DALIControlGearDiagnosticView`].
     DALIControlGearDiagnostic(DALIControlGearDiagnosticView<'payload>),
+    /// A borrowed [`GeographicalLocationView`].
     GeographicalLocation(GeographicalLocationView<'payload>),
+    /// A borrowed [`CombinedPositionView`].
     CombinedPosition(CombinedPositionView<'payload>),
+    /// A borrowed [`StatusSABView`].
     StatusSAB(StatusSABView<'payload>),
+    /// A borrowed [`AccessDataView`].
     AccessData(AccessDataView<'payload>),
+    /// A borrowed [`ModeNextView`].
     ModeNext(ModeNextView<'payload>),
+    /// A borrowed [`ScalingSpeedView`].
     ScalingSpeed(ScalingSpeedView<'payload>),
+    /// A borrowed [`ScalingStepTimeView`].
     ScalingStepTime(ScalingStepTimeView<'payload>),
+    /// A borrowed [`ActuatorView`].
     Actuator(ActuatorView<'payload>),
+    /// A borrowed [`MeteringValueView`].
     MeteringValue(MeteringValueView<'payload>),
+    /// A borrowed [`AlarmInfoView`].
     AlarmInfo(AlarmInfoView<'payload>),
+    /// A borrowed [`BatteryInfoView`].
     BatteryInfo(BatteryInfoView<'payload>),
+    /// A borrowed [`ConverterStatusView`].
     ConverterStatus(ConverterStatusView<'payload>),
+    /// A borrowed [`ConverterInfoFixView`].
     ConverterInfoFix(ConverterInfoFixView<'payload>),
+    /// A borrowed [`ConverterInfoView`].
     ConverterInfo(ConverterInfoView<'payload>),
+    /// A borrowed [`ConverterTestResultView`].
     ConverterTestResult(ConverterTestResultView<'payload>),
+    /// A borrowed [`ConverterTestInfoView`].
     ConverterTestInfo(ConverterTestInfoView<'payload>),
+    /// A borrowed [`ColorTemperatureTransitionView`].
     ColorTemperatureTransition(ColorTemperatureTransitionView<'payload>),
+    /// A borrowed [`RelativeColorView`].
     RelativeColor(RelativeColorView<'payload>),
+    /// A borrowed [`XYYColorTransitionView`].
     XYYColorTransition(XYYColorTransitionView<'payload>),
+    /// A borrowed [`ForcingSignalView`].
     ForcingSignal(ForcingSignalView<'payload>),
+    /// A borrowed [`ForcingSignalCoolView`].
     ForcingSignalCool(ForcingSignalCoolView<'payload>),
+    /// A borrowed [`RoomHeatingControllerStatusView`].
     RoomHeatingControllerStatus(RoomHeatingControllerStatusView<'payload>),
+    /// A borrowed [`SolarDHWControllerStatusView`].
     SolarDHWControllerStatus(SolarDHWControllerStatusView<'payload>),
+    /// A borrowed [`FuelTypeSetView`].
     FuelTypeSet(FuelTypeSetView<'payload>),
+    /// A borrowed [`RoomCoolingControllerStatusView`].
     RoomCoolingControllerStatus(RoomCoolingControllerStatusView<'payload>),
+    /// A borrowed [`VentilationControllerStatusView`].
     VentilationControllerStatus(VentilationControllerStatusView<'payload>),
+    /// A borrowed [`LightActuatorErrorInfoView`].
     LightActuatorErrorInfo(LightActuatorErrorInfoView<'payload>),
+    /// A borrowed [`RFFilterInfoView`].
     RFFilterInfo(RFFilterInfoView<'payload>),
+    /// A borrowed [`SecurityReportView`].
     SecurityReport(SecurityReportView<'payload>),
+    /// A borrowed [`ChannelActivation8View`].
     ChannelActivation8(ChannelActivation8View<'payload>),
+    /// A borrowed [`VirtualDryContactView`].
     VirtualDryContact(VirtualDryContactView<'payload>),
+    /// A borrowed [`PhasesStatusView`].
     PhasesStatus(PhasesStatusView<'payload>),
+    /// A borrowed [`RFModeInfoView`].
     RFModeInfo(RFModeInfoView<'payload>),
+    /// A borrowed [`StatusRTSMView`].
     StatusRTSM(StatusRTSMView<'payload>),
+    /// A borrowed [`GeneralStatusView`].
     GeneralStatus(GeneralStatusView<'payload>),
+    /// A borrowed [`DeviceControlView`].
     DeviceControl(DeviceControlView<'payload>),
+    /// A borrowed [`DHWControllerStatusView`].
     DHWControllerStatus(DHWControllerStatusView<'payload>),
+    /// A borrowed [`SupportedMediaView`].
     SupportedMedia(SupportedMediaView<'payload>),
+    /// A borrowed [`ChannelActivation16View`].
     ChannelActivation16(ChannelActivation16View<'payload>),
+    /// A borrowed [`RoomHeatingCoolingControllerStatusView`].
     RoomHeatingCoolingControllerStatus(RoomHeatingCoolingControllerStatusView<'payload>),
+    /// A borrowed [`StatusHVAView`].
     StatusHVA(StatusHVAView<'payload>),
+    /// A borrowed [`StatusRTCView`].
     StatusRTC(StatusRTCView<'payload>),
+    /// A borrowed [`ForecastView`].
     Forecast(ForecastView<'payload>),
+    /// A borrowed [`Setpoints3View`].
     Setpoints3(Setpoints3View<'payload>),
+    /// A borrowed [`Setpoints4View`].
     Setpoints4(Setpoints4View<'payload>),
+    /// A borrowed [`SetpointShifts3View`].
     SetpointShifts3(SetpointShifts3View<'payload>),
+    /// A borrowed [`SetpointShifts4View`].
     SetpointShifts4(SetpointShifts4View<'payload>),
+    /// A borrowed [`CodeView`].
     Code(CodeView<'payload>),
+    /// A borrowed [`TimeView`].
     Time(TimeView<'payload>),
+    /// A borrowed [`DateView`].
     Date(DateView<'payload>),
+    /// A borrowed [`DateTimeView`].
     DateTime(DateTimeView<'payload>),
+    /// A borrowed [`SceneView`].
     Scene(SceneView<'payload>),
+    /// A borrowed [`EnumView`].
     Enum(EnumView<'payload>),
+    /// A borrowed [`RgbView`].
     Rgb(RgbView<'payload>),
+    /// A borrowed [`RgbwView`].
     Rgbw(RgbwView<'payload>),
+    /// A borrowed [`XyyView`].
     Xyy(XyyView<'payload>),
 }
 

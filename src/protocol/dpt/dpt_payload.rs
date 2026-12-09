@@ -6,6 +6,7 @@ use std::fmt::{Display, Formatter};
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum DptPayload {
+    /// A binary value.
     Bool(bool),
     /// DPT 2 value and its control bit.
     BinaryControl {
@@ -21,74 +22,143 @@ pub enum DptPayload {
         /// Encoded step size in the range 0–7.
         step_code: u8,
     },
+    /// An unsigned integer value.
     UnsignedInt(u64),
+    /// A signed integer value.
     SignedInt(i64),
+    /// A floating-point value.
     Float(f64),
+    /// A text value.
     String(String),
+    /// An owned [`super::KnxVersion`] value.
     Version(super::dpt217::KnxVersion),
+    /// An owned [`super::DoubleNibble`] value.
     DoubleNibble(super::dpt25::DoubleNibble),
+    /// An owned [`super::SceneInfo`] value.
     SceneInfo(super::dpt26::SceneInfo),
+    /// An owned [`super::CombinedInfoOnOff`] value.
     CombinedInfoOnOff(super::dpt27::CombinedInfoOnOff),
+    /// An owned [`super::ChannelActivation24`] value.
     ChannelActivation24(super::dpt30::ChannelActivation24),
+    /// An owned [`super::MBusAddress`] value.
     MBusAddress(super::dpt230::MBusAddress),
+    /// An owned [`super::PrioritisedModeControl`] value.
     PrioritisedModeControl(super::dpt236::PrioritisedModeControl),
+    /// An owned [`super::SceneConfig`] value.
     SceneConfig(super::dpt238::SceneConfig),
+    /// An owned [`super::DALIDiagnostics`] value.
     DALIDiagnostics(super::dpt238::DALIDiagnostics),
+    /// An owned [`super::DALIControlGearDiagnostic`] value.
     DALIControlGearDiagnostic(super::dpt237::DALIControlGearDiagnostic),
+    /// An owned [`super::GeographicalLocation`] value.
     GeographicalLocation(super::dpt255::GeographicalLocation),
+    /// An owned [`super::CombinedPosition`] value.
     CombinedPosition(super::dpt240::CombinedPosition),
+    /// An owned [`super::StatusSAB`] value.
     StatusSAB(super::dpt241::StatusSAB),
+    /// An owned [`super::AccessData`] value.
     AccessData(super::dpt15::AccessData),
+    /// An owned [`super::ModeNext`] value.
     ModeNext(super::dpt206::ModeNext),
+    /// An owned [`super::ScalingSpeed`] value.
     ScalingSpeed(super::dpt225::ScalingSpeed),
+    /// An owned [`super::ScalingStepTime`] value.
     ScalingStepTime(super::dpt225::ScalingStepTime),
+    /// An owned [`super::BurnerControllerStatus`] value.
     BurnerControllerStatus(super::dpt207::BurnerControllerStatus),
+    /// An owned [`super::LockingSignal`] value.
     LockingSignal(super::dpt207::LockingSignal),
+    /// An owned [`super::BoilerControllerDemand`] value.
     BoilerControllerDemand(super::dpt207::BoilerControllerDemand),
+    /// An owned [`super::ActuatorPositionDemand`] value.
     ActuatorPositionDemand(super::dpt207::ActuatorPositionDemand),
+    /// An owned [`super::ActuatorPositionStatus`] value.
     ActuatorPositionStatus(super::dpt207::ActuatorPositionStatus),
+    /// An owned [`super::LightingActuatorStatus`] value.
     LightingActuatorStatus(super::dpt207::LightingActuatorStatus),
+    /// An owned [`super::MeteringValue`] value.
     MeteringValue(super::dpt229::MeteringValue),
+    /// An owned [`super::AlarmInfo`] value.
     AlarmInfo(super::dpt219::AlarmInfo),
+    /// An owned [`super::BatteryInfo`] value.
     BatteryInfo(super::dpt246::BatteryInfo),
+    /// An owned [`super::ConverterStatus`] value.
     ConverterStatus(super::dpt244::ConverterStatus),
+    /// An owned [`super::ConverterInfoFix`] value.
     ConverterInfoFix(super::dpt248::ConverterInfoFix),
+    /// An owned [`super::ConverterInfo`] value.
     ConverterInfo(super::dpt272::ConverterInfo),
+    /// An owned [`super::ConverterTestResult`] value.
     ConverterTestResult(super::dpt245::ConverterTestResult),
+    /// An owned [`super::ConverterTestInfo`] value.
     ConverterTestInfo(super::dpt247::ConverterTestInfo),
+    /// An owned [`super::ColorTemperatureTransition`] value.
     ColorTemperatureTransition(super::dpt249::ColorTemperatureTransition),
+    /// An owned [`super::ColorTemperatureControl`] value.
     ColorTemperatureControl(super::dpt_relative_color::ColorTemperatureControl),
+    /// An owned [`super::RelativeControlRGBW`] value.
     RelativeControlRGBW(super::dpt_relative_color::RelativeControlRGBW),
+    /// An owned [`super::RelativeControlXYY`] value.
     RelativeControlXYY(super::dpt_relative_color::RelativeControlXYY),
+    /// An owned [`super::RelativeControlRGB`] value.
     RelativeControlRGB(super::dpt_relative_color::RelativeControlRGB),
+    /// An owned [`super::XYYColorTransition`] value.
     XYYColorTransition(super::dpt243::XYYColorTransition),
+    /// An owned [`super::ForcingSignal`] value.
     ForcingSignal(super::dpt_hvac_status::ForcingSignal),
+    /// An owned [`super::ForcingSignalCool`] value.
     ForcingSignalCool(super::dpt_hvac_status::ForcingSignalCool),
+    /// An owned [`super::RoomHeatingControllerStatus`] value.
     RoomHeatingControllerStatus(super::dpt_hvac_status::RoomHeatingControllerStatus),
+    /// An owned [`super::SolarDHWControllerStatus`] value.
     SolarDHWControllerStatus(super::dpt_hvac_status::SolarDHWControllerStatus),
+    /// An owned [`super::FuelTypeSet`] value.
     FuelTypeSet(super::dpt_hvac_status::FuelTypeSet),
+    /// An owned [`super::RoomCoolingControllerStatus`] value.
     RoomCoolingControllerStatus(super::dpt_hvac_status::RoomCoolingControllerStatus),
+    /// An owned [`super::VentilationControllerStatus`] value.
     VentilationControllerStatus(super::dpt_hvac_status::VentilationControllerStatus),
+    /// An owned [`super::LightActuatorErrorInfo`] value.
     LightActuatorErrorInfo(super::dpt_hvac_status::LightActuatorErrorInfo),
+    /// An owned [`super::RFFilterInfo`] value.
     RFFilterInfo(super::dpt_hvac_status::RFFilterInfo),
+    /// An owned [`super::SecurityReport`] value.
     SecurityReport(super::dpt_hvac_status::SecurityReport),
+    /// An owned [`super::ChannelActivation8`] value.
     ChannelActivation8(super::dpt_hvac_status::ChannelActivation8),
+    /// An owned [`super::VirtualDryContact`] value.
     VirtualDryContact(super::dpt_hvac_status::VirtualDryContact),
+    /// An owned [`super::PhasesStatus`] value.
     PhasesStatus(super::dpt_hvac_status::PhasesStatus),
+    /// An owned [`super::RFModeInfo`] value.
     RFModeInfo(super::dpt_hvac_status::RFModeInfo),
+    /// An owned [`super::CombinedStatusRTSM`] value.
     StatusRTSM(super::dpt_hvac_status::CombinedStatusRTSM),
+    /// An owned [`super::GeneralStatus`] value.
     GeneralStatus(super::dpt_hvac_status::GeneralStatus),
+    /// An owned [`super::DeviceControl`] value.
     DeviceControl(super::dpt_hvac_status::DeviceControl),
+    /// An owned [`super::DHWControllerStatus`] value.
     DHWControllerStatus(super::dpt_hvac_status::DHWControllerStatus),
+    /// An owned [`super::SupportedMedia`] value.
     SupportedMedia(super::dpt_hvac_status::SupportedMedia),
+    /// An owned [`super::ChannelActivation16`] value.
     ChannelActivation16(super::dpt_hvac_status::ChannelActivation16),
+    /// An owned [`super::RoomHeatingCoolingControllerStatus`] value.
     RoomHeatingCoolingControllerStatus(super::dpt_hvac_status::RoomHeatingCoolingControllerStatus),
+    /// An owned [`super::CombinedStatusHVA`] value.
     StatusHVA(super::dpt_hvac_status::CombinedStatusHVA),
+    /// An owned [`super::CombinedStatusRTC`] value.
     StatusRTC(super::dpt_hvac_status::CombinedStatusRTC),
+    /// An owned [`super::Forecast`] value.
     Forecast(super::dpt273::Forecast),
+    /// An owned [`super::RoomTemperatureSetpoints3`] value.
     Setpoints3(super::dpt_setpoints::RoomTemperatureSetpoints3),
+    /// An owned [`super::RoomTemperatureSetpoints4`] value.
     Setpoints4(super::dpt_setpoints::RoomTemperatureSetpoints4),
+    /// An owned [`super::RoomTemperatureSetpointShifts3`] value.
     SetpointShifts3(super::dpt_setpoints::RoomTemperatureSetpointShifts3),
+    /// An owned [`super::RoomTemperatureSetpointShifts4`] value.
     SetpointShifts4(super::dpt_setpoints::RoomTemperatureSetpointShifts4),
     /// DPT 10 time; `day` is 0 for unspecified or 1–7 for Monday–Sunday.
     /// Encoding requires hours 0–23 and minutes and seconds 0–59.
