@@ -151,7 +151,8 @@ fn optional_setpoint_fields_preserve_wire_markers() {
         };
         let typed = DPTRoomTemperatureSetpoints4::try_new(value).unwrap();
         assert_eq!(typed.value(), value);
-        for (bit, &field) in typed.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+        let encoded_fields = typed.as_bytes().as_chunks::<2>().0;
+        for (bit, &field) in encoded_fields.iter().enumerate() {
             assert_eq!(field == [0x7f, 0xff], fields[bit].is_none());
         }
     }
