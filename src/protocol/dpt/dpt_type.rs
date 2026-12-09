@@ -87,14 +87,18 @@ pub enum DptType {
     PercentU8 = 500_004,
     DecimalFactor = 500_005,
     Tariff = 500_006,
+    /// One-byte unsigned count (DPT 5.010).
     Value1Ucount = 500_010,
     FanStage = 500_100,
 
     // DPT 6.xxx - Signed 8-bit
+    /// Signed one-byte percentage value (DPT 6.001).
     PercentV8 = 600_001,
+    /// One-byte signed count (DPT 6.010).
     Value1Count = 600_010,
 
     // DPT 7.xxx - Unsigned 16-bit
+    /// Two-byte unsigned count (DPT 7.001).
     Value2Ucount = 700_001,
     TimePeriodMsec = 700_002,
     TimePeriod10Msec = 700_003,
@@ -102,13 +106,16 @@ pub enum DptType {
     TimePeriodSec = 700_005,
     TimePeriodMin = 700_006,
     TimePeriodHrs = 700_007,
+    /// KNX property-data-type identifier (DPT 7.010).
     PropDataType = 700_010,
     LengthMm = 700_011,
+    /// Unsigned electric current in milliamperes (DPT 7.012).
     UElCurrentmA = 700_012,
     Brightness = 700_013,
     ColorTemperature = 700_600,
 
     // DPT 8.xxx - Signed 16-bit
+    /// Two-byte signed count (DPT 8.001).
     Value2Count = 800_001,
     DeltaTimeMsec = 800_002,
     DeltaTime10Msec = 800_003,
@@ -123,14 +130,18 @@ pub enum DptType {
     // DPT 9.xxx - 2-byte float
     Temperature = 900_001,
     TemperatureDifference2Byte = 900_002,
+    /// Temperature change per hour, in kelvins per hour (DPT 9.003).
     TemperatureA = 900_003,
     Lux = 900_004,
+    /// Wind speed in metres per second (DPT 9.005).
     Wsp = 900_005,
     Pressure2Byte = 900_006,
     Humidity = 900_007,
     PartsPerMillion = 900_008,
     AirFlow = 900_009,
+    /// Time interval in seconds (DPT 9.010).
     Time1 = 900_010,
+    /// Time interval in milliseconds (DPT 9.011).
     Time2 = 900_011,
     Voltage = 900_020,
     Current = 900_021,
@@ -140,6 +151,7 @@ pub enum DptType {
     VolumeFlow = 900_025,
     RainAmount = 900_026,
     TemperatureF = 900_027,
+    /// Wind speed in kilometres per hour (DPT 9.028).
     WspKmh = 900_028,
     AbsoluteHumidity = 900_029,
     ConcentrationUGM3 = 900_030,
@@ -152,6 +164,7 @@ pub enum DptType {
     Date = 1_100_001,
 
     // DPT 12.xxx - Unsigned 32-bit
+    /// Four-byte unsigned count (DPT 12.001).
     Value4Ucount = 1_200_001,
     LongTimePeriodSec = 1_200_100,
     LongTimePeriodMin = 1_200_101,
@@ -160,6 +173,7 @@ pub enum DptType {
     VolumeM3 = 1_201_201,
 
     // DPT 13.xxx - Signed 32-bit
+    /// Four-byte signed count (DPT 13.001).
     Value4Count = 1_300_001,
     FlowRateM3H = 1_300_002,
     ActiveEnergy = 1_300_010,
@@ -271,6 +285,7 @@ pub enum DptType {
     DALIControlGearDiagnostic = 23_700_600,
     GeographicalLocation = 25_500_001,
     CombinedPosition = 24_000_800,
+    /// Combined sunblind and shutter actuator status (DPT 241.800).
     StatusSAB = 24_100_800,
     AccessData = 1_500_000,
     HVACModeNext = 20_600_100,
