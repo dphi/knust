@@ -120,6 +120,15 @@ pub struct GroupAddressRegistry {
     entries: RwLock<HashMap<RawGroupAddress, RwLock<Binding>>>,
 }
 
+impl std::fmt::Debug for GroupAddressRegistry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let entry_count = self.entries.try_read().ok().map(|entries| entries.len());
+        f.debug_struct("GroupAddressRegistry")
+            .field("entry_count", &entry_count)
+            .finish_non_exhaustive()
+    }
+}
+
 impl GroupAddressRegistry {
     #[must_use]
     pub fn new() -> Self {
