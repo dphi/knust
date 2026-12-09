@@ -7,8 +7,12 @@ use std::ops::RangeInclusive;
 /// Test schedule and execution information for a DALI converter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConverterTestInfo {
+    /// Start date and time of the preceding test execution.
     pub test_start: DateTime,
+    /// Interval between automatic tests, in hours; zero disables automatic tests.
+    /// A converter may round this value to the resolution it supports.
     pub automated_test_interval: u16,
+    /// Duration of the preceding test execution, in seconds.
     pub test_execution_time: u16,
 }
 fn bad() -> crate::error::KnxError {
@@ -79,15 +83,15 @@ impl std::str::FromStr for ConverterTestInfo {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DPTConverterTestInfo([u8; 12]);
 impl DPTConverterTestInfo {
-    ///
+    /// Encode the test schedule and execution information.
     /// # Errors
     ///
     /// Returns an error if the test start date and time fail validation.
     pub fn try_new(value: ConverterTestInfo) -> Result<Self> {
         Ok(Self(value.encode()?))
     }
+    /// Decode the stored test information.
     #[must_use]
-    ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
@@ -132,14 +136,15 @@ impl WriteValue<DPTConverterTestInfo> for ConverterTestInfo {
 #[derive(Debug, Clone, Copy)]
 pub struct ConverterTestInfoView<'payload>(pub(super) &'payload [u8]);
 impl<'payload> ConverterTestInfoView<'payload> {
+    /// Decode the borrowed test information.
     #[must_use]
-    ///
     /// # Panics
     ///
     /// Panics if the stored bytes violate the validation invariant established at construction.
     pub fn value(&self) -> ConverterTestInfo {
         ConverterTestInfo::decode(self.0).expect("validated date/time")
     }
+    /// Return the original encoded payload.
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0

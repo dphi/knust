@@ -14,14 +14,24 @@ pub struct StatusSAB {
     pub slats_position: Option<u8>,
     pub upper_end_position: bool,
     pub lower_end_position: bool,
+    /// The lower predefined position is reached, typically with the height at
+    /// 100% and the slats at less than 100%.
     pub lower_predefined_position: bool,
+    /// The target position is reached; `false` means it has not been reached.
     pub target_position_reached: bool,
+    /// A restriction prevents the target height from being reached.
     pub target_height_position_restricted: bool,
+    /// A restriction prevents the target slat position from being reached.
     pub target_slats_position_restricted: bool,
+    /// At least one wind, rain, or frost input is in alarm.
     pub weather_alarm: bool,
+    /// An input is forcing the up/down position.
     pub forced: bool,
+    /// Movement is locked.
     pub locked: bool,
+    /// The actuator setpoint is overridden locally, for example by a user interface.
     pub local_override: bool,
+    /// The actuator or its drive reports a general failure.
     pub failure: bool,
 }
 fn bad() -> crate::error::KnxError {
@@ -135,7 +145,7 @@ impl std::str::FromStr for StatusSAB {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTStatusSAB([u8; 4]);
 impl DPTStatusSAB {
-    ///
+    /// Encode the actuator status.
     /// # Errors
     ///
     /// Returns an error if a specified height or slats position exceeds 100 percent.

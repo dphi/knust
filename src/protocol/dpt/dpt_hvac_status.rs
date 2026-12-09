@@ -13,12 +13,12 @@ fn bad(number: &str) -> crate::error::KnxError {
 macro_rules! status {
     (
         $value:ident, $dpt:ident, $length:expr, $number:literal, $kind:literal,
-        $($field:ident: $bit:expr),+
+        $($(#[$field_doc:meta])* $field:ident: $bit:expr),+
     ) => {
         #[doc = concat!("Decoded flags for KNX datapoint ", $number, " (", $kind, ").")]
         #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
         pub struct $value {
-            $(pub $field: bool,)+
+            $($(#[$field_doc])* pub $field: bool,)+
         }
 
         impl $value {
@@ -131,13 +131,21 @@ status!(
     1,
     "21.100",
     "forcing_signal",
+    /// Forced heat consumption is requested; the remaining flags are valid.
     force_request:0,
+    /// A critical overheat requires the addressed consumers to use energy.
     protection:1,
+    /// A noncritical overheat allows the addressed consumers to use energy.
     oversupply:2,
+    /// Consumers active before shutdown continue with their last setpoints.
     overrun:3,
+    /// Load domestic hot water to its normal level during an overheat.
     dhw_norm:4,
+    /// Load domestic hot water to its legionella-protection level during an overheat.
     dhw_legio:5,
+    /// Load room heating to its comfort level during an overheat.
     room_h_comf:6,
+    /// Load room heating at the maximum flow temperature during an overheat.
     room_h_max:7
 );
 status!(ForcingSignalCool,DPTForceSignCool,1,"21.101","forcing_signal_cool",force_request:0);
