@@ -233,10 +233,14 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
 /// compile-time guarantee that the *shape* of value matches the bound DPT.
 /// Values can still fail runtime validation for their specific DPT.
 pub trait WriteValue<T: DptValue> {
+    /// Resolve this input to a datapoint value.
+    ///
+    /// A successful conversion does not guarantee validity for writing. Call
+    /// [`DptValue::validate`] on the result before sending it.
+    ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`] if this input doesn't resolve to
-    /// a valid `T` for `dpt`.
+    /// Returns an error if this input cannot be converted to `T` for `dpt`.
     fn resolve(self, dpt: DptType) -> Result<T>;
 }
 
