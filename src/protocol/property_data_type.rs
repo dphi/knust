@@ -1,6 +1,10 @@
 //! KNX standardized interface-object metadata.
 
 /// Property Data Type values from KNX Standardized Identifier Tables.
+///
+/// `Generic01` through `Generic20` describe fixed-size elements of 1 through
+/// 20 octets, respectively. Conversion from an unrecognized identifier with
+/// [`TryFrom<u8>`] returns the original identifier as the error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum PropertyDataType {
