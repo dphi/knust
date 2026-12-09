@@ -9,6 +9,12 @@ use std::ops::RangeInclusive;
 pub struct Temperature([u8; 2]);
 
 impl Temperature {
+    /// Encode a value in the DPT 9 wire format.
+    ///
+    /// Encoding rounds to the nearest representable value. This constructor
+    /// checks the wire range; call [`DptValue::validate`] to check the narrower
+    /// DPT 9.001 temperature range as well.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `value` is not finite or outside the DPT 9 wire range.
@@ -25,6 +31,7 @@ impl Temperature {
         Ok(temp)
     }
 
+    /// Decode the stored wire value, which may differ from the input due to rounding.
     #[must_use]
     pub fn value(&self) -> f32 {
         decode_2byte_float_from_bytes(self.0)
