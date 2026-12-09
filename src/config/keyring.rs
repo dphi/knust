@@ -839,7 +839,11 @@ impl KeyringParser {
         })
     }
 
-    /// Serialize keyring configuration to bytes.
+    /// Serialize keyring configuration as XML.
+    ///
+    /// Security keys are written as unencrypted hexadecimal values. The
+    /// original keyring signature is omitted, so the output is not a signed
+    /// ETS keyring and cannot be verified with [`Self::parse_bytes_with_password`].
     #[must_use]
     pub fn serialize(config: &KeyringConfig) -> Vec<u8> {
         use std::fmt::Write as _;

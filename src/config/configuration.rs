@@ -55,8 +55,7 @@ impl Configuration {
     /// # Errors
     ///
     /// Returns [`ConfigurationError::ParseError`] if the file extension is
-    /// unrecognized (`.knxkeys`), or the same errors as [`KeyringParser`]
-    /// for its contents.
+    /// not `.knxkeys`, or the same errors as [`KeyringParser`] for its contents.
     #[cfg(feature = "secure")]
     pub async fn from_file<P: AsRef<Path>>(path: P) -> Result<Self> {
         let path = path.as_ref();
@@ -123,10 +122,13 @@ impl Configuration {
 
     /// Serialize the configuration to bytes.
     ///
+    /// Keyring serialization writes security keys without encryption and
+    /// omits the original signature; see [`KeyringParser::serialize`].
+    ///
     /// # Errors
     ///
-    /// Returns [`ConfigurationError::ValidationError`] if `format` requires
-    /// data this configuration doesn't have (no keyring loaded).
+    /// Returns [`ConfigurationError::ValidationError`] if no keyring is loaded
+    /// or if `format` is [`ConfigFormat::Unknown`].
     #[cfg(feature = "secure")]
     pub fn to_bytes(&self, format: ConfigFormat) -> Result<Vec<u8>> {
         match format {

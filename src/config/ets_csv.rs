@@ -49,6 +49,9 @@ impl GroupAddressConfig {
 /// - DPT formats: "DPST-9-1", "DPT-9", "9.001", "9.1"
 /// - UTF-8 BOM handling
 ///
+/// If multiple valid rows have the same address, the last row wins. Fields
+/// are split on the delimiter; quoted fields containing it are not supported.
+///
 /// # Errors
 ///
 /// Returns [`ConfigurationError::ParseError`] if `data` is empty or its
