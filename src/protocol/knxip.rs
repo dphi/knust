@@ -314,6 +314,7 @@ impl Hpai {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -332,6 +333,7 @@ impl Hpai {
         data
     }
 
+    /// Return the endpoint as a socket address.
     #[must_use]
     pub fn socket_addr(&self) -> SocketAddr {
         SocketAddr::new(self.ip_addr, self.port)
@@ -440,6 +442,7 @@ impl ConnectionRequestInfo {
         .into())
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         if self.connection_type != Self::TUNNEL_CONNECTION {
@@ -536,6 +539,7 @@ impl ConnectRequest {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::new();
@@ -686,6 +690,7 @@ impl ConnectResponse {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::new();
@@ -714,6 +719,7 @@ impl ConnectResponse {
         }
     }
 
+    /// Return whether the response indicates success.
     #[must_use]
     pub fn is_success(&self) -> bool {
         self.status == Self::STATUS_OK
@@ -833,6 +839,7 @@ impl SessionRequest {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = self.control_endpoint.serialize();
@@ -876,6 +883,7 @@ impl SessionResponse {
         })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -915,6 +923,7 @@ impl SessionAuthenticate {
         Ok(Self { user_id, mac })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -952,11 +961,13 @@ impl SessionStatus {
         Ok(Self { status: data[0] })
     }
 
+    /// Serialize this structure into its KNX/IP wire representation.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         vec![self.status, 0x00]
     }
 
+    /// Return whether the response indicates success.
     #[must_use]
     pub fn is_success(&self) -> bool {
         self.status == Self::STATUS_OK

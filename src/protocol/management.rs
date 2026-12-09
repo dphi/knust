@@ -117,6 +117,7 @@ pub struct IndividualAddressSerialRead {
 }
 
 impl IndividualAddressSerialRead {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         [APCI_INDIVIDUAL_ADDRESS_SERIAL_READ.as_slice(), &self.serial].concat()
@@ -133,6 +134,7 @@ pub struct IndividualAddressSerialResponse {
 }
 
 impl IndividualAddressSerialResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         [
@@ -189,6 +191,7 @@ pub struct IndividualAddressSerialWrite {
 }
 
 impl IndividualAddressSerialWrite {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         let mut apdu = APCI_INDIVIDUAL_ADDRESS_SERIAL_WRITE.to_vec();
@@ -720,6 +723,7 @@ fn decode_user_memory(apdu: &[u8], service: u8, read: bool) -> Result<(u32, u8, 
 }
 
 impl AuthorizeRequest {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut apdu = vec![0x03, 0xD1, 0];
@@ -747,6 +751,7 @@ impl AuthorizeRequest {
 }
 
 impl AuthorizeResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![0x03, 0xD2, self.level]
@@ -770,6 +775,7 @@ impl AuthorizeResponse {
 }
 
 impl RestartMasterReset {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![0x03, 0x81, self.erase_code, self.channel_number]
@@ -796,6 +802,7 @@ impl RestartMasterReset {
 }
 
 impl RestartMasterResetResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![
