@@ -8,55 +8,105 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum PropertyDataType {
+    /// Wire identifier `0x00`.
     Control = 0x00,
+    /// Wire identifier `0x01`.
     Char = 0x01,
+    /// Wire identifier `0x02`.
     UnsignedChar = 0x02,
+    /// Wire identifier `0x03`.
     Int = 0x03,
+    /// Wire identifier `0x04`.
     UnsignedInt = 0x04,
+    /// Wire identifier `0x05`.
     KnxFloat = 0x05,
+    /// Wire identifier `0x06`.
     Date = 0x06,
+    /// Wire identifier `0x07`.
     Time = 0x07,
+    /// Wire identifier `0x08`.
     Long = 0x08,
+    /// Wire identifier `0x09`.
     UnsignedLong = 0x09,
+    /// Wire identifier `0x0a`.
     Float = 0x0a,
+    /// Wire identifier `0x0b`.
     Double = 0x0b,
+    /// Wire identifier `0x0c`.
     CharBlock = 0x0c,
+    /// Wire identifier `0x0d`.
     PollGroupSettings = 0x0d,
+    /// Wire identifier `0x0e`.
     ShortCharBlock = 0x0e,
+    /// Wire identifier `0x0f`.
     DateTime = 0x0f,
+    /// Wire identifier `0x10`.
     VariableLength = 0x10,
+    /// Fixed-size 1-octet element; wire identifier `0x11`.
     Generic01 = 0x11,
+    /// Fixed-size 2-octet element; wire identifier `0x12`.
     Generic02 = 0x12,
+    /// Fixed-size 3-octet element; wire identifier `0x13`.
     Generic03 = 0x13,
+    /// Fixed-size 4-octet element; wire identifier `0x14`.
     Generic04 = 0x14,
+    /// Fixed-size 5-octet element; wire identifier `0x15`.
     Generic05 = 0x15,
+    /// Fixed-size 6-octet element; wire identifier `0x16`.
     Generic06 = 0x16,
+    /// Fixed-size 7-octet element; wire identifier `0x17`.
     Generic07 = 0x17,
+    /// Fixed-size 8-octet element; wire identifier `0x18`.
     Generic08 = 0x18,
+    /// Fixed-size 9-octet element; wire identifier `0x19`.
     Generic09 = 0x19,
+    /// Fixed-size 10-octet element; wire identifier `0x1a`.
     Generic10 = 0x1a,
+    /// Fixed-size 11-octet element; wire identifier `0x1b`.
     Generic11 = 0x1b,
+    /// Fixed-size 12-octet element; wire identifier `0x1c`.
     Generic12 = 0x1c,
+    /// Fixed-size 13-octet element; wire identifier `0x1d`.
     Generic13 = 0x1d,
+    /// Fixed-size 14-octet element; wire identifier `0x1e`.
     Generic14 = 0x1e,
+    /// Fixed-size 15-octet element; wire identifier `0x1f`.
     Generic15 = 0x1f,
+    /// Fixed-size 16-octet element; wire identifier `0x20`.
     Generic16 = 0x20,
+    /// Fixed-size 17-octet element; wire identifier `0x21`.
     Generic17 = 0x21,
+    /// Fixed-size 18-octet element; wire identifier `0x22`.
     Generic18 = 0x22,
+    /// Fixed-size 19-octet element; wire identifier `0x23`.
     Generic19 = 0x23,
+    /// Fixed-size 20-octet element; wire identifier `0x24`.
     Generic20 = 0x24,
+    /// Wire identifier `0x25`.
     Reference = 0x25,
+    /// Wire identifier `0x2f`.
     Utf8 = 0x2f,
+    /// Wire identifier `0x30`.
     Version = 0x30,
+    /// Wire identifier `0x31`.
     AlarmInfo = 0x31,
+    /// Wire identifier `0x32`.
     BinaryInformation = 0x32,
+    /// Wire identifier `0x33`.
     Bitset8 = 0x33,
+    /// Wire identifier `0x34`.
     Bitset16 = 0x34,
+    /// Wire identifier `0x35`.
     Enum8 = 0x35,
+    /// Wire identifier `0x36`.
     Scaling = 0x36,
+    /// Wire identifier `0x3c`.
     NeVariableLength = 0x3c,
+    /// Wire identifier `0x3d`.
     NeFixedLength = 0x3d,
+    /// Wire identifier `0x3e`.
     Function = 0x3e,
+    /// Wire identifier `0x3f`.
     Escape = 0x3f,
 }
 
