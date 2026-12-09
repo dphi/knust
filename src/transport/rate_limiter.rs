@@ -108,7 +108,11 @@ impl RateLimiter {
         }
     }
 
-    /// Current token count.
+    /// Token count as of the most recent acquisition attempt.
+    ///
+    /// This does not refill the bucket, so tokens accumulated since the last
+    /// attempt are not reflected until [`Self::try_acquire`] or
+    /// [`Self::acquire`] is called.
     #[must_use]
     pub fn available_tokens(&self) -> f64 {
         self.tokens

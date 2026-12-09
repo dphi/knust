@@ -130,7 +130,10 @@ impl Ord for PriorityTelegram {
 /// Queue configuration
 #[derive(Debug, Clone)]
 pub struct QueueConfig {
-    /// Maximum number of telegrams in queue
+    /// Maximum number of telegrams in each direction's queue.
+    ///
+    /// Incoming and outgoing telegrams have separate limits, so the combined
+    /// queue length may reach twice this value.
     pub max_size: usize,
 
     /// Maximum time an outgoing telegram can wait for its first send attempt.

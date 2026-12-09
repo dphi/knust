@@ -14,7 +14,9 @@ use crate::protocol::telegram::Telegram;
 pub struct ReceiveLimitConfig {
     /// Bounded channel capacity (backpressure threshold)
     pub queue_size: usize,
-    /// Max telegrams per second for a single group address
+    /// Threshold for telegrams per one-second window for a group address.
+    /// Individual-address telegrams are not subject to this throttle. A zero
+    /// threshold still allows the first telegram after each window reset.
     pub per_address_max_per_sec: u32,
 }
 
@@ -98,6 +100,9 @@ pub struct ReceiveStats {
 
 impl ReceiveRateLimiter {
     /// Try to forward a telegram. Returns the result.
+    ///
+    /// A group-address telegram consumes its window allowance before the
+    /// bounded channel is checked, even if the channel is full or closed.
     ///
     /// # Panics
     ///

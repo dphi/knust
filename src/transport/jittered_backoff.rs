@@ -19,7 +19,11 @@ impl JitteredBackoff {
         Self { config, attempt: 0 }
     }
 
-    /// Get the next delay with jitter applied (±25% by default).
+    /// Get the next delay with ±25% jitter applied.
+    ///
+    /// The base delay is capped before jitter, so the returned delay can be
+    /// up to 25% above the configured maximum. This method advances the
+    /// attempt counter even when [`Self::is_exhausted`] is already true.
     pub fn next_delay(&mut self) -> Duration {
         use rand::RngExt;
 
