@@ -219,6 +219,7 @@ impl KnxIpHeader {
         })
     }
 
+    /// Encode the header fields as stored, without validating their consistency.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = Vec::with_capacity(Self::LENGTH);
@@ -787,6 +788,10 @@ impl KnxIpFrame {
         Ok(Self { header, body })
     }
 
+    /// Encode the stored header and body without recalculating the frame length.
+    ///
+    /// If either public field was modified, the caller must keep the header's
+    /// total length consistent with the body before serializing.
     #[must_use]
     pub fn serialize(&self) -> Vec<u8> {
         let mut data = self.header.serialize();
