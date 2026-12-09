@@ -665,6 +665,7 @@ impl MessageCode {
         }
     }
 
+    /// Return the message code used in the cEMI wire format.
     #[must_use]
     pub const fn to_u8(self) -> u8 {
         match self {

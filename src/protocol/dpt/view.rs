@@ -49,6 +49,7 @@ use super::dpt273::ForecastView;
 #[derive(Debug, Clone, Copy)]
 pub struct BoolView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> BoolView<'payload> {
+    /// Return the value encoded in the low bit.
     #[must_use]
     pub fn value(&self) -> bool {
         (self.0[0] & 0x01) != 0
@@ -85,10 +86,12 @@ impl<'payload> ControlView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct Control2View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> Control2View<'payload> {
+    /// Return the control bit.
     #[must_use]
     pub fn control(&self) -> bool {
         (self.0[0] & 0x02) != 0
     }
+    /// Return the value bit.
     #[must_use]
     pub fn value(&self) -> bool {
         (self.0[0] & 0x01) != 0
