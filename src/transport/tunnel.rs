@@ -32,7 +32,7 @@ use super::connection::{Connection, ConnectionStats, TransportState};
 use super::frame_router::FrameRouter;
 use super::frame_transport::{FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport};
 use super::heartbeat_monitor::{HeartbeatConfig, HeartbeatEvent, HeartbeatMonitor};
-use crate::error::{ProtocolError, Result, TransportError};
+use crate::error::{KnxError, ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::address::IndividualAddress;
@@ -1178,7 +1178,7 @@ impl Drop for HeartbeatHandle {
 impl Connection for Tunnel {
     async fn send(&self, frame: &[u8]) -> Result<()> {
         if !self.is_connected() {
-            let error = TransportError::ConnectionClosed.into();
+            let error: KnxError = TransportError::ConnectionClosed.into();
             if let Ok(mut stats) = self.stats.write() {
                 stats.record_send_error(&error);
             }
@@ -1189,7 +1189,7 @@ impl Connection for Tunnel {
 
     async fn recv(&self) -> Result<Vec<u8>> {
         if !self.is_connected() {
-            let error = TransportError::ConnectionClosed.into();
+            let error: KnxError = TransportError::ConnectionClosed.into();
             if let Ok(mut stats) = self.stats.write() {
                 stats.record_receive_error(&error);
             }

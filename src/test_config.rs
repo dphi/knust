@@ -67,7 +67,7 @@ impl TestConfig {
             && !gateway_str.trim().is_empty()
         {
             if let Ok(gateway_ip) = IpAddr::from_str(&gateway_str) {
-                let port = std::env::var("KNX_GATEWAY_PORT")
+                let port: u16 = std::env::var("KNX_GATEWAY_PORT")
                     .ok()
                     .and_then(|p| p.parse().ok())
                     .unwrap_or(3671);
@@ -89,7 +89,7 @@ impl TestConfig {
             && !backup_str.trim().is_empty()
             && let Ok(backup_ip) = IpAddr::from_str(&backup_str)
         {
-            let port = std::env::var("KNX_GATEWAY_PORT")
+            let port: u16 = std::env::var("KNX_GATEWAY_PORT")
                 .ok()
                 .and_then(|p| p.parse().ok())
                 .unwrap_or(3671);
