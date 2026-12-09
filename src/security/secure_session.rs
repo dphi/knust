@@ -148,6 +148,7 @@ impl SecureSession {
     }
 
     /// Get the current session state.
+    #[must_use]
     pub async fn state(&self) -> SecureSessionState {
         *self.state.read().await
     }
@@ -502,6 +503,7 @@ impl SecureSession {
     }
 
     /// Check if the session is authenticated and ready.
+    #[must_use]
     pub async fn is_authenticated(&self) -> bool {
         *self.state.read().await == SecureSessionState::Authenticated
     }

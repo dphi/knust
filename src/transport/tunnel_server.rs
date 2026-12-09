@@ -298,6 +298,7 @@ impl TunnelServer {
     }
 
     /// Number of currently-connected clients.
+    #[must_use]
     pub async fn client_count(&self) -> usize {
         self.sessions.read().await.len()
     }

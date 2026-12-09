@@ -440,18 +440,21 @@ impl TelegramQueue {
     }
 
     /// Get current queue statistics
+    #[must_use]
     pub async fn stats(&self) -> QueueStats {
         let state = self.state.lock().await;
         state.stats.clone()
     }
 
     /// Check if the queue is empty
+    #[must_use]
     pub async fn is_empty(&self) -> bool {
         let state = self.state.lock().await;
         state.outgoing.is_empty() && state.incoming.is_empty()
     }
 
     /// Get current queue size
+    #[must_use]
     pub async fn len(&self) -> usize {
         let state = self.state.lock().await;
         state.outgoing.len() + state.incoming.len()
@@ -466,6 +469,7 @@ impl TelegramQueue {
     }
 
     /// Check if the queue is closed
+    #[must_use]
     pub async fn is_closed(&self) -> bool {
         let state = self.state.lock().await;
         state.closed

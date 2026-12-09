@@ -236,6 +236,7 @@ impl MemoryMonitor {
     }
 
     /// Get current memory statistics
+    #[must_use]
     pub async fn stats(&self) -> MemoryStats {
         let current_usage = self.current_usage.load(Ordering::SeqCst);
         let peak_usage = self.peak_usage.load(Ordering::SeqCst);
@@ -304,6 +305,7 @@ impl MemoryMonitor {
     }
 
     /// Check if cleanup is needed based on time and usage
+    #[must_use]
     pub async fn should_cleanup(&self) -> bool {
         let usage_percentage = self.usage_percentage();
         let last_cleanup = *self.last_cleanup.read().await;
@@ -420,6 +422,7 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
     }
 
     /// Get pool statistics
+    #[must_use]
     pub async fn stats(&self) -> PoolStats {
         let available = self.available.read().await;
         let active = self.active.read().await;
@@ -591,6 +594,7 @@ impl PerformanceOptimizer {
     }
 
     /// Get hot path statistics
+    #[must_use]
     pub async fn hot_path_stats(&self) -> HotPathStats {
         self.hot_path_stats.read().await.clone()
     }

@@ -1841,16 +1841,19 @@ impl Knx {
     }
 
     /// Get memory usage statistics
+    #[must_use]
     pub async fn memory_stats(&self) -> crate::memory::MemoryStats {
         self.memory_monitor.stats().await
     }
 
     /// Get performance statistics
+    #[must_use]
     pub async fn performance_stats(&self) -> crate::memory::HotPathStats {
         self.performance_optimizer.hot_path_stats().await
     }
 
     /// Get telegram queue statistics
+    #[must_use]
     pub async fn telegram_queue_stats(&self) -> QueueStats {
         self.telegram_queue.stats().await
     }
@@ -1862,11 +1865,13 @@ impl Knx {
     }
 
     /// Get telegram queue size
+    #[must_use]
     pub async fn telegram_queue_size(&self) -> usize {
         self.telegram_queue.len().await
     }
 
     /// Check if telegram queue is empty
+    #[must_use]
     pub async fn telegram_queue_is_empty(&self) -> bool {
         self.telegram_queue.is_empty().await
     }
@@ -1939,18 +1944,21 @@ impl Knx {
 
     /// Get the total number of registered callbacks (for testing)
     #[cfg(test)]
+    #[must_use]
     pub async fn total_callback_count(&self) -> usize {
         self.event_handler.total_callback_count().await
     }
 
     /// Get the number of registered telegram callbacks (for testing)
     #[cfg(test)]
+    #[must_use]
     pub async fn telegram_callback_count(&self) -> usize {
         self.event_handler.telegram_callback_count().await
     }
 
     /// Get the number of registered connection callbacks (for testing)
     #[cfg(test)]
+    #[must_use]
     pub async fn connection_callback_count(&self) -> usize {
         self.event_handler.connection_callback_count().await
     }

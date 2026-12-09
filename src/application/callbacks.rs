@@ -561,16 +561,19 @@ impl EventHandler {
     }
 
     /// Get the number of registered telegram callbacks
+    #[must_use]
     pub async fn telegram_callback_count(&self) -> usize {
         self.telegram_callbacks.read().await.len()
     }
 
     /// Get the number of registered connection callbacks
+    #[must_use]
     pub async fn connection_callback_count(&self) -> usize {
         self.connection_callbacks.read().await.len()
     }
 
     /// Get the total number of registered callbacks
+    #[must_use]
     pub async fn total_callback_count(&self) -> usize {
         let telegram_count = self.telegram_callback_count().await;
         let connection_count = self.connection_callback_count().await;
