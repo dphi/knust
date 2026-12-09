@@ -400,6 +400,14 @@ pub struct AuthorizeRequest {
     pub key: u32,
 }
 
+impl std::fmt::Debug for AuthorizeRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthorizeRequest")
+            .field("key", &"[REDACTED]")
+            .finish()
+    }
+}
+
 /// `A_Authorize_Response` reporting the granted access level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthorizeResponse {
@@ -1650,6 +1658,15 @@ mod tests {
     };
 
     #[test]
+    fn authorize_request_debug_redacts_key() {
+        let request = AuthorizeRequest { key: 0x1234_5678 };
+        assert_eq!(
+            format!("{request:?}"),
+            "AuthorizeRequest { key: \"[REDACTED]\" }"
+        );
+    }
+
+    #[test]
     fn byte_conversions_decode_management_services_and_reject_invalid_data() {
         let memory = MemoryRead {
             address: 0x1234,
@@ -1664,8 +1681,9 @@ mod tests {
 
         let authorization = AuthorizeRequest { key: 0x1234_5678 };
         let authorization_bytes = authorization.encode();
-        assert!(
-            AuthorizeRequest::try_from(authorization_bytes.as_slice()).unwrap() == authorization
+        assert_eq!(
+            AuthorizeRequest::try_from(authorization_bytes.as_slice()).unwrap(),
+            authorization
         );
         assert!(AuthorizeRequest::try_from(&authorization_bytes[..2]).is_err());
 

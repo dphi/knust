@@ -10,6 +10,19 @@ mod unit_tests {
     use super::*;
 
     #[test]
+    fn security_debug_output_excludes_secret_fields() {
+        let pair = EcdhKeyPair::generate();
+        let pair_debug = format!("{pair:?}");
+        assert!(pair_debug.contains("public_key"));
+        assert!(!pair_debug.contains("private_key"));
+
+        let session = SecureSession::new(&SessionConfig::default());
+        let session_debug = format!("{session:?}");
+        assert!(!session_debug.contains("password"));
+        assert!(!session_debug.contains("session_key"));
+    }
+
+    #[test]
     fn test_byte_pad() {
         // Empty data
         assert_eq!(primitives::byte_pad(&[], 16), vec![0u8; 0]);

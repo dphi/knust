@@ -97,6 +97,15 @@ pub struct SecureSession {
     user_id: u8,
 }
 
+impl std::fmt::Debug for SecureSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SecureSession")
+            .field("session_id", &self.session_id)
+            .field("user_id", &self.user_id)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Session key wrapper with zeroization on drop.
 #[derive(Zeroize, Default)]
 #[zeroize(drop)]

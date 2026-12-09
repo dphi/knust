@@ -312,6 +312,14 @@ pub struct EcdhKeyPair {
     pub public_key: [u8; 32],
 }
 
+impl std::fmt::Debug for EcdhKeyPair {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EcdhKeyPair")
+            .field("public_key", &self.public_key)
+            .finish_non_exhaustive()
+    }
+}
+
 impl EcdhKeyPair {
     /// Generate a new random ECDH key pair.
     #[must_use]
