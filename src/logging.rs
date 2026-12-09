@@ -208,6 +208,7 @@ pub fn log_hex_dump(target: &str, description: &str, data: &[u8], max_size: usiz
 
 /// Performance timing helper
 #[derive(Debug)]
+#[must_use = "finish the timer to log the duration"]
 pub struct Timer {
     start: Instant,
     component: Component,
@@ -216,7 +217,6 @@ pub struct Timer {
 
 impl Timer {
     /// Start timing an operation
-    #[must_use]
     pub fn start(component: Component, operation: &str) -> Self {
         Self {
             start: Instant::now(),
