@@ -52,6 +52,7 @@ pub struct ComponentMemoryUsage {
 }
 
 /// Memory monitor for tracking and limiting memory usage
+#[derive(Debug)]
 pub struct MemoryMonitor {
     /// Current estimated memory usage
     current_usage: AtomicU64,
@@ -560,6 +561,7 @@ pub enum MemoryError {
 }
 
 /// Performance optimization utilities
+#[derive(Debug)]
 pub struct PerformanceOptimizer {
     /// Memory monitor
     memory_monitor: Arc<MemoryMonitor>,
