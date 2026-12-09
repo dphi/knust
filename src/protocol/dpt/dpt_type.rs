@@ -976,7 +976,7 @@ impl DptType {
                 bytes,
             ))),
             234 => {
-                super::dpt234::decode_code(bytes, self.sub() == 2)?;
+                super::dpt234::decode_code(bytes, /* uppercase */ self.sub() == 2)?;
                 Ok(DptView::Code(CodeView {
                     data: bytes,
                     uppercase: self.sub() == 2,
@@ -1173,7 +1173,7 @@ impl DptType {
                 Ok(vec![(if *step { 0x08 } else { 0 }) | (*step_code & 0x07)])
             }
             (4, DptPayload::String(value)) => {
-                Ok(super::dpt4::encode_character(value, self.sub() == 2)?.to_vec())
+                Ok(super::dpt4::encode_character(value, /* latin1 */ self.sub() == 2)?.to_vec())
             }
             (5, DptPayload::UnsignedInt(v)) => Ok(vec![*v as u8]),
             (6, DptPayload::SignedInt(v)) => Ok(vec![*v as u8]),
@@ -1393,7 +1393,7 @@ impl DptType {
                 Ok(vec![value.encode()?])
             }
             (234, DptPayload::String(value)) => {
-                Ok(super::dpt234::encode_code(value, self.sub() == 2)?.to_vec())
+                Ok(super::dpt234::encode_code(value, /* uppercase */ self.sub() == 2)?.to_vec())
             }
             (232, DptPayload::ColorRGB { r, g, b }) => Ok(vec![*r, *g, *b]),
             (242, DptPayload::ColorXYY { x, y, brightness }) => {
