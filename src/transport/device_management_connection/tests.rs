@@ -1,5 +1,18 @@
 use super::*;
+use std::sync::OnceLock;
 use tokio::time;
+
+/// Random device and user passwords shared by the test client and the mock
+/// gateway, so no password is hard-coded.
+fn test_passwords() -> &'static (String, String) {
+    static PASSWORDS: OnceLock<(String, String)> = OnceLock::new();
+    PASSWORDS.get_or_init(|| {
+        (
+            hex::encode(rand::random::<[u8; 8]>()),
+            hex::encode(rand::random::<[u8; 8]>()),
+        )
+    })
+}
 
 #[tokio::test]
 async fn udp_receive_keeps_the_full_datagram_with_a_small_future() {
@@ -643,8 +656,8 @@ async fn secure_device_management_reads_property_over_udp_and_tcp_loopback() {
 
         let config = SessionConfig {
             user_id: 2,
-            user_password: "user password".into(),
-            device_auth_password: Some("device password".into()),
+            user_password: test_passwords().1.clone(),
+            device_auth_password: Some(test_passwords().0.clone()),
             keepalive_interval: 5,
         };
         let mut session = SecureSession::new(&config);
@@ -802,11 +815,12 @@ async fn secure_device_management_reads_property_over_udp_and_tcp_loopback() {
         .await;
     }
 
-    let security = SecurityConfig::new("device password", "user password")
+    let (device_password, user_password) = test_passwords();
+    let security = SecurityConfig::new(device_password, user_password)
         .with_user_id(2)
-        .expect("SecurityConfig::new(\"device password\", \"user pa... should succeed")
+        .expect("user ID 2 is valid")
         .with_keepalive_interval(Duration::from_secs(1))
-        .expect("SecurityConfig::new(\"device password\", \"user pa... should succeed");
+        .expect("a one-second keepalive is valid");
     for tcp in [false, true] {
         let (gateway, server_task) = if tcp {
             let listener = TcpListener::bind("127.0.0.1:0")

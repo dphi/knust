@@ -621,7 +621,9 @@ fn secure_tunnel_options_reject_reserved_users_and_invalid_keepalive_intervals()
     use crate::transport::SecurityConfig;
     use std::time::Duration;
 
-    let security = SecurityConfig::new("device password", "user password");
+    let device_password = hex::encode(rand::random::<[u8; 8]>());
+    let user_password = hex::encode(rand::random::<[u8; 8]>());
+    let security = SecurityConfig::new(&device_password, &user_password);
     for id in [0, 128, 255] {
         assert!(security.clone().with_user_id(id).is_err());
     }
