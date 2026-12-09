@@ -11,10 +11,15 @@ use std::ops::RangeInclusive;
 /// new value to encode changed fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColorXYY {
+    /// Raw x chromaticity coordinate, normalized by dividing by 65535.
     pub x: u16,
+    /// Raw y chromaticity coordinate, normalized by dividing by 65535.
     pub y: u16,
+    /// Raw brightness byte.
     pub brightness: u8,
+    /// Whether the x and y coordinates are valid.
     pub color_valid: bool,
+    /// Whether the brightness component is valid.
     pub brightness_valid: bool,
     data: [u8; 6],
 }

@@ -11,13 +11,21 @@ use std::ops::RangeInclusive;
 /// new value to encode changed fields.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ColorRGBW {
+    /// Red channel value.
     pub red: u8,
+    /// Green channel value.
     pub green: u8,
+    /// Blue channel value.
     pub blue: u8,
+    /// White channel value.
     pub white: u8,
+    /// Whether the red channel is valid.
     pub red_valid: bool,
+    /// Whether the green channel is valid.
     pub green_valid: bool,
+    /// Whether the blue channel is valid.
     pub blue_valid: bool,
+    /// Whether the white channel is valid.
     pub white_valid: bool,
     data: [u8; 6],
 }
@@ -25,9 +33,13 @@ pub struct ColorRGBW {
 /// Validity flags for the channels of a DPT 251.600 RGBW value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct ColorRGBWValidity {
+    /// Whether the red channel is valid.
     pub red: bool,
+    /// Whether the green channel is valid.
     pub green: bool,
+    /// Whether the blue channel is valid.
     pub blue: bool,
+    /// Whether the white channel is valid.
     pub white: bool,
 }
 
