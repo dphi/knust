@@ -10,6 +10,7 @@ use tokio::net::UdpSocket;
 use tokio::time;
 
 /// Gateway discovery scanner
+#[derive(Debug)]
 pub struct GatewayScanner {
     socket: UdpSocket,
 }

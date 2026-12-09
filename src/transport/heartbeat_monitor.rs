@@ -45,6 +45,7 @@ pub struct HeartbeatEvent {
 }
 
 /// Heartbeat monitor state for a single tunnel connection.
+#[derive(Debug)]
 pub struct HeartbeatMonitor {
     config: HeartbeatConfig,
     channel_id: u8,

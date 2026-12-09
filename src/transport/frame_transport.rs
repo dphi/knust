@@ -68,6 +68,7 @@ pub(crate) fn try_extract_frame(buf: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
 }
 
 /// A connected frame transport and the local socket address it uses.
+#[derive(Debug)]
 #[non_exhaustive]
 pub struct ConnectedFrameTransport<T> {
     /// Connected transport.
@@ -77,6 +78,7 @@ pub struct ConnectedFrameTransport<T> {
 }
 
 /// UDP frame transport over a socket connected to the gateway.
+#[derive(Debug)]
 pub struct UdpFrameTransport {
     socket: std::sync::Arc<UdpSocket>,
 }
