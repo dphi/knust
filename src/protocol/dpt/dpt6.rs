@@ -11,6 +11,7 @@ pub struct PercentV8 {
 }
 
 impl PercentV8 {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i8) -> Self {
         Self {
@@ -76,6 +77,7 @@ pub struct Value1Count {
 }
 
 impl Value1Count {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i8) -> Self {
         Self {

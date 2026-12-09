@@ -80,6 +80,7 @@ macro_rules! status {
         pub struct $dpt([u8; $length]);
 
         impl $dpt {
+            /// Create a datapoint from its value.
             #[must_use]
             pub fn new(value: $value) -> Self {
                 Self(value.encode())

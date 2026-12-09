@@ -74,6 +74,7 @@ impl std::str::FromStr for CombinedInfoOnOff {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTCombinedInfoOnOff([u8; 4]);
 impl DPTCombinedInfoOnOff {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: CombinedInfoOnOff) -> Self {
         Self(value.encode())

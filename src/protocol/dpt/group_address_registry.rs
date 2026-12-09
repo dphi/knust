@@ -131,6 +131,7 @@ impl Debug for GroupAddressRegistry {
 }
 
 impl GroupAddressRegistry {
+    /// Create an empty group address registry.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

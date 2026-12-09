@@ -11,6 +11,7 @@ pub struct Value4ByteSigned {
 }
 
 impl Value4ByteSigned {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i32) -> Self {
         Self {
@@ -77,6 +78,7 @@ pub struct ActiveEnergy {
 }
 
 impl ActiveEnergy {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i32) -> Self {
         Self {

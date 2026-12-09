@@ -18,6 +18,7 @@ pub struct ColorRGB {
 }
 
 impl ColorRGB {
+    /// Create a color from its red, green, and blue channels.
     #[must_use]
     pub fn new(red: u8, green: u8, blue: u8) -> Self {
         Self {

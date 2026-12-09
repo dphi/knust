@@ -11,6 +11,7 @@ pub struct Value4ByteUnsigned {
 }
 
 impl Value4ByteUnsigned {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: u32) -> Self {
         Self {

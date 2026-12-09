@@ -98,6 +98,7 @@ impl TryFrom<u8> for ErrorClassSystem {
 pub struct DPTErrorClassSystem([u8; 1]);
 
 impl DPTErrorClassSystem {
+    /// Create a datapoint from its value.
     #[must_use]
     pub const fn new(value: ErrorClassSystem) -> Self {
         Self([value as u8])
@@ -350,6 +351,7 @@ pub struct HVACStatus {
 pub struct DPTHVACStatus([u8; 1]);
 
 impl DPTHVACStatus {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: HVACStatus) -> Self {
         let mode_bit = match value.mode.value() {

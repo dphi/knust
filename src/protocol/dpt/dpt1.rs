@@ -9,6 +9,7 @@ use std::ops::RangeInclusive;
 pub struct Switch([u8; 1]);
 
 impl Switch {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: bool) -> Self {
         Self([u8::from(value)])

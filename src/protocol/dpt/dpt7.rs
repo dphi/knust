@@ -11,6 +11,7 @@ pub struct Value2ByteUnsigned {
 }
 
 impl Value2ByteUnsigned {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: u16) -> Self {
         Self {
@@ -77,6 +78,7 @@ pub struct Brightness {
 }
 
 impl Brightness {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: u16) -> Self {
         Self {

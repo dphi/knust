@@ -61,6 +61,7 @@ impl std::str::FromStr for ChannelActivation24 {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTChannelActivation24([u8; 3]);
 impl DPTChannelActivation24 {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: ChannelActivation24) -> Self {
         Self(value.encode())

@@ -11,6 +11,7 @@ pub struct Value2ByteSigned {
 }
 
 impl Value2ByteSigned {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i16) -> Self {
         Self {

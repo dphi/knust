@@ -12,6 +12,7 @@ pub struct ActiveEnergy8Byte {
 }
 
 impl ActiveEnergy8Byte {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: i64) -> Self {
         Self {

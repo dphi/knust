@@ -69,6 +69,7 @@ impl std::str::FromStr for MBusAddress {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DPTMBusAddress([u8; 8]);
 impl DPTMBusAddress {
+    /// Create a datapoint from its value.
     #[must_use]
     pub fn new(value: MBusAddress) -> Self {
         Self(value.encode())

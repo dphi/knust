@@ -27,6 +27,7 @@ pub struct BinaryControlValue {
 pub struct BinaryControl([u8; 1]);
 
 impl BinaryControl {
+    /// Create a datapoint from its control bit and value.
     #[must_use]
     pub fn new(control: ControlBit, value: bool) -> Self {
         let control = matches!(control, ControlBit::Active);
