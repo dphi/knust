@@ -129,6 +129,9 @@ impl SecureSession {
     }
 
     /// Initialize the session and generate ECDH key pair.
+    ///
+    /// Discards any previous session key and ID and resets both sequence
+    /// counters. A new handshake must establish a key before frames can be used.
     pub async fn initialize(&mut self) -> Vec<u8> {
         // A new handshake must not reuse the previous key with reset counters.
         *self.session_key.write().await = SessionKey::default();
@@ -158,6 +161,8 @@ impl SecureSession {
     /// Process session response from gateway and complete handshake.
     ///
     /// Returns the MAC for `SessionAuthenticate` message.
+    /// If no device authentication password is configured, the server's MAC
+    /// is not checked and the gateway's identity is not authenticated here.
     ///
     /// # Errors
     ///
@@ -397,6 +402,8 @@ impl SecureSession {
     ///
     /// Once the session key is available, this reserves a sequence number even
     /// if wrapping the frame later fails.
+    /// The method checks for an established key, not an authenticated session;
+    /// callers must check authentication before sending application data.
     ///
     /// # Errors
     ///
@@ -426,6 +433,8 @@ impl SecureSession {
     ///
     /// Accepted sequence numbers advance the replay counter; repeated or older
     /// frames are rejected.
+    /// The method checks for an established key, not an authenticated session;
+    /// callers must check authentication before accepting application data.
     ///
     /// # Errors
     ///

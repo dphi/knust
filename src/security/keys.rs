@@ -18,6 +18,9 @@ pub struct SecurityKey {
 
 impl SecurityKey {
     /// Create a new security key from raw bytes.
+    ///
+    /// This does not validate the length. Operations that require a specific
+    /// key size validate it when the key is used.
     #[must_use]
     pub fn new(key: Vec<u8>) -> Self {
         Self { key }
@@ -88,6 +91,8 @@ pub struct SecurityCredentials {
 
 impl SecurityCredentials {
     /// Create credentials with no optional device or backbone key.
+    ///
+    /// The user ID and key length are stored without validation.
     ///
     /// ```
     /// use knust::security::{SecurityCredentials, SecurityKey};
@@ -165,6 +170,10 @@ impl KeyRing {
     }
 
     /// Set the last valid sequence number for a configured Data Secure sender.
+    ///
+    /// This replaces any previous value, including with a smaller one. Callers
+    /// restoring replay state should preserve the last accepted sequence across
+    /// restarts; lowering it can allow old telegrams to be accepted again.
     pub fn set_sequence_number(&mut self, address: IndividualAddress, seq: u64) {
         self.sequence_numbers.insert(address, seq);
     }

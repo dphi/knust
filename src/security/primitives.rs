@@ -167,6 +167,8 @@ pub struct CtrOutput {
 /// Decrypt data using AES-CTR mode.
 ///
 /// The MAC is decrypted first with counter 0.
+/// This only decrypts the MAC; the caller must verify it separately before
+/// trusting the payload.
 ///
 /// # Errors
 ///
