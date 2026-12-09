@@ -582,62 +582,108 @@ impl Knx {
                     // Check for control events
                     Some(message) = control_rx.recv() => {
                         let connection = message.connection;
-                        let is_current = connection_arc.borrow().as_ref()
+                        let is_current = connection_arc
+                            .borrow()
+                            .as_ref()
                             .is_some_and(|current| Arc::ptr_eq(current, &connection));
-                        if !is_current { continue; }
+                        if !is_current {
+                            continue;
+                        }
                         match message.event {
                             ConnectionControlEvent::SendDisconnectResponse { channel_id } => {
-                                log_application!(LogLevel::Debug, "Sending DisconnectResponse for channel {}", channel_id);
+                                log_application!(
+                                    LogLevel::Debug,
+                                    "Sending DisconnectResponse for channel {}",
+                                    channel_id
+                                );
 
                                 // Create and send DisconnectResponse
-                                let response = DisconnectResponse::new(channel_id, DisconnectResponse::STATUS_OK);
+                                let response = DisconnectResponse::new(
+                                    channel_id,
+                                    DisconnectResponse::STATUS_OK,
+                                );
                                 let response_body = response.serialize();
-                                let response_frame = KnxIpFrame::new(ServiceType::DisconnectResponse, response_body);
+                                let response_frame = KnxIpFrame::new(
+                                    ServiceType::DisconnectResponse,
+                                    response_body,
+                                );
                                 let response_data = response_frame.serialize();
 
                                 if let Err(e) = connection.send(&response_data).await {
-                                    log_application!(LogLevel::Warn, "Failed to send DisconnectResponse: {}", e);
+                                    log_application!(
+                                        LogLevel::Warn,
+                                        "Failed to send DisconnectResponse: {}",
+                                        e
+                                    );
                                 } else {
-                                    log_application!(LogLevel::Info, "DisconnectResponse sent for channel {}", channel_id);
+                                    log_application!(
+                                        LogLevel::Info,
+                                        "DisconnectResponse sent for channel {}",
+                                        channel_id
+                                    );
                                 }
-
-
                             }
                             ConnectionControlEvent::TunnelLost { channel_id, reason } => {
                                 let generation = {
-                                    let mut lifecycle = lifecycle.lock().expect("connection lifecycle lock poisoned");
+                                    let mut lifecycle = lifecycle
+                                        .lock()
+                                        .expect("connection lifecycle lock poisoned");
                                     let removed = connection_arc.send_if_modified(|active| {
-                                        if active.as_ref().is_some_and(|current| Arc::ptr_eq(current, &connection)) {
+                                        if active
+                                            .as_ref()
+                                            .is_some_and(|current| Arc::ptr_eq(current, &connection))
+                                        {
                                             *active = None;
                                             true
-                                        } else { false }
+                                        } else {
+                                            false
+                                        }
                                     });
-                                    if !removed { continue; }
+                                    if !removed {
+                                        continue;
+                                    }
                                     lifecycle.state = ConnectionState::Disconnected;
                                     lifecycle.generation
                                 };
-                                log_application!(LogLevel::Warn, "Tunnel lost for channel {}: {}", channel_id, reason);
+                                log_application!(
+                                    LogLevel::Warn,
+                                    "Tunnel lost for channel {}: {}",
+                                    channel_id,
+                                    reason
+                                );
 
                                 // Notify callbacks
-                                event_handler.notify_connection_state_changed(
-                                    ConnectionState::Disconnected
-                                ).await;
+                                event_handler
+                                    .notify_connection_state_changed(ConnectionState::Disconnected)
+                                    .await;
 
                                 if let Err(e) = connection.close().await {
-                                    log_application!(LogLevel::Warn, "Failed to close connection: {}", e);
+                                    log_application!(
+                                        LogLevel::Warn,
+                                        "Failed to close connection: {}",
+                                        e
+                                    );
                                 }
 
-                                let current = lifecycle.lock().expect("connection lifecycle lock poisoned");
+                                let current = lifecycle
+                                    .lock()
+                                    .expect("connection lifecycle lock poisoned");
                                 if auto_reconnect
                                     && current.generation == generation
                                     && !shutdown_flag.load(Ordering::SeqCst)
                                     && connection_arc.borrow().is_none()
                                 {
-                                    log_application!(LogLevel::Info, "Auto-reconnect enabled, starting reconnection task");
+                                    log_application!(
+                                        LogLevel::Info,
+                                        "Auto-reconnect enabled, starting reconnection task"
+                                    );
 
                                     // Check if reconnection is already in progress
                                     if reconnect_task.is_running() {
-                                        log_application!(LogLevel::Debug, "Reconnection already in progress");
+                                        log_application!(
+                                            LogLevel::Debug,
+                                            "Reconnection already in progress"
+                                        );
                                     } else {
                                         // Start reconnection task (following Python pattern)
                                         let reconnect_handle = Self::start_reconnection_task(
@@ -650,10 +696,16 @@ impl Knx {
                                         );
 
                                         reconnect_task.replace(reconnect_handle);
-                                        log_application!(LogLevel::Debug, "Reconnection task started");
+                                        log_application!(
+                                            LogLevel::Debug,
+                                            "Reconnection task started"
+                                        );
                                     }
                                 } else {
-                                    log_application!(LogLevel::Warn, "Auto-reconnect disabled, tunnel connection closed");
+                                    log_application!(
+                                        LogLevel::Warn,
+                                        "Auto-reconnect disabled, tunnel connection closed"
+                                    );
                                 }
                             }
                         }
@@ -661,7 +713,10 @@ impl Knx {
                     // Check shutdown flag periodically
                     () = tokio::time::sleep(Duration::from_millis(100)) => {
                         if shutdown_flag.load(Ordering::SeqCst) {
-                            log_application!(LogLevel::Info, "Shutdown flag set, stopping connection control task");
+                            log_application!(
+                                LogLevel::Info,
+                                "Shutdown flag set, stopping connection control task"
+                            );
                             break;
                         }
                     }
@@ -1168,10 +1223,19 @@ impl Knx {
                                 if let Some(tunnel) = connection.as_any().downcast_ref::<Tunnel>()
                                     && let Ok(frame) = KnxIpFrame::parse(&frame_data)
                                     && tunnel.router().dispatch(frame).is_none()
-                                { continue; }
+                                {
+                                    continue;
+                                }
                                 let frame_size = frame_data.len() as u64;
-                                if let Err(error) = memory_monitor.allocate(Component::Protocol, frame_size).await {
-                                    log_application!(LogLevel::Warn, "Receive allocation failed: {}", error);
+                                if let Err(error) = memory_monitor
+                                    .allocate(Component::Protocol, frame_size)
+                                    .await
+                                {
+                                    log_application!(
+                                        LogLevel::Warn,
+                                        "Receive allocation failed: {}",
+                                        error
+                                    );
                                     continue;
                                 }
                                 let timer = Instant::now();
@@ -1181,16 +1245,25 @@ impl Knx {
                                     Some(&pending_cemi_confirmation),
                                     #[cfg(feature = "secure")] &data_secure_keyring,
                                 ).await {
-                                    log_application!(LogLevel::Warn, "Failed to handle incoming frame: {}", error);
+                                    log_application!(
+                                        LogLevel::Warn,
+                                        "Failed to handle incoming frame: {}",
+                                        error
+                                    );
                                 }
                                 memory_monitor.deallocate(Component::Protocol, frame_size).await;
-                                performance_optimizer.record_hot_path("frame_handle", timer.elapsed()).await;
-                                performance_optimizer.record_hot_path("telegram_recv", timer.elapsed()).await;
+                                performance_optimizer
+                                    .record_hot_path("frame_handle", timer.elapsed())
+                                    .await;
+                                performance_optimizer
+                                    .record_hot_path("telegram_recv", timer.elapsed())
+                                    .await;
                             }
                             Err(error) => {
                                 let _ = control_tx.send(ConnectionControlMessage {
                                     event: ConnectionControlEvent::TunnelLost {
-                                        channel_id: channel_id.unwrap_or(0), reason: error.to_string(),
+                                        channel_id: channel_id.unwrap_or(0),
+                                        reason: error.to_string(),
                                     },
                                     connection: connection.clone(),
                                 }).await;

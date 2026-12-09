@@ -249,7 +249,11 @@ impl Timer {
 #[macro_export]
 macro_rules! log_transport {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Transport, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Transport,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -257,7 +261,11 @@ macro_rules! log_transport {
 #[macro_export]
 macro_rules! log_protocol {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Protocol, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Protocol,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -265,7 +273,11 @@ macro_rules! log_protocol {
 #[macro_export]
 macro_rules! log_device {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Device, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Device,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -273,7 +285,11 @@ macro_rules! log_device {
 #[macro_export]
 macro_rules! log_security {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Security, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Security,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -281,7 +297,11 @@ macro_rules! log_security {
 #[macro_export]
 macro_rules! log_config {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Configuration, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Configuration,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -289,7 +309,11 @@ macro_rules! log_config {
 #[macro_export]
 macro_rules! log_discovery {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Discovery, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Discovery,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -297,7 +321,11 @@ macro_rules! log_discovery {
 #[macro_export]
 macro_rules! log_application {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Application, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Application,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -305,7 +333,11 @@ macro_rules! log_application {
 #[macro_export]
 macro_rules! log_queue {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Queue, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Queue,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 

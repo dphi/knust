@@ -1006,7 +1006,9 @@ mod tests {
 
                 // Create telegram
                 let source = IndividualAddress::from_raw(source_raw);
-                let destination = Address::Group(RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap());
+                let destination = Address::Group(
+                    RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap()
+                );
                 let direction = if is_outgoing { Direction::Outgoing } else { Direction::Incoming };
 
                 let telegram = Telegram {
@@ -1017,7 +1019,7 @@ mod tests {
                     direction,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1043,7 +1045,11 @@ mod tests {
                             counter_clone.fetch_add(1, Ordering::SeqCst);
                         },
                         filter,
-                        if *include_outgoing { OutgoingTelegrams::Include } else { OutgoingTelegrams::Exclude }
+                        if *include_outgoing {
+                            OutgoingTelegrams::Include
+                        } else {
+                            OutgoingTelegrams::Exclude
+                        }
                     ).await;
                 }
 
@@ -1068,7 +1074,12 @@ mod tests {
                     };
 
                     if should_invoke {
-                        prop_assert_eq!(count, 1, "Callback {} should have been invoked exactly once", i);
+                        prop_assert_eq!(
+                            count,
+                            1,
+                            "Callback {} should have been invoked exactly once",
+                            i
+                        );
                     } else {
                         prop_assert_eq!(count, 0, "Callback {} should not have been invoked", i);
                     }
@@ -1108,7 +1119,9 @@ mod tests {
 
                 // Create telegram
                 let source = IndividualAddress::from_raw(source_raw);
-                let telegram_addr = RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap();
+                let telegram_addr = RawGroupAddress::from_parts(
+                    dest_main, dest_middle, dest_sub
+                ).unwrap();
                 let destination = Address::Group(telegram_addr);
 
                 let telegram = Telegram {
@@ -1119,7 +1132,7 @@ mod tests {
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1131,7 +1144,9 @@ mod tests {
                     let counter = Arc::new(AtomicUsize::new(0));
                     callback_counters.push(counter.clone());
 
-                    let filter_addr = RawGroupAddress::from_parts(*filter_main, *filter_middle, *filter_sub).unwrap();
+                    let filter_addr = RawGroupAddress::from_parts(
+                        *filter_main, *filter_middle, *filter_sub
+                    ).unwrap();
                     let filter = TelegramFilter::GroupAddresses(vec![filter_addr]);
 
                     // Determine if this filter should match the telegram
@@ -1168,14 +1183,28 @@ mod tests {
                     let count = counter.load(Ordering::SeqCst);
 
                     if *expected {
-                        prop_assert_eq!(count, 1, "Callback {} with matching filter should have been invoked", i);
+                        prop_assert_eq!(
+                            count,
+                            1,
+                            "Callback {} with matching filter should have been invoked",
+                            i
+                        );
                     } else {
-                        prop_assert_eq!(count, 0, "Callback {} with non-matching filter should not have been invoked", i);
+                        prop_assert_eq!(
+                            count,
+                            0,
+                            "Callback {} with non-matching filter should not have been invoked",
+                            i
+                        );
                     }
                 }
 
                 // The "All" filter callback should always be invoked
-                prop_assert_eq!(all_counter.load(Ordering::SeqCst), 1, "Callback with All filter should always be invoked");
+                prop_assert_eq!(
+                    all_counter.load(Ordering::SeqCst),
+                    1,
+                    "Callback with All filter should always be invoked"
+                );
 
                 Ok(())
             });
@@ -1210,7 +1239,9 @@ mod tests {
 
                 // Create telegram
                 let source = IndividualAddress::from_raw(source_raw);
-                let destination = Address::Group(RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap());
+                let destination = Address::Group(
+                    RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap()
+                );
 
                 let telegram = Telegram {
                     source,
@@ -1220,7 +1251,7 @@ mod tests {
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1244,11 +1275,21 @@ mod tests {
 
                 // Verify execution order
                 let order = execution_order.read().await;
-                prop_assert_eq!(order.len(), callback_count, "All callbacks should have been executed");
+                prop_assert_eq!(
+                    order.len(),
+                    callback_count,
+                    "All callbacks should have been executed"
+                );
 
                 // Check that callbacks were executed in registration order
                 for (i, &executed_index) in order.iter().enumerate() {
-                    prop_assert_eq!(executed_index, i, "Callback {} should have been executed in position {}", executed_index, i);
+                    prop_assert_eq!(
+                        executed_index,
+                        i,
+                        "Callback {} should have been executed in position {}",
+                        executed_index,
+                        i
+                    );
                 }
 
                 Ok(())
@@ -1285,7 +1326,9 @@ mod tests {
 
                 // Create telegram
                 let source = IndividualAddress::from_raw(source_raw);
-                let destination = Address::Group(RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap());
+                let destination = Address::Group(
+                    RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap()
+                );
 
                 let telegram = Telegram {
                     source,
@@ -1295,7 +1338,7 @@ mod tests {
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1325,7 +1368,11 @@ mod tests {
                 // Verify that all fast callbacks were executed
                 let fast_callback_count = callback_count - 1; // All except the slow one
                 let success_calls = success_counter.load(Ordering::SeqCst);
-                prop_assert_eq!(success_calls, fast_callback_count, "All fast callbacks should have been executed");
+                prop_assert_eq!(
+                    success_calls,
+                    fast_callback_count,
+                    "All fast callbacks should have been executed"
+                );
 
                 // Verify the slow callback was attempted (it increments before sleeping)
                 let slow_calls = slow_callback_counter.load(Ordering::SeqCst);
@@ -1478,11 +1525,16 @@ mod tests {
 
                 // Verify initial callback counts
                 prop_assert_eq!(handler.telegram_callback_count().await, telegram_callback_count);
-                prop_assert_eq!(handler.connection_callback_count().await, connection_callback_count);
+                prop_assert_eq!(
+                    handler.connection_callback_count().await,
+                    connection_callback_count
+                );
 
                 // Create test data
                 let source = IndividualAddress::from_raw(source_raw);
-                let destination = Address::Group(RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap());
+                let destination = Address::Group(
+                    RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap()
+                );
                 let telegram = Telegram {
                     source,
                     destination,
@@ -1491,7 +1543,7 @@ mod tests {
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1502,13 +1554,23 @@ mod tests {
                 // Verify all callbacks were invoked
                 let telegram_counters_read = telegram_counters.read().await;
                 for (i, counter) in telegram_counters_read.iter().enumerate() {
-                    prop_assert_eq!(counter.load(Ordering::SeqCst), 1, "Telegram callback {} should have been invoked", i);
+                    prop_assert_eq!(
+                        counter.load(Ordering::SeqCst),
+                        1,
+                        "Telegram callback {} should have been invoked",
+                        i
+                    );
                 }
                 drop(telegram_counters_read);
 
                 let connection_counters_read = connection_counters.read().await;
                 for (i, counter) in connection_counters_read.iter().enumerate() {
-                    prop_assert_eq!(counter.load(Ordering::SeqCst), 1, "Connection callback {} should have been invoked", i);
+                    prop_assert_eq!(
+                        counter.load(Ordering::SeqCst),
+                        1,
+                        "Connection callback {} should have been invoked",
+                        i
+                    );
                 }
                 drop(connection_counters_read);
 
@@ -1517,18 +1579,40 @@ mod tests {
                 let connection_unregister_count = std::cmp::max(1, connection_callback_count / 2);
 
                 // Unregister telegram callbacks
-                for (i, &handle) in telegram_handles.iter().enumerate().take(telegram_unregister_count) {
-                    prop_assert!(handler.unregister_telegram_callback(handle).await, "Should successfully unregister telegram callback {}", i);
+                for (i, &handle) in telegram_handles
+                    .iter()
+                    .enumerate()
+                    .take(telegram_unregister_count)
+                {
+                    prop_assert!(
+                        handler.unregister_telegram_callback(handle).await,
+                        "Should successfully unregister telegram callback {}",
+                        i
+                    );
                 }
 
                 // Unregister connection callbacks
-                for (i, &handle) in connection_handles.iter().enumerate().take(connection_unregister_count) {
-                    prop_assert!(handler.unregister_connection_callback(handle).await, "Should successfully unregister connection callback {}", i);
+                for (i, &handle) in connection_handles
+                    .iter()
+                    .enumerate()
+                    .take(connection_unregister_count)
+                {
+                    prop_assert!(
+                        handler.unregister_connection_callback(handle).await,
+                        "Should successfully unregister connection callback {}",
+                        i
+                    );
                 }
 
                 // Verify callback counts decreased
-                prop_assert_eq!(handler.telegram_callback_count().await, telegram_callback_count - telegram_unregister_count);
-                prop_assert_eq!(handler.connection_callback_count().await, connection_callback_count - connection_unregister_count);
+                prop_assert_eq!(
+                    handler.telegram_callback_count().await,
+                    telegram_callback_count - telegram_unregister_count
+                );
+                prop_assert_eq!(
+                    handler.connection_callback_count().await,
+                    connection_callback_count - connection_unregister_count
+                );
 
                 // Trigger events again - only remaining callbacks should be invoked
                 handler.notify_telegram_received(&telegram).await;
@@ -1658,19 +1742,23 @@ mod tests {
 
                         let telegram = Telegram {
                             source: IndividualAddress::from_raw(0x1234),
-                            destination: Address::Group(RawGroupAddress::new(MainGroup::new(0), MiddleGroup::new(1), 1)),
+                            destination: Address::Group(RawGroupAddress::new(
+                                MainGroup::new(0), MiddleGroup::new(1), 1
+                            )),
                             payload: vec![0x01],
                             priority: crate::protocol::telegram::Priority::Normal,
                             direction: Direction::Incoming,
                             telegram_type: TelegramType::GroupValueWrite,
                             compact_payload: true,
-            tpci: 0,
+                            tpci: 0,
                             timestamp: std::time::SystemTime::now(),
                         };
 
                         // Trigger all notification types concurrently
                         let telegram_notify = handler_clone.notify_telegram_received(&telegram);
-                        let connection_notify = handler_clone.notify_connection_state_changed(crate::application::callbacks::ConnectionState::Connected);
+                        let connection_notify = handler_clone.notify_connection_state_changed(
+                            crate::application::callbacks::ConnectionState::Connected
+                        );
 
                         // Wait for all notifications to complete
                         tokio::join!(telegram_notify, connection_notify);
@@ -1868,13 +1956,15 @@ mod tests {
                 // Create test telegram
                 let telegram = Telegram {
                     source: IndividualAddress::from_raw(0x1234),
-                    destination: Address::Group(RawGroupAddress::new(MainGroup::new(0), MiddleGroup::new(1), 1)),
+                    destination: Address::Group(RawGroupAddress::new(
+                        MainGroup::new(0), MiddleGroup::new(1), 1
+                    )),
                     payload: vec![0x01],
                     priority: crate::protocol::telegram::Priority::Normal,
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
@@ -1928,14 +2018,27 @@ mod tests {
                     let invalid_handle = CallbackHandle::new(invalid_id);
 
                     // These should all return false but not panic
-                    let telegram_result = handler.unregister_telegram_callback(invalid_handle).await;
-                    let connection_result = handler.unregister_connection_callback(invalid_handle).await;
+                    let telegram_result = handler
+                        .unregister_telegram_callback(invalid_handle)
+                        .await;
+                    let connection_result = handler
+                        .unregister_connection_callback(invalid_handle)
+                        .await;
                     let unified_result = handler.unregister_callback(invalid_handle).await;
 
                     // All should return false for invalid handles
-                    prop_assert!(!telegram_result, "Unregistering invalid telegram handle should return false");
-                    prop_assert!(!connection_result, "Unregistering invalid connection handle should return false");
-                    prop_assert!(!unified_result, "Unregistering invalid handle with unified method should return false");
+                    prop_assert!(
+                        !telegram_result,
+                        "Unregistering invalid telegram handle should return false"
+                    );
+                    prop_assert!(
+                        !connection_result,
+                        "Unregistering invalid connection handle should return false"
+                    );
+                    prop_assert!(
+                        !unified_result,
+                        "Unregistering invalid handle with unified method should return false"
+                    );
                 }
 
                 // Verify that valid callbacks are still registered and unaffected
@@ -2025,7 +2128,9 @@ mod tests {
 
                 // Create test data
                 let source = IndividualAddress::from_raw(source_raw);
-                let destination = Address::Group(RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap());
+                let destination = Address::Group(
+                    RawGroupAddress::from_parts(dest_main, dest_middle, dest_sub).unwrap()
+                );
                 let telegram = Telegram {
                     source,
                     destination,
@@ -2034,13 +2139,15 @@ mod tests {
                     direction: Direction::Incoming,
                     telegram_type: TelegramType::GroupValueWrite,
                     compact_payload: true,
-            tpci: 0,
+                    tpci: 0,
                     timestamp: std::time::SystemTime::now(),
                 };
 
                 // Test that callbacks function correctly
                 knx.test_notify_telegram_received(&telegram).await;
-                knx.test_notify_connection_state_changed(crate::application::callbacks::ConnectionState::Connected).await;
+                knx.test_notify_connection_state_changed(
+                    crate::application::callbacks::ConnectionState::Connected
+                ).await;
 
                 // Verify all callbacks were executed
                 let telegram_counters_read = telegram_counters.read().await;
@@ -2065,7 +2172,9 @@ mod tests {
 
                 // Test that after clearing, callbacks are not executed
                 knx.test_notify_telegram_received(&telegram).await;
-                knx.test_notify_connection_state_changed(crate::application::callbacks::ConnectionState::Disconnected).await;
+                knx.test_notify_connection_state_changed(
+                    crate::application::callbacks::ConnectionState::Disconnected
+                ).await;
 
                 // Verify no callbacks were executed after clearing
                 let telegram_counters_read = telegram_counters.read().await;
@@ -2146,7 +2255,10 @@ mod tests {
                 }
 
                 // Verify that we got an error when exceeding the limit
-                prop_assert!(first_error.is_some(), "Should get an error when exceeding callback limit");
+                prop_assert!(
+                    first_error.is_some(),
+                    "Should get an error when exceeding callback limit"
+                );
 
                 // Verify that the error is descriptive
                 if let Some(error) = first_error {
@@ -2172,7 +2284,10 @@ mod tests {
                 }
 
                 let knx_result = test_builder.build().await;
-                prop_assert!(knx_result.is_ok(), "Should be able to build Knx instance after callback registration error");
+                prop_assert!(
+                    knx_result.is_ok(),
+                    "Should be able to build Knx instance after callback registration error"
+                );
 
                 if let Ok(knx) = knx_result {
                     // Verify that all successfully registered callbacks are present
