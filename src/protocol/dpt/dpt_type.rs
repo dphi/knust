@@ -1181,6 +1181,9 @@ impl DptType {
 impl DptType {
     /// Encode a `DptPayload` into raw bytes for this DPT type.
     ///
+    /// DPT 14 values are converted from `f64` to `f32`, so finite values may
+    /// lose precision or underflow to zero.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if the payload variant does not
