@@ -9,8 +9,10 @@ use std::ops::RangeInclusive;
 /// The encoded bytes are captured when the value is constructed or decoded.
 /// Mutating public fields later does not update [`DptValue::as_bytes`]; construct
 /// a new value with [`Self::try_new_with_flags`] to encode changed fields.
+/// See [`DateTimeFlags`] for the meanings of the status and validity flags.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DateTime {
+    /// Year offset from 1900, covering 1900 through 2155.
     pub year: u8,
     pub month: u8,       // 1-12
     pub day: u8,         // 1-31
@@ -20,13 +22,17 @@ pub struct DateTime {
     pub second: u8, // 0-59
     pub fault: bool,
     pub working_day: bool,
+    /// The working-day flag is invalid.
     pub no_wd: bool,
     pub no_year: bool,
     pub no_date: bool,
     pub no_dow: bool,
     pub no_time: bool,
+    /// Summer time is in effect; the time already includes the adjustment.
     pub suti: bool,
+    /// The clock has an external synchronization signal.
     pub external_sync: bool,
+    /// The synchronization source is reliable, such as radio or Internet time.
     pub source_reliable: bool,
     data: [u8; 8],
 }
@@ -38,6 +44,7 @@ pub struct DateTime {
 /// fields are documented on the constructor.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct DateTimeParts {
+    /// Year offset from 1900, covering 1900 through 2155.
     pub year: u8,
     pub month: u8,
     pub day: u8,
@@ -54,15 +61,25 @@ pub struct DateTimeParts {
 /// checked. All flags default to `false`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct DateTimeFlags {
+    /// A clock fault makes the date and time unreliable.
     pub fault: bool,
+    /// The date is a working day, unless `no_wd` is set.
     pub working_day: bool,
+    /// The working-day flag is invalid.
     pub no_wd: bool,
+    /// The year is absent.
     pub no_year: bool,
+    /// The month and day of month are absent.
     pub no_date: bool,
+    /// The day of week is absent.
     pub no_dow: bool,
+    /// The hour, minute, and second are absent.
     pub no_time: bool,
+    /// Summer time is in effect; the time already includes the adjustment.
     pub suti: bool,
+    /// The clock has an external synchronization signal.
     pub external_sync: bool,
+    /// The synchronization source is reliable, such as radio or Internet time.
     pub source_reliable: bool,
 }
 
