@@ -338,6 +338,15 @@ pub struct ConnectionPool<T: ?Sized> {
     memory_monitor: Arc<MemoryMonitor>,
 }
 
+impl<T: ?Sized> std::fmt::Debug for ConnectionPool<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectionPool")
+            .field("max_size", &self.max_size)
+            .field("in_flight", &self.in_flight)
+            .finish_non_exhaustive()
+    }
+}
+
 // A cancelled or failed checkout must release its reserved capacity.
 struct PoolReservation<'pool>(&'pool AtomicUsize);
 
@@ -473,6 +482,14 @@ pub struct PooledConnection<T: ?Sized + Send + Sync + 'static> {
 
     /// Reference to active connections pool
     active: Arc<RwLock<Vec<Arc<T>>>>,
+}
+
+impl<T: ?Sized + Send + Sync + 'static> std::fmt::Debug for PooledConnection<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PooledConnection")
+            .field("checked_out", &self.connection.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<T: ?Sized + Send + Sync + 'static> PooledConnection<T> {
