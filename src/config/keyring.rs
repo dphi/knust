@@ -155,6 +155,7 @@ pub struct KeyringGroupAddress {
 }
 
 /// Parser for KNX keyring files.
+#[derive(Debug)]
 pub struct KeyringParser;
 
 impl KeyringParser {

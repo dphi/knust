@@ -207,6 +207,7 @@ pub fn log_hex_dump(target: &str, description: &str, data: &[u8], max_size: usiz
 }
 
 /// Performance timing helper
+#[derive(Debug)]
 pub struct Timer {
     start: Instant,
     component: Component,

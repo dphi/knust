@@ -8,6 +8,7 @@ use crate::log_transport;
 use crate::logging::LogLevel;
 
 /// Exponential backoff with jitter for reconnection delays.
+#[derive(Debug)]
 pub struct JitteredBackoff {
     config: BackoffConfig,
     attempt: u32,

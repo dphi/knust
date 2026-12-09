@@ -56,6 +56,7 @@ pub enum ValidationCategory {
 }
 
 /// Configuration validator.
+#[derive(Debug)]
 pub struct ConfigValidator;
 
 impl ConfigValidator {

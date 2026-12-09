@@ -9,6 +9,7 @@ use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
 use crate::protocol::telegram::{Telegram, TelegramType};
 
 /// A decoded group telegram whose value borrows the original payload.
+#[derive(Debug)]
 #[non_exhaustive]
 pub struct DecodedTelegram<'data> {
     /// Individual address that sent the telegram.

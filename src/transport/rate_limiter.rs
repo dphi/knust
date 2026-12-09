@@ -25,6 +25,7 @@ impl Default for RateLimitConfig {
 }
 
 /// Token-bucket rate limiter.
+#[derive(Debug)]
 pub struct RateLimiter {
     config: RateLimitConfig,
     tokens: f64,
