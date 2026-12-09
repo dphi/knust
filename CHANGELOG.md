@@ -153,9 +153,9 @@ All notable changes to this project are documented in this file.
 - Generated datapoint aliases offer `try_new` for checked construction. Typed
   writes of invalid scene numbers, HVAC modes, or non-finite floating values now
   return an error instead of panicking or accepting an invalid value.
-- `DPTSceneNumber`, `DPTHVACMode`, and `DPTHVACContrMode` now return a result
-  from `new` and implement `TryFrom<u8>` in place of `From<u8>`; callers must
-  handle invalid inputs.
+- `DPTSceneNumber`, `DPTHVACMode`, and `DPTHVACContrMode` use `try_new` and
+  implement `TryFrom<u8>` in place of `From<u8>`; callers must handle invalid
+  inputs.
 - `DptInnerType` implementors now provide `try_new` instead of `new`, so
   callers can handle invalid representations without a panic.
 - Point-to-point management APIs use `P2pAcknowledgement`, `ProgrammingMode`,
