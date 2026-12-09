@@ -1,11 +1,13 @@
+// Table-driven tests list every subtype in one function.
+#![allow(clippy::too_many_lines)]
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
     DPTRoomTemperatureSetpointShifts3, DPTRoomTemperatureSetpointShifts4,
-    DPTRoomTemperatureSetpoints3, DPTRoomTemperatureSetpoints4, DptPayload, DptRegistry, DptType,
-    DptValue, RoomTemperatureSetpointShifts3, RoomTemperatureSetpointShifts4,
-    RoomTemperatureSetpoints3, RoomTemperatureSetpoints4,
+    DPTRoomTemperatureSetpoints3, DPTRoomTemperatureSetpoints4, DptPayload, DptType, DptValue,
+    RoomTemperatureSetpointShifts3, RoomTemperatureSetpointShifts4, RoomTemperatureSetpoints3,
+    RoomTemperatureSetpoints4,
 };
 
 #[test]
@@ -32,7 +34,6 @@ fn optional_temperature_fields_and_subtype_bounds() {
         economy: b.economy,
         building_protection: b.building_protection,
     };
-    let reg = DptRegistry::new();
     let cases = [
         (
             DptType::RoomTemperatureSetpoints3,
@@ -57,12 +58,26 @@ fn optional_temperature_fields_and_subtype_bounds() {
     ];
     for (dpt, number, payload) in cases {
         assert_eq!(number.parse::<DptType>().ok(), Some(dpt));
-        let raw = dpt.encode(&payload).unwrap();
+        let raw = dpt
+            .encode(&payload)
+            .expect("dpt.encode(&payload) should succeed");
         assert_eq!(&raw[2..4], [0x7f, 0xff]);
-        let view = dpt.decode_ref(&raw).unwrap();
+        let view = dpt
+            .decode_ref(&raw)
+            .expect("dpt.decode_ref(&raw) should succeed");
         assert_eq!(DptPayload::from_view(view), payload);
-        assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), raw);
-        assert!(reg.decode(number, &raw).is_ok());
+        assert_eq!(
+            dpt.parse(&view.formatted(dpt))
+                .expect("test value should be available"),
+            raw
+        );
+        assert!(
+            number
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&raw)
+                .is_ok()
+        );
         assert!(dpt.decode_ref(&raw[..raw.len() - 1]).is_err());
     }
     let delta = RoomTemperatureSetpoints3 {
@@ -97,11 +112,15 @@ fn optional_temperature_fields_and_subtype_bounds() {
             .parse("NaN,none,none")
             .is_err()
     );
-    let address = RawGroupAddress::try_from_raw(1).unwrap();
-    let telegram = Telegram::group_write_value::<DPTRoomTemperatureSetpoints4>(address, b).unwrap();
+    let address =
+        RawGroupAddress::try_from_raw(1).expect("RawGroupAddress::try_from_raw(1) should succeed");
+    let telegram = Telegram::group_write_value::<DPTRoomTemperatureSetpoints4>(address, b)
+        .expect("Telegram::group_write_value::<DPTRoomTemperatur... should succeed");
     assert_eq!(
         telegram.payload,
-        DPTRoomTemperatureSetpoints4::try_new(b).unwrap().as_bytes()
+        DPTRoomTemperatureSetpoints4::try_new(b)
+            .expect("DPTRoomTemperatureSetpoints4::try_new(b) should succeed")
+            .as_bytes()
     );
 }
 
@@ -140,7 +159,9 @@ fn optional_setpoint_fields_preserve_wire_markers() {
             if mask & (1 << bit) == 0 {
                 None
             } else {
-                Some(f64::from(u32::try_from(bit + 1).unwrap()))
+                Some(f64::from(
+                    u32::try_from(bit + 1).expect("u32::try_from(bit + 1) should succeed"),
+                ))
             }
         });
         let value = RoomTemperatureSetpoints4 {
@@ -149,7 +170,8 @@ fn optional_setpoint_fields_preserve_wire_markers() {
             economy: fields[2],
             building_protection: fields[3],
         };
-        let typed = DPTRoomTemperatureSetpoints4::try_new(value).unwrap();
+        let typed = DPTRoomTemperatureSetpoints4::try_new(value)
+            .expect("DPTRoomTemperatureSetpoints4::try_new(value) should succeed");
         assert_eq!(typed.value(), value);
         let encoded_fields = typed.as_bytes().as_chunks::<2>().0;
         for (bit, &field) in encoded_fields.iter().enumerate() {

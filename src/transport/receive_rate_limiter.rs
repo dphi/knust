@@ -12,6 +12,7 @@ use crate::protocol::telegram::Telegram;
 
 /// Configuration for receive rate limiting.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ReceiveLimitConfig {
     /// Bounded channel capacity (backpressure threshold)
     pub queue_size: usize,
@@ -214,7 +215,8 @@ mod tests {
     #[test]
     fn debug_omits_queued_telegram_and_receiver() {
         let channel = ReceiveLimiterChannel::new(ReceiveLimitConfig::default());
-        let address = RawGroupAddress::from_parts(1, 2, 3).unwrap();
+        let address = RawGroupAddress::from_parts(1, 2, 3)
+            .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed");
         let telegram = Telegram::received(
             IndividualAddress::new(1, 1, 5),
             address,
@@ -238,7 +240,8 @@ mod tests {
         let channel = ReceiveLimiterChannel::new(config);
         let limiter = channel.limiter;
         let _rx = channel.receiver;
-        let ga = RawGroupAddress::from_parts(1, 2, 3).unwrap();
+        let ga = RawGroupAddress::from_parts(1, 2, 3)
+            .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed");
         let t = || {
             Telegram::received(
                 IndividualAddress::new(1, 1, 5),
@@ -262,7 +265,8 @@ mod tests {
         let channel = ReceiveLimiterChannel::new(config);
         let limiter = channel.limiter;
         let _rx = channel.receiver;
-        let ga = RawGroupAddress::from_parts(1, 2, 3).unwrap();
+        let ga = RawGroupAddress::from_parts(1, 2, 3)
+            .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed");
         let t = || {
             Telegram::received(
                 IndividualAddress::new(1, 1, 5),

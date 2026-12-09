@@ -1,14 +1,16 @@
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::{AccessData, DPTAccessData, DptPayload, DptRegistry, DptType, DptValue};
+use knust::protocol::dpt::{AccessData, DPTAccessData, DptPayload, DptType, DptValue};
 
 #[test]
 fn access_data_encodes_decimal_digits_and_validates() {
-    let registry = DptRegistry::new();
     assert_eq!("15.000".parse::<DptType>().ok(), Some(DptType::AccessData));
     assert_eq!(
-        registry.dpt_number_for_value_type("access_data").unwrap(),
+        DptType::from_value_type("access_data")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "15.000"
     );
     for code in [0, 1, 123, 123_456, 999_999] {
@@ -21,14 +23,33 @@ fn access_data_encodes_decimal_digits_and_validates() {
                 encrypted: flags & 16 != 0,
                 index: flags & 15,
             };
-            let typed = DPTAccessData::try_new(value).unwrap();
+            let typed = DPTAccessData::try_new(value)
+                .expect("DPTAccessData::try_new(value) should succeed");
             let raw = typed.as_bytes();
             assert_eq!(raw[3], flags);
-            assert_eq!(DPTAccessData::decode(raw).unwrap().value(), value);
-            let view = DptType::AccessData.decode_ref(raw).unwrap();
+            assert_eq!(
+                DPTAccessData::decode(raw)
+                    .expect("DPTAccessData::decode(raw) should succeed")
+                    .value(),
+                value
+            );
+            let view = DptType::AccessData
+                .decode_ref(raw)
+                .expect("DptType::AccessData.decode_ref(raw) should succeed");
             assert_eq!(DptPayload::from_view(view), DptPayload::AccessData(value));
-            assert_eq!(DptType::AccessData.parse(&value.to_string()).unwrap(), raw);
-            assert!(registry.decode("15.000", raw).is_ok());
+            assert_eq!(
+                DptType::AccessData
+                    .parse(&value.to_string())
+                    .expect("test value should be available"),
+                raw
+            );
+            assert!(
+                "15.000"
+                    .parse::<DptType>()
+                    .expect("known DPT number")
+                    .decode_ref(raw)
+                    .is_ok()
+            );
         }
     }
     let value = AccessData {
@@ -40,11 +61,19 @@ fn access_data_encodes_decimal_digits_and_validates() {
         index: 3,
     };
     assert_eq!(
-        DPTAccessData::try_new(value).unwrap().as_bytes(),
+        DPTAccessData::try_new(value)
+            .expect("DPTAccessData::try_new(value) should succeed")
+            .as_bytes(),
         [0x12, 0x34, 0x56, 0xa3]
     );
     assert!(!format!("{value:?}").contains("123456"));
-    assert!(!format!("{:?}", DPTAccessData::try_new(value).unwrap()).contains("123456"));
+    assert!(
+        !format!(
+            "{:?}",
+            DPTAccessData::try_new(value).expect("DPTAccessData::try_new(value) should succeed")
+        )
+        .contains("123456")
+    );
     assert!(DPTAccessData::decode(&[0xfa, 0, 0, 0]).is_err());
     assert!(DptType::AccessData.decode_ref(&[0, 0x0a, 0, 0]).is_err());
     assert!(
@@ -56,7 +85,8 @@ fn access_data_encodes_decimal_digits_and_validates() {
     );
     assert!(
         Telegram::group_write_value::<DPTAccessData>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             AccessData { index: 16, ..value }
         )
         .is_err()

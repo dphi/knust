@@ -57,7 +57,8 @@ mod unit_tests {
     fn test_bytes_xor() {
         let a = vec![0xFF, 0x00, 0xAA, 0x55];
         let b = vec![0x0F, 0xF0, 0x55, 0xAA];
-        let result = primitives::bytes_xor(&a, &b).unwrap();
+        let result =
+            primitives::bytes_xor(&a, &b).expect("primitives::bytes_xor(&a, &b) should succeed");
         assert_eq!(result, vec![0xF0, 0xF0, 0xFF, 0xFF]);
     }
 
@@ -110,8 +111,12 @@ mod unit_tests {
         let alice = EcdhKeyPair::generate();
         let bob = EcdhKeyPair::generate();
 
-        let alice_shared = alice.exchange(&bob.public_key).unwrap();
-        let bob_shared = bob.exchange(&alice.public_key).unwrap();
+        let alice_shared = alice
+            .exchange(&bob.public_key)
+            .expect("alice.exchange(&bob.public_key) should succeed");
+        let bob_shared = bob
+            .exchange(&alice.public_key)
+            .expect("bob.exchange(&alice.public_key) should succeed");
 
         assert_eq!(alice_shared, bob_shared);
         assert_eq!(alice_shared.len(), 32);
@@ -163,9 +168,15 @@ mod unit_tests {
         session
             .process_session_request(&peer.public_key, 42)
             .await
-            .unwrap();
-        session.complete_authentication(0).await.unwrap();
-        let frame = session.encrypt_frame(&[1, 2, 3]).await.unwrap();
+            .expect("session .process_session_request(&peer.public_k... should succeed");
+        session
+            .complete_authentication(0)
+            .await
+            .expect("session.complete_authentication(0).await should succeed");
+        let frame = session
+            .encrypt_frame(&[1, 2, 3])
+            .await
+            .expect("session.encrypt_frame(&[1, 2, 3]).await should succeed");
 
         session.initialize().await;
 
@@ -177,7 +188,8 @@ mod unit_tests {
 
     #[test]
     fn test_security_key_from_hex() {
-        let key = SecurityKey::from_hex("00112233445566778899aabbccddeeff").unwrap();
+        let key = SecurityKey::from_hex("00112233445566778899aabbccddeeff")
+            .expect("SecurityKey::from_hex(\"00112233445566778899aabb... should succeed");
         assert_eq!(key.len(), 16);
         assert_eq!(key.as_bytes()[0], 0x00);
         assert_eq!(key.as_bytes()[15], 0xff);
@@ -185,7 +197,9 @@ mod unit_tests {
 
     #[test]
     fn security_key_from_str_uses_hex_parser_without_exposing_key() {
-        let key = "01:23:ab:cd".parse::<SecurityKey>().unwrap();
+        let key = "01:23:ab:cd"
+            .parse::<SecurityKey>()
+            .expect("\"01:23:ab:cd\".parse::<SecurityKey>() should succeed");
         assert_eq!(key.as_bytes(), &[0x01, 0x23, 0xab, 0xcd]);
         assert_eq!(format!("{key:?}"), "SecurityKey([4 bytes])");
         assert!("not-hex".parse::<SecurityKey>().is_err());
@@ -193,7 +207,8 @@ mod unit_tests {
 
     #[test]
     fn test_security_key_from_hex_with_separators() {
-        let key = SecurityKey::from_hex("00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff").unwrap();
+        let key = SecurityKey::from_hex("00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff")
+            .expect("SecurityKey::from_hex(\"00:11:22:33:44:55:66:77:... should succeed");
         assert_eq!(key.len(), 16);
     }
 }
@@ -261,16 +276,24 @@ mod session_tests {
         let mut server = SecureSession::new(&server_config);
 
         // 1. Client builds SessionRequest (its public key).
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
 
         // 2. Server processes it: assigns a session_id, derives the session
         // key, and generates the device-auth MAC for SessionResponse.
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let session_id = 42u16;
         let response_mac = server
             .process_session_request(&client_pub, session_id)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, se... should succeed");
 
         // 3. Client processes SessionResponse: verifies the device-auth MAC,
         // derives the same session key, and generates its
@@ -278,17 +301,20 @@ mod session_tests {
         let auth_mac = client
             .process_session_response(session_id, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(session_id, &s... should succeed");
 
         // 4. Server verifies SessionAuthenticate.
         let ok = server
             .verify_authenticate_mac(&client_pub, client_config.user_id, &auth_mac)
             .await
-            .unwrap();
+            .expect("server .verify_authenticate_mac(&client_pub, cl... should succeed");
         assert!(ok, "server should accept a valid SessionAuthenticate MAC");
 
         // 5. Client completes on SessionStatus = OK.
-        client.complete_authentication(0x00).await.unwrap();
+        client
+            .complete_authentication(0x00)
+            .await
+            .expect("client.complete_authentication(0x00).await should succeed");
 
         assert!(client.is_authenticated().await);
         assert!(server.is_authenticated().await);
@@ -296,20 +322,43 @@ mod session_tests {
         // 6. Both sides now hold the same session key — frames round-trip
         // in both directions.
         let plain = b"hello secure knx".to_vec();
-        let encrypted_by_client = client.encrypt_frame(&plain).await.unwrap();
+        let encrypted_by_client = client
+            .encrypt_frame(&plain)
+            .await
+            .expect("client.encrypt_frame(&plain).await should succeed");
         assert_eq!(encrypted_by_client[8..14], [0; 6]);
         let mut tampered = encrypted_by_client.clone();
-        *tampered.last_mut().unwrap() ^= 1;
+        *tampered
+            .last_mut()
+            .expect("tampered.last_mut() should succeed") ^= 1;
         assert!(server.decrypt_frame(&tampered).await.is_err());
-        let decrypted_by_server = server.decrypt_frame(&encrypted_by_client).await.unwrap();
+        let decrypted_by_server = server
+            .decrypt_frame(&encrypted_by_client)
+            .await
+            .expect("server.decrypt_frame(&encrypted_by_client).await should succeed");
         assert_eq!(decrypted_by_server, plain);
         assert!(server.decrypt_frame(&encrypted_by_client).await.is_err());
-        let next = client.encrypt_frame(&plain).await.unwrap();
-        assert_eq!(server.decrypt_frame(&next).await.unwrap(), plain);
+        let next = client
+            .encrypt_frame(&plain)
+            .await
+            .expect("client.encrypt_frame(&plain).await should succeed");
+        assert_eq!(
+            server
+                .decrypt_frame(&next)
+                .await
+                .expect("await should succeed"),
+            plain
+        );
 
         let plain2 = b"reply from server".to_vec();
-        let encrypted_by_server = server.encrypt_frame(&plain2).await.unwrap();
-        let decrypted_by_client = client.decrypt_frame(&encrypted_by_server).await.unwrap();
+        let encrypted_by_server = server
+            .encrypt_frame(&plain2)
+            .await
+            .expect("server.encrypt_frame(&plain2).await should succeed");
+        let decrypted_by_client = client
+            .decrypt_frame(&encrypted_by_server)
+            .await
+            .expect("client.decrypt_frame(&encrypted_by_server).await should succeed");
         assert_eq!(decrypted_by_client, plain2);
     }
 
@@ -333,22 +382,30 @@ mod session_tests {
         let mut client = SecureSession::new(&client_config);
         let mut server = SecureSession::new(&server_config);
 
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let session_id = 7u16;
         let response_mac = server
             .process_session_request(&client_pub, session_id)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, se... should succeed");
         let auth_mac = client
             .process_session_response(session_id, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(session_id, &s... should succeed");
 
         let ok = server
             .verify_authenticate_mac(&client_pub, client_config.user_id, &auth_mac)
             .await
-            .unwrap();
+            .expect("server .verify_authenticate_mac(&client_pub, cl... should succeed");
         assert!(
             !ok,
             "server must reject a SessionAuthenticate MAC signed with the wrong user password"
@@ -373,12 +430,20 @@ mod session_tests {
         let mut client = SecureSession::new(&client_config);
         let mut server = SecureSession::new(&server_config);
 
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let response_mac = server
             .process_session_request(&client_pub, 1)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, 1)... should succeed");
 
         let result = client
             .process_session_response(1, &server_pub, &response_mac)
@@ -397,7 +462,8 @@ mod keyring_tests {
     #[test]
     fn test_keyring_group_keys() {
         let mut keyring = KeyRing::new();
-        let addr = RawGroupAddress::from_parts(1, 2, 3).unwrap();
+        let addr = RawGroupAddress::from_parts(1, 2, 3)
+            .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed");
         let key = SecurityKey::new(vec![0u8; 16]);
 
         keyring.add_group_key(addr, key);
@@ -453,11 +519,11 @@ mod property_tests {
             let primitives::CtrOutput {
                 payload: encrypted,
                 mac: encrypted_mac,
-            } = primitives::encrypt_ctr(&key, &counter_0, &mac_input, &payload).unwrap();
+            } = primitives::encrypt_ctr(&key, &counter_0, &mac_input, &payload).expect("primitives::encrypt_ctr(&key, &counter_0, &mac_... should succeed");
             let primitives::CtrOutput {
                 payload: decrypted,
                 mac: decrypted_mac,
-            } = primitives::decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).unwrap();
+            } = primitives::decrypt_ctr(&key, &counter_0, &encrypted_mac, &encrypted).expect("primitives::decrypt_ctr(&key, &counter_0, &encr... should succeed");
 
             prop_assert_eq!(decrypted, payload, "Decrypted data should match original");
             prop_assert_eq!(
@@ -470,7 +536,7 @@ mod property_tests {
         #[test]
         fn prop_xor_self_inverse(data in collection::vec(any::<u8>(), 1..64)) {
             // XOR with same data twice should return original
-            let xored = primitives::bytes_xor(&data, &data).unwrap();
+            let xored = primitives::bytes_xor(&data, &data).expect("primitives::bytes_xor(&data, &data) should succeed");
             prop_assert!(xored.iter().all(|&b| b == 0), "XOR with self should be all zeros");
         }
 
@@ -479,8 +545,8 @@ mod property_tests {
             a in collection::vec(any::<u8>(), 16..=16),
             b in collection::vec(any::<u8>(), 16..=16),
         ) {
-            let ab = primitives::bytes_xor(&a, &b).unwrap();
-            let ba = primitives::bytes_xor(&b, &a).unwrap();
+            let ab = primitives::bytes_xor(&a, &b).expect("primitives::bytes_xor(&a, &b) should succeed");
+            let ba = primitives::bytes_xor(&b, &a).expect("primitives::bytes_xor(&b, &a) should succeed");
             prop_assert_eq!(ab, ba, "XOR should be commutative");
         }
 
@@ -520,8 +586,8 @@ mod property_tests {
             let bob = EcdhKeyPair::generate();
 
             // Both parties should derive the same shared secret
-            let alice_shared = alice.exchange(&bob.public_key).unwrap();
-            let bob_shared = bob.exchange(&alice.public_key).unwrap();
+            let alice_shared = alice.exchange(&bob.public_key).expect("alice.exchange(&bob.public_key) should succeed");
+            let bob_shared = bob.exchange(&alice.public_key).expect("bob.exchange(&alice.public_key) should succeed");
 
             prop_assert_eq!(&alice_shared, &bob_shared, "ECDH shared secrets should match");
             prop_assert_eq!(alice_shared.len(), 32, "Shared secret should be 32 bytes");

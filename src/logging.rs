@@ -13,6 +13,24 @@ use std::time::Instant;
 /// Log levels for different components — re-exported from the `log` crate.
 pub use log::Level as LogLevel;
 
+/// Whether protocol events are logged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProtocolEventLogging {
+    /// Log protocol events.
+    Enabled,
+    /// Do not log protocol events.
+    Disabled,
+}
+
+/// Whether raw frames are logged as hex dumps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HexDumpLogging {
+    /// Log hex dumps.
+    Enabled,
+    /// Do not log hex dumps.
+    Disabled,
+}
+
 /// Component categories for targeted logging
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -110,13 +128,13 @@ impl LoggingConfig {
     }
 
     /// Enable or disable protocol event logging
-    pub fn set_protocol_events(&mut self, enabled: bool) {
-        self.protocol_events = enabled;
+    pub fn set_protocol_events(&mut self, logging: ProtocolEventLogging) {
+        self.protocol_events = logging == ProtocolEventLogging::Enabled;
     }
 
     /// Enable or disable hex dump logging
-    pub fn set_hex_dump(&mut self, enabled: bool) {
-        self.hex_dump = enabled;
+    pub fn set_hex_dump(&mut self, logging: HexDumpLogging) {
+        self.hex_dump = logging == HexDumpLogging::Enabled;
     }
 
     /// Set maximum hex dump size

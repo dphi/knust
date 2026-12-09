@@ -59,7 +59,12 @@ pub enum SequenceValidationResult {
     /// Sequence number is one less than expected (duplicate); ack but drop.
     Duplicate,
     /// Sequence number is out of order; potential lost frame.
-    Invalid { expected: u8, received: u8 },
+    Invalid {
+        /// Expected input format.
+        expected: u8,
+        /// The received.
+        received: u8,
+    },
 }
 
 #[cfg(feature = "secure")]
@@ -1289,10 +1294,13 @@ mod tunneling_address_tests {
             tunnel
                 .send_tunnelling_ack(1, 2, TunnellingAck::STATUS_OK)
                 .await
-                .unwrap();
+                .expect("tunnel .send_tunnelling_ack(1, 2, TunnellingAck... should succeed");
             if tunnel.kind() == TransportKind::Udp {
-                let bytes = outbound.try_recv().unwrap();
-                let frame = KnxIpFrame::parse(&bytes).unwrap();
+                let bytes = outbound
+                    .try_recv()
+                    .expect("outbound.try_recv() should succeed");
+                let frame =
+                    KnxIpFrame::parse(&bytes).expect("KnxIpFrame::parse(&bytes) should succeed");
                 assert_eq!(frame.header.service_type, ServiceType::TunnellingAck);
             } else {
                 assert!(outbound.try_recv().is_err());
@@ -1311,24 +1319,35 @@ mod tunneling_address_tests {
         };
         let mut client = SecureSession::new(&config);
         let mut server = SecureSession::new(&config);
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let session_id = 42;
         let response_mac = server
             .process_session_request(&client_pub, session_id)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, se... should succeed");
         let auth_mac = client
             .process_session_response(session_id, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(session_id, &s... should succeed");
         assert!(
             server
                 .verify_authenticate_mac(&client_pub, config.user_id, &auth_mac)
                 .await
-                .unwrap()
+                .expect("value should be present")
         );
-        client.complete_authentication(0).await.unwrap();
+        client
+            .complete_authentication(0)
+            .await
+            .expect("client.complete_authentication(0).await should succeed");
 
         let (sent_tx, mut sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (_incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1340,7 +1359,7 @@ mod tunneling_address_tests {
         tunnel.secure_session = Some(Arc::new(tokio::sync::RwLock::new(client)));
         tunnel
             .start_secure_keepalive(Duration::from_secs(15))
-            .unwrap();
+            .expect("tunnel .start_secure_keepalive(Duration::from_s... should succeed");
         tokio::task::yield_now().await;
 
         tokio::time::advance(Duration::from_secs(14)).await;
@@ -1352,31 +1371,51 @@ mod tunneling_address_tests {
 
         let encrypted = tokio::time::timeout(Duration::from_secs(1), sent_rx.recv())
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), se... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), se... should succeed");
         assert_eq!(
-            server.decrypt_frame(&encrypted).await.unwrap(),
+            server
+                .decrypt_frame(&encrypted)
+                .await
+                .expect("await should succeed"),
             [0x06, 0x10, 0x09, 0x54, 0x00, 0x08, 0x04, 0x00]
         );
-        tunnel.send_connectionstate_request().await.unwrap();
-        let plaintext = server
-            .decrypt_frame(&sent_rx.try_recv().unwrap())
+        tunnel
+            .send_connectionstate_request()
             .await
-            .unwrap();
+            .expect("tunnel.send_connectionstate_request().await should succeed");
+        let plaintext = server
+            .decrypt_frame(
+                &sent_rx
+                    .try_recv()
+                    .expect("sent_rx.try_recv() should succeed"),
+            )
+            .await
+            .expect("server .decrypt_frame(&sent_rx.try_recv().expec... should succeed");
         assert_eq!(
-            KnxIpFrame::parse(&plaintext).unwrap().header.service_type,
+            KnxIpFrame::parse(&plaintext)
+                .expect("KnxIpFrame::parse(&plaintext) should succeed")
+                .header
+                .service_type,
             ServiceType::ConnectionstateRequest
         );
         tunnel
             .send_tunnelling_ack(1, 2, TunnellingAck::STATUS_OK)
             .await
-            .unwrap();
+            .expect("tunnel .send_tunnelling_ack(1, 2, TunnellingAck... should succeed");
         let plaintext = server
-            .decrypt_frame(&sent_rx.try_recv().unwrap())
+            .decrypt_frame(
+                &sent_rx
+                    .try_recv()
+                    .expect("sent_rx.try_recv() should succeed"),
+            )
             .await
-            .unwrap();
+            .expect("server .decrypt_frame(&sent_rx.try_recv().expec... should succeed");
         assert_eq!(
-            KnxIpFrame::parse(&plaintext).unwrap().header.service_type,
+            KnxIpFrame::parse(&plaintext)
+                .expect("KnxIpFrame::parse(&plaintext) should succeed")
+                .header
+                .service_type,
             ServiceType::TunnellingAck
         );
         if let Some(cancel) = tunnel.secure_keepalive_cancel.take() {
@@ -1395,23 +1434,34 @@ mod tunneling_address_tests {
         };
         let mut client = SecureSession::new(&config);
         let mut server = SecureSession::new(&config);
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let response_mac = server
             .process_session_request(&client_pub, 42)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, 42... should succeed");
         let auth_mac = client
             .process_session_response(42, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(42, &server_pu... should succeed");
         assert!(
             server
                 .verify_authenticate_mac(&client_pub, 1, &auth_mac)
                 .await
-                .unwrap()
+                .expect("value should be present")
         );
-        client.complete_authentication(0).await.unwrap();
+        client
+            .complete_authentication(0)
+            .await
+            .expect("client.complete_authentication(0).await should succeed");
 
         let (sent_tx, _sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1429,19 +1479,33 @@ mod tunneling_address_tests {
             KnxIpFrame::new(ServiceType::TunnellingRequest, vec![4, 1, 9, 0]).serialize();
         let plain_disconnect =
             KnxIpFrame::new(ServiceType::DisconnectRequest, vec![1, 0, 0]).serialize();
-        incoming_tx.send(plain_request).unwrap();
-        incoming_tx.send(plain_disconnect).unwrap();
+        incoming_tx
+            .send(plain_request)
+            .expect("incoming_tx.send(plain_request) should succeed");
+        incoming_tx
+            .send(plain_disconnect)
+            .expect("incoming_tx.send(plain_disconnect) should succeed");
 
         let wrapped_request =
             KnxIpFrame::new(ServiceType::TunnellingRequest, vec![4, 1, 0, 0]).serialize();
         incoming_tx
-            .send(server.encrypt_frame(&wrapped_request).await.unwrap())
-            .unwrap();
-        assert_eq!(tunnel.recv_frame().await.unwrap(), wrapped_request);
+            .send(
+                server
+                    .encrypt_frame(&wrapped_request)
+                    .await
+                    .expect("server.encrypt_frame(&wrapped_request).await should succeed"),
+            )
+            .expect("incoming_tx .send(server.encrypt_frame(&wrapped... should succeed");
+        assert_eq!(
+            tunnel.recv_frame().await.expect("await should succeed"),
+            wrapped_request
+        );
     }
 
     fn gateway() -> SocketAddr {
-        "127.0.0.1:3671".parse().unwrap()
+        "127.0.0.1:3671"
+            .parse()
+            .expect("\"127.0.0.1:3671\".parse() should succeed")
     }
 
     #[tokio::test]
@@ -1475,8 +1539,8 @@ mod tunneling_address_tests {
         tokio::time::advance(Duration::from_secs(1)).await;
         let event = tokio::time::timeout(Duration::from_secs(1), handle.recv_event())
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), ha... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), ha... should succeed");
         assert!(!event.ok);
         handle.stop().await;
     }

@@ -8,6 +8,7 @@ use crate::logging::LogLevel;
 
 /// Configuration for rate limiting.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct RateLimitConfig {
     /// Maximum telegrams per second. Zero disables token replenishment.
     pub max_per_second: u32,

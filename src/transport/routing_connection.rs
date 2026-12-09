@@ -461,8 +461,14 @@ mod health_tests {
     use super::*;
 
     async fn test_connection(destination: SocketAddr) -> RoutingConnection {
-        let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
-        let local_addr = socket.local_addr().unwrap();
+        let socket = Arc::new(
+            UdpSocket::bind("127.0.0.1:0")
+                .await
+                .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed"),
+        );
+        let local_addr = socket
+            .local_addr()
+            .expect("socket.local_addr() should succeed");
         RoutingConnection {
             send_socket: socket.clone(),
             receive_socket: socket,
@@ -482,11 +488,24 @@ mod health_tests {
 
     #[tokio::test]
     async fn multicast_socket_uses_knx_ttl_and_selected_interface() {
-        let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        configure_multicast(&socket, Ipv4Addr::LOCALHOST).unwrap();
+        let socket = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        configure_multicast(&socket, Ipv4Addr::LOCALHOST)
+            .expect("configure_multicast(&socket, Ipv4Addr::LOCALHOST) should succeed");
         let socket_ref = socket2::SockRef::from(&socket);
-        assert_eq!(socket_ref.multicast_ttl_v4().unwrap(), 16);
-        assert_eq!(socket_ref.multicast_if_v4().unwrap(), Ipv4Addr::LOCALHOST);
+        assert_eq!(
+            socket_ref
+                .multicast_ttl_v4()
+                .expect("socket_ref.multicast_ttl_v4() should succeed"),
+            16
+        );
+        assert_eq!(
+            socket_ref
+                .multicast_if_v4()
+                .expect("socket_ref.multicast_if_v4() should succeed"),
+            Ipv4Addr::LOCALHOST
+        );
     }
 
     #[tokio::test]
@@ -494,32 +513,41 @@ mod health_tests {
         let interface = Ipv4Addr::LOCALHOST;
         let first = RoutingConnection::try_new(Some(interface.into()))
             .await
-            .unwrap();
+            .expect("RoutingConnection::try_new(Some(interface.into(... should succeed");
         let second = RoutingConnection::try_new_with_interface(interface)
             .await
-            .unwrap();
+            .expect("RoutingConnection::try_new_with_interface(inter... should succeed");
         assert_eq!(first.local_addr().ip(), IpAddr::V4(interface));
         assert_ne!(first.local_addr(), second.local_addr());
 
         let search = KnxIpFrame::new(ServiceType::SearchRequest, vec![8, 1, 0, 0, 0, 0, 0, 0]);
-        first.send(&search.serialize()).await.unwrap();
+        first
+            .send(&search.serialize())
+            .await
+            .expect("first.send(&search.serialize()).await should succeed");
         let outbound = KnxIpFrame::new(ServiceType::RoutingIndication, vec![1]);
-        first.send(&outbound.serialize()).await.unwrap();
+        first
+            .send(&outbound.serialize())
+            .await
+            .expect("first.send(&outbound.serialize()).await should succeed");
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(1), second.recv())
                 .await
-                .unwrap()
-                .unwrap(),
+                .expect("value should be present")
+                .expect("value should be present"),
             outbound.serialize()
         );
 
         let reply = KnxIpFrame::new(ServiceType::RoutingIndication, vec![2]);
-        second.send(&reply.serialize()).await.unwrap();
+        second
+            .send(&reply.serialize())
+            .await
+            .expect("second.send(&reply.serialize()).await should succeed");
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(1), first.recv())
                 .await
-                .unwrap()
-                .unwrap(),
+                .expect("value should be present")
+                .expect("value should be present"),
             reply.serialize()
         );
         assert!(
@@ -528,9 +556,15 @@ mod health_tests {
                 .is_err()
         );
 
-        first.close().await.unwrap();
+        first
+            .close()
+            .await
+            .expect("first.close().await should succeed");
         assert_eq!(first.state(), TransportState::Disconnected);
-        second.close().await.unwrap();
+        second
+            .close()
+            .await
+            .expect("second.close().await should succeed");
     }
 
     #[tokio::test]
@@ -538,36 +572,59 @@ mod health_tests {
         use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
         use crate::protocol::cemi::MessageCode;
         use crate::protocol::{CemiFrame, GroupValueService};
-        let receiver = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = test_connection(receiver.local_addr().unwrap()).await;
+        let receiver = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection = test_connection(
+            receiver
+                .local_addr()
+                .expect("receiver.local_addr() should succeed"),
+        )
+        .await;
         let cemi = CemiFrame::new(
             MessageCode::LDataReq,
             IndividualAddress::new(1, 1, 1),
-            Address::Group(RawGroupAddress::try_from_raw(1).unwrap()),
+            Address::Group(
+                RawGroupAddress::try_from_raw(1)
+                    .expect("RawGroupAddress::try_from_raw(1) should succeed"),
+            ),
             GroupValueService::Write(vec![1]).encode(),
         )
         .serialize()
-        .unwrap();
+        .expect("CemiFrame::new( MessageCode::LDataReq, Individu... should succeed");
         let expected = KnxIpFrame::new(ServiceType::RoutingIndication, cemi.clone()).serialize();
         let mut bytes = [0; 1024];
 
-        Connection::send(&connection, &expected).await.unwrap();
+        Connection::send(&connection, &expected)
+            .await
+            .expect("Connection::send(&connection, &expected).await should succeed");
         let len = tokio::time::timeout(Duration::from_secs(1), receiver.recv(&mut bytes))
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), re... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), re... should succeed");
         assert_eq!(&bytes[..len], expected);
-        assert_eq!(KnxIpFrame::parse(&bytes[..len]).unwrap().body, cemi);
+        assert_eq!(
+            KnxIpFrame::parse(&bytes[..len])
+                .expect("KnxIpFrame::parse(&bytes[..len]) should succeed")
+                .body,
+            cemi
+        );
 
-        connection.send_routing_indication(&cemi).await.unwrap();
+        connection
+            .send_routing_indication(&cemi)
+            .await
+            .expect("connection.send_routing_indication(&cemi).await should succeed");
         let len = tokio::time::timeout(Duration::from_secs(1), receiver.recv(&mut bytes))
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), re... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), re... should succeed");
         assert_eq!(&bytes[..len], expected);
         assert_eq!(connection.stats().frames_sent, 2);
 
-        *connection.state.write().unwrap() = TransportState::Disconnected;
+        *connection
+            .state
+            .write()
+            .expect("connection.state.write() should succeed") = TransportState::Disconnected;
         assert!(Connection::send(&connection, &expected).await.is_err());
         assert!(connection.send_routing_indication(&cemi).await.is_err());
         assert_eq!(connection.stats().frames_sent, 2);
@@ -575,36 +632,53 @@ mod health_tests {
 
     #[tokio::test]
     async fn routing_receive_preserves_header_and_consumes_control_messages() {
-        let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = test_connection(peer.local_addr().unwrap()).await;
+        let peer = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection =
+            test_connection(peer.local_addr().expect("peer.local_addr() should succeed")).await;
         let lost = KnxIpFrame::new(ServiceType::RoutingLostMessage, vec![4, 0, 0, 1]).serialize();
         let indication =
             KnxIpFrame::new(ServiceType::RoutingIndication, vec![0x33, 0x44]).serialize();
-        peer.send_to(&lost, connection.local_addr()).await.unwrap();
+        peer.send_to(&lost, connection.local_addr())
+            .await
+            .expect("peer.send_to(&lost, connection.local_addr()).await should succeed");
         peer.send_to(&indication, connection.local_addr())
             .await
-            .unwrap();
+            .expect("peer.send_to(&indication, connection.local_addr... should succeed");
         let received = tokio::time::timeout(Duration::from_secs(1), Connection::recv(&connection))
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), Co... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), Co... should succeed");
         assert_eq!(received, indication);
-        assert_eq!(KnxIpFrame::parse(&received).unwrap().body, [0x33, 0x44]);
+        assert_eq!(
+            KnxIpFrame::parse(&received)
+                .expect("KnxIpFrame::parse(&received) should succeed")
+                .body,
+            [0x33, 0x44]
+        );
         assert_eq!(connection.stats().frames_received, 1);
         assert_eq!(connection.routing_stats().lost_message_count, 1);
     }
 
     #[tokio::test]
     async fn concurrent_routing_sends_are_spaced_and_cancelled_waiters_do_not_block() {
-        let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = Arc::new(test_connection(peer.local_addr().unwrap()).await);
+        let peer = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection = Arc::new(
+            test_connection(peer.local_addr().expect("peer.local_addr() should succeed")).await,
+        );
         let frame = KnxIpFrame::new(ServiceType::RoutingIndication, vec![1]).serialize();
         let mut jobs = Vec::new();
         for _ in 0..3 {
             let connection = connection.clone();
             let frame = frame.clone();
             jobs.push(tokio::spawn(async move {
-                connection.send(&frame).await.unwrap();
+                connection
+                    .send(&frame)
+                    .await
+                    .expect("connection.send(&frame).await should succeed");
                 TokioInstant::now()
             }));
         }
@@ -612,12 +686,12 @@ mod health_tests {
         for _ in 0..3 {
             tokio::time::timeout(Duration::from_secs(1), peer.recv(&mut bytes))
                 .await
-                .unwrap()
-                .unwrap();
+                .expect("tokio::time::timeout(Duration::from_secs(1), pe... should succeed")
+                .expect("tokio::time::timeout(Duration::from_secs(1), pe... should succeed");
         }
         let mut sent_at = Vec::new();
         for job in jobs {
-            sent_at.push(job.await.unwrap());
+            sent_at.push(job.await.expect("job.await should succeed"));
         }
         sent_at.sort();
         for pair in sent_at.windows(2) {
@@ -626,7 +700,7 @@ mod health_tests {
         connection
             .handle_routing_busy(&[6, 0, 0x03, 0xe8, 0, 0])
             .await
-            .unwrap();
+            .expect("connection .handle_routing_busy(&[6, 0, 0x03, 0... should succeed");
         let blocked = tokio::spawn({
             let connection = connection.clone();
             let frame = frame.clone();
@@ -645,16 +719,19 @@ mod health_tests {
         assert!(
             tokio::time::timeout(Duration::from_millis(100), next)
                 .await
-                .unwrap()
-                .unwrap()
+                .expect("value should be present")
+                .expect("value should be present")
                 .is_err()
         );
     }
 
     #[tokio::test]
     async fn lost_message_validates_wire_structure_before_counting() {
-        let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = test_connection(peer.local_addr().unwrap()).await;
+        let peer = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection =
+            test_connection(peer.local_addr().expect("peer.local_addr() should succeed")).await;
         for body in [
             &[][..],
             &[4, 0, 0][..],
@@ -676,7 +753,7 @@ mod health_tests {
             connection
                 .process_routing_message(&frame.serialize())
                 .await
-                .unwrap(),
+                .expect("value should be present"),
             [] as [u8; 0]
         );
         assert_eq!(connection.routing_stats().lost_message_count, 1);
@@ -684,8 +761,11 @@ mod health_tests {
 
     #[tokio::test(start_paused = true)]
     async fn busy_handling_is_nonblocking_and_validates_the_entire_body() {
-        let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = test_connection(peer.local_addr().unwrap()).await;
+        let peer = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection =
+            test_connection(peer.local_addr().expect("peer.local_addr() should succeed")).await;
         for body in [
             &[][..],
             &[6, 0, 0, 1][..],
@@ -698,7 +778,7 @@ mod health_tests {
         connection
             .handle_routing_busy(&[6, 2, 0, 100, 0, 0])
             .await
-            .unwrap();
+            .expect("connection .handle_routing_busy(&[6, 2, 0, 100,... should succeed");
         assert_eq!(
             TokioInstant::now(),
             now,
@@ -720,8 +800,15 @@ mod health_tests {
     // errors and disconnected states asserted here, not a computed ratio.
     #[allow(clippy::float_cmp)]
     async fn connection_health_tracks_routing_lifecycle_counters_and_errors() {
-        let outbound_receiver = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection = test_connection(outbound_receiver.local_addr().unwrap()).await;
+        let outbound_receiver = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection = test_connection(
+            outbound_receiver
+                .local_addr()
+                .expect("outbound_receiver.local_addr() should succeed"),
+        )
+        .await;
 
         let initial = connection.health();
         assert_eq!(initial.state, TransportState::Connected);
@@ -732,18 +819,25 @@ mod health_tests {
         connection
             .send_routing_indication(&[0x11, 0x22])
             .await
-            .unwrap();
+            .expect("connection .send_routing_indication(&[0x11, 0x2... should succeed");
         let mut outbound = [0_u8; 64];
-        outbound_receiver.recv_from(&mut outbound).await.unwrap();
+        outbound_receiver
+            .recv_from(&mut outbound)
+            .await
+            .expect("outbound_receiver.recv_from(&mut outbound).await should succeed");
 
-        let inbound_sender = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let inbound_sender = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
         let inbound = KnxIpFrame::new(ServiceType::RoutingIndication, vec![0x33, 0x44]);
         inbound_sender
             .send_to(&inbound.serialize(), connection.local_addr())
             .await
-            .unwrap();
+            .expect("inbound_sender .send_to(&inbound.serialize(), c... should succeed");
         assert_eq!(
-            Connection::recv(&connection).await.unwrap(),
+            Connection::recv(&connection)
+                .await
+                .expect("await should succeed"),
             inbound.serialize()
         );
 
@@ -753,7 +847,7 @@ mod health_tests {
             connection
                 .process_routing_message(&lost.serialize())
                 .await
-                .unwrap(),
+                .expect("value should be present"),
             []
         );
 
@@ -789,17 +883,34 @@ mod health_tests {
     // connection, not a computed ratio.
     #[allow(clippy::float_cmp)]
     async fn connection_health_is_independent_between_routing_connections() {
-        let sink_a = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let sink_b = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connection_a = test_connection(sink_a.local_addr().unwrap()).await;
-        let connection_b = test_connection(sink_b.local_addr().unwrap()).await;
+        let sink_a = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let sink_b = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connection_a = test_connection(
+            sink_a
+                .local_addr()
+                .expect("sink_a.local_addr() should succeed"),
+        )
+        .await;
+        let connection_b = test_connection(
+            sink_b
+                .local_addr()
+                .expect("sink_b.local_addr() should succeed"),
+        )
+        .await;
 
         let lost = KnxIpFrame::new(ServiceType::RoutingLostMessage, vec![4, 0, 0, 1]);
         connection_a
             .process_routing_message(&lost.serialize())
             .await
-            .unwrap();
-        connection_a.send_routing_indication(&[0x01]).await.unwrap();
+            .expect("connection_a .process_routing_message(&lost.ser... should succeed");
+        connection_a
+            .send_routing_indication(&[0x01])
+            .await
+            .expect("connection_a.send_routing_indication(&[0x01]).a... should succeed");
 
         let health_a = connection_a.health();
         let health_b = connection_b.health();

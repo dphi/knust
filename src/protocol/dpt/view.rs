@@ -1,6 +1,41 @@
 //! Zero-copy view types for DPT-encoded bytes.
 
-use super::dpt_hvac_status::{
+use super::basic::binary_control::Control2View;
+use super::basic::boolean::BoolView;
+use super::basic::character::CharacterView;
+use super::basic::dimming_control::ControlView;
+use super::basic::string::StrView;
+use super::color::color_temperature_transition::ColorTemperatureTransitionView;
+use super::color::relative_color::RelativeColorView;
+use super::color::rgb::RgbView;
+use super::color::rgbw::RgbwView;
+use super::color::xyy::XyyView;
+use super::color::xyy_transition::XYYColorTransitionView;
+use super::dali::battery_info::BatteryInfoView;
+use super::dali::control_gear_diagnostic::DALIControlGearDiagnosticView;
+use super::dali::converter_info::ConverterInfoView;
+use super::dali::converter_info_fix::ConverterInfoFixView;
+use super::dali::converter_status::ConverterStatusView;
+use super::dali::converter_test_info::ConverterTestInfoView;
+use super::dali::converter_test_result::ConverterTestResultView;
+use super::dali::scene_config::{DALIDiagnosticsView, SceneConfigView};
+use super::device::access_data::AccessDataView;
+use super::device::alarm_info::AlarmInfoView;
+use super::device::channel_activation::ChannelActivation24View;
+use super::device::combined_info_on_off::CombinedInfoOnOffView;
+use super::device::combined_position::CombinedPositionView;
+use super::device::double_nibble::DoubleNibbleView;
+use super::device::forecast::ForecastView;
+use super::device::geographical_location::GeographicalLocationView;
+use super::device::knx_version::VersionView;
+use super::device::language_codes::CodeView;
+use super::device::mbus_address::MBusAddressView;
+use super::device::prioritised_mode::PrioritisedModeControlView;
+use super::device::scaling::{ScalingSpeedView, ScalingStepTimeView};
+use super::device::shutter_status::StatusSABView;
+use super::dpt_type::DptType;
+use super::hvac::actuator_status::ActuatorView;
+use super::hvac::controller_status::{
     ChannelActivation8View, ChannelActivation16View, DHWControllerStatusView, DeviceControlView,
     ForcingSignalCoolView, ForcingSignalView, FuelTypeSetView, GeneralStatusView,
     LightActuatorErrorInfoView, PhasesStatusView, RFFilterInfoView, RFModeInfoView,
@@ -9,530 +44,27 @@ use super::dpt_hvac_status::{
     StatusHVAView, StatusRTCView, StatusRTSMView, SupportedMediaView,
     VentilationControllerStatusView, VirtualDryContactView,
 };
-use super::dpt_relative_color::RelativeColorView;
-use super::dpt_setpoints::{
+use super::hvac::hvac_mode::EnumView;
+use super::hvac::mode_next::ModeNextView;
+use super::hvac::setpoints::{
     SetpointShifts3View, SetpointShifts4View, Setpoints3View, Setpoints4View,
 };
-use super::dpt_type::DptType;
-use super::dpt4::CharacterView;
-use super::dpt15::AccessDataView;
-use super::dpt16::StrView;
-use super::dpt25::DoubleNibbleView;
-use super::dpt26::SceneInfoView;
-use super::dpt27::CombinedInfoOnOffView;
-use super::dpt30::ChannelActivation24View;
-use super::dpt206::ModeNextView;
-use super::dpt207::ActuatorView;
-use super::dpt217::VersionView;
-use super::dpt219::AlarmInfoView;
-use super::dpt225::{ScalingSpeedView, ScalingStepTimeView};
-use super::dpt229::MeteringValueView;
-use super::dpt230::MBusAddressView;
-use super::dpt234::CodeView;
-use super::dpt236::PrioritisedModeControlView;
-use super::dpt237::DALIControlGearDiagnosticView;
-use super::dpt238::{DALIDiagnosticsView, SceneConfigView};
-use super::dpt240::CombinedPositionView;
-use super::dpt241::StatusSABView;
-use super::dpt243::XYYColorTransitionView;
-use super::dpt244::ConverterStatusView;
-use super::dpt245::ConverterTestResultView;
-use super::dpt246::BatteryInfoView;
-use super::dpt247::ConverterTestInfoView;
-use super::dpt248::ConverterInfoFixView;
-use super::dpt249::ColorTemperatureTransitionView;
-use super::dpt255::GeographicalLocationView;
-use super::dpt272::ConverterInfoView;
-use super::dpt273::ForecastView;
-
-/// A borrowed view of the low-bit boolean used by DPT 1.
-#[derive(Debug, Clone, Copy)]
-pub struct BoolView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> BoolView<'payload> {
-    /// Return the value encoded in the low bit.
-    #[must_use]
-    pub fn value(&self) -> bool {
-        (self.0[0] & 0x01) != 0
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a DPT 3 control bit and step code.
-#[derive(Debug, Clone, Copy)]
-pub struct ControlView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> ControlView<'payload> {
-    /// Returns the direction bit; its meaning depends on the DPT subtype.
-    #[must_use]
-    pub fn step(&self) -> bool {
-        (self.0[0] & 0x08) != 0
-    }
-    /// Returns the encoded step size in the range 0–7.
-    #[must_use]
-    pub fn step_code(&self) -> u8 {
-        self.0[0] & 0x07
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of the control and value bits used by DPT 2.
-#[derive(Debug, Clone, Copy)]
-pub struct Control2View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> Control2View<'payload> {
-    /// Return the control bit.
-    #[must_use]
-    pub fn control(&self) -> bool {
-        (self.0[0] & 0x02) != 0
-    }
-    /// Return the value bit.
-    #[must_use]
-    pub fn value(&self) -> bool {
-        (self.0[0] & 0x01) != 0
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of an unsigned one-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct U8View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> U8View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> u8 {
-        self.0[0]
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.0[0])
-    }
-    /// Maps the raw range `0..=255` linearly to `0.0..=100.0` percent.
-    #[must_use]
-    pub fn scaled_percent(&self) -> f64 {
-        f64::from(self.0[0]) * 100.0 / 255.0
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a signed one-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct I8View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> I8View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> i8 {
-        self.0[0] as i8
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of an unsigned, big-endian two-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct U16View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> U16View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> u16 {
-        u16::from_be_bytes([self.0[0], self.0[1]])
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a signed, big-endian two-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct I16View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> I16View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> i16 {
-        i16::from_be_bytes([self.0[0], self.0[1]])
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a KNX two-byte floating-point value.
-#[derive(Debug, Clone, Copy)]
-pub struct Float2ByteView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> Float2ByteView<'payload> {
-    /// Decode the floating-point value as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        let b = self.0;
-        let raw = (u16::from(b[0]) << 8) | u16::from(b[1]);
-        let m = raw & 0x07FF;
-        let m = if raw & 0x8000 != 0 {
-            (m as i16) - 2048
-        } else {
-            m as i16
-        };
-        let e = u32::from((raw >> 11) & 0x0F);
-        0.01 * f64::from(m) * f64::from(1u32 << e)
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of an unsigned, big-endian four-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct U32View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> U32View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> u32 {
-        u32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a signed, big-endian four-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct I32View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> I32View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> i32 {
-        i32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
-    }
-    /// Return the decoded integer as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a big-endian IEEE 754 single-precision value.
-#[derive(Debug, Clone, Copy)]
-pub struct Float4ByteView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> Float4ByteView<'payload> {
-    /// Decode the floating-point value as an `f64`.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        let bytes = [self.0[0], self.0[1], self.0[2], self.0[3]];
-        f64::from(f32::from_be_bytes(bytes))
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a signed, big-endian eight-byte value.
-#[derive(Debug, Clone, Copy)]
-pub struct I64View<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> I64View<'payload> {
-    /// Return the decoded integer.
-    #[must_use]
-    pub fn value(&self) -> i64 {
-        i64::from_be_bytes([
-            self.0[0], self.0[1], self.0[2], self.0[3], self.0[4], self.0[5], self.0[6], self.0[7],
-        ])
-    }
-    /// Converts the value to `f64`, which can lose precision for large integers.
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        self.value() as f64
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a DPT 10 day-of-week and time value.
-#[derive(Debug, Clone, Copy)]
-pub struct TimeView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> TimeView<'payload> {
-    /// Returns 0 for no day, or 1–7 for Monday through Sunday.
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        (self.0[0] >> 5) & 0x07
-    }
-    /// Return the encoded hour.
-    #[must_use]
-    pub fn hour(&self) -> u8 {
-        self.0[0] & 0x1F
-    }
-    /// Return the encoded minute.
-    #[must_use]
-    pub fn minute(&self) -> u8 {
-        self.0[1] & 0x3F
-    }
-    /// Return the encoded second.
-    #[must_use]
-    pub fn second(&self) -> u8 {
-        self.0[2] & 0x3F
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a DPT 11 calendar date.
-#[derive(Debug, Clone, Copy)]
-pub struct DateView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> DateView<'payload> {
-    /// Return the encoded day of the month.
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        self.0[0] & 0x1F
-    }
-    /// Return the encoded month.
-    #[must_use]
-    pub fn month(&self) -> u8 {
-        self.0[1] & 0x0F
-    }
-    /// Expands years 90–99 to 1990–1999 and 0–89 to 2000–2089.
-    /// Values 100–127 are invalid DPT 11 years and expand to 2000–2027.
-    #[must_use]
-    pub fn year(&self) -> u16 {
-        let y = u16::from(self.0[2] & 0x7F);
-        if y >= 90 { 1900 + y } else { 2000 + y }
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of the date and time fields in a DPT 19 payload.
-///
-/// Accessors return the encoded fields without checking their validity flags.
-/// Inspect [`Self::raw`] before using fields that may be marked absent.
-#[derive(Debug, Clone, Copy)]
-pub struct DateTimeView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> DateTimeView<'payload> {
-    /// Expand the encoded year offset to a four-digit year from 1900 to 2155.
-    #[must_use]
-    pub fn year(&self) -> u16 {
-        u16::from(self.0[0]) + 1900
-    }
-    /// Return the encoded month.
-    #[must_use]
-    pub fn month(&self) -> u8 {
-        self.0[1] & 0x0F
-    }
-    /// Return the encoded day of the month.
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        self.0[2] & 0x1F
-    }
-    /// Return 0 for unspecified, or 1–7 for Monday through Sunday.
-    #[must_use]
-    pub fn day_of_week(&self) -> u8 {
-        (self.0[3] >> 5) & 0x07
-    }
-    /// Return the encoded hour.
-    #[must_use]
-    pub fn hour(&self) -> u8 {
-        self.0[3] & 0x1F
-    }
-    /// Return the encoded minute.
-    #[must_use]
-    pub fn minute(&self) -> u8 {
-        self.0[4] & 0x3F
-    }
-    /// Return the encoded second.
-    #[must_use]
-    pub fn second(&self) -> u8 {
-        self.0[5] & 0x3F
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a DPT scene number and its control bit.
-#[derive(Debug, Clone, Copy)]
-pub struct SceneView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> SceneView<'payload> {
-    /// Returns the one-based scene number, in the range 1–64.
-    #[must_use]
-    pub fn scene_number(&self) -> u8 {
-        (self.0[0] & 0x3F) + 1
-    }
-    /// Returns whether the scene control requests learning rather than recall.
-    #[must_use]
-    pub fn learn(&self) -> bool {
-        (self.0[0] & 0x80) != 0
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of a one-byte enumeration value.
-#[derive(Debug, Clone, Copy)]
-pub struct EnumView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> EnumView<'payload> {
-    /// Return the encoded enumeration value.
-    #[must_use]
-    pub fn value(&self) -> u8 {
-        self.0[0]
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of red, green, and blue channel values.
-#[derive(Debug, Clone, Copy)]
-pub struct RgbView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> RgbView<'payload> {
-    /// Return the red channel.
-    #[must_use]
-    pub fn r(&self) -> u8 {
-        self.0[0]
-    }
-    /// Return the green channel.
-    #[must_use]
-    pub fn g(&self) -> u8 {
-        self.0[1]
-    }
-    /// Return the blue channel.
-    #[must_use]
-    pub fn b(&self) -> u8 {
-        self.0[2]
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of red, green, blue, and white channel values.
-///
-/// Accessors return the encoded channels without checking the DPT 251
-/// validity flags. Inspect [`Self::raw`] when channel validity matters.
-#[derive(Debug, Clone, Copy)]
-pub struct RgbwView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> RgbwView<'payload> {
-    /// Return the red channel.
-    #[must_use]
-    pub fn r(&self) -> u8 {
-        self.0[0]
-    }
-    /// Return the green channel.
-    #[must_use]
-    pub fn g(&self) -> u8 {
-        self.0[1]
-    }
-    /// Return the blue channel.
-    #[must_use]
-    pub fn b(&self) -> u8 {
-        self.0[2]
-    }
-    /// Return the white channel.
-    #[must_use]
-    pub fn w(&self) -> u8 {
-        self.0[3]
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
-
-/// A borrowed view of xy chromaticity coordinates and brightness.
-///
-/// Coordinates are normalized to `0.0..=1.0`; brightness is the raw byte.
-/// Accessors return the encoded fields without checking the DPT 242 validity
-/// flags. Inspect [`Self::raw`] when field validity matters.
-#[derive(Debug, Clone, Copy)]
-pub struct XyyView<'payload>(pub(crate) &'payload [u8]);
-impl<'payload> XyyView<'payload> {
-    /// Return the normalized x chromaticity coordinate.
-    #[must_use]
-    pub fn x(&self) -> f32 {
-        f32::from(u16::from_be_bytes([self.0[0], self.0[1]])) / 65535.0
-    }
-    /// Return the normalized y chromaticity coordinate.
-    #[must_use]
-    pub fn y(&self) -> f32 {
-        f32::from(u16::from_be_bytes([self.0[2], self.0[3]])) / 65535.0
-    }
-    /// Return the encoded brightness byte.
-    #[must_use]
-    pub fn brightness(&self) -> u8 {
-        self.0[4]
-    }
-    /// Returns the original payload bytes without copying.
-    #[must_use]
-    pub fn raw(&self) -> &'payload [u8] {
-        self.0
-    }
-}
+use super::metering::metering_value::MeteringValueView;
+use super::metering::tariff_energy::TariffActiveEnergyView;
+use super::numeric::float16::Float2ByteView;
+use super::numeric::float32::Float4ByteView;
+use super::numeric::signed8::I8View;
+use super::numeric::signed16::I16View;
+use super::numeric::signed32::I32View;
+use super::numeric::signed64::I64View;
+use super::numeric::unsigned8::U8View;
+use super::numeric::unsigned16::U16View;
+use super::numeric::unsigned32::U32View;
+use super::scene::scene_info::SceneInfoView;
+use super::scene::scene_number::SceneView;
+use super::time::date::DateView;
+use super::time::date_time::DateTimeView;
+use super::time::time_of_day::TimeView;
 
 /// Zero-copy view into DPT-encoded bytes.
 ///
@@ -622,6 +154,8 @@ pub enum DptView<'payload> {
     AlarmInfo(AlarmInfoView<'payload>),
     /// A borrowed [`BatteryInfoView`].
     BatteryInfo(BatteryInfoView<'payload>),
+    /// A borrowed [`TariffActiveEnergyView`].
+    TariffActiveEnergy(TariffActiveEnergyView<'payload>),
     /// A borrowed [`ConverterStatusView`].
     ConverterStatus(ConverterStatusView<'payload>),
     /// A borrowed [`ConverterInfoFixView`].
@@ -731,6 +265,10 @@ impl<'payload> DptView<'payload> {
             Self::Float4Byte(v) => Some(v.as_f64()),
             Self::I64(v) => Some(v.as_f64()),
             Self::Scene(v) => Some(f64::from(v.scene_number())),
+            Self::TariffActiveEnergy(v) => {
+                let value = v.value();
+                value.energy_valid.then(|| f64::from(value.energy))
+            }
             Self::Enum(v) => Some(f64::from(v.value())),
             Self::Control(_)
             | Self::Control2(_)
@@ -852,6 +390,7 @@ impl<'payload> DptView<'payload> {
             Self::MeteringValue(v) => v.raw(),
             Self::AlarmInfo(v) => v.raw(),
             Self::BatteryInfo(v) => v.raw(),
+            Self::TariffActiveEnergy(v) => v.raw(),
             Self::ConverterStatus(v) => v.raw(),
             Self::ConverterInfoFix(v) => v.raw(),
             Self::ConverterInfo(v) => v.raw(),
@@ -951,6 +490,7 @@ impl DptView<'_> {
             Self::MeteringValue(v) => v.value().to_string(),
             Self::AlarmInfo(v) => v.value().to_string(),
             Self::BatteryInfo(v) => v.value().to_string(),
+            Self::TariffActiveEnergy(v) => v.value().to_string(),
             Self::ConverterStatus(v) => v.value().to_string(),
             Self::ConverterInfoFix(v) => v.value().to_string(),
             Self::ConverterInfo(v) => v.value().to_string(),

@@ -1,9 +1,9 @@
 #![cfg(feature = "dpt")]
 
-use knust::protocol::dpt::dpt4::CharacterView;
+use knust::protocol::dpt::basic::character::CharacterView;
 use knust::protocol::dpt::{
-    CharacterAscii, CharacterLatin1, DPTCharacter, DPTCharacterLatin1, DptPayload, DptRegistry,
-    DptType, DptValue, DptView, WriteValue,
+    CharacterAscii, CharacterLatin1, DPTCharacter, DPTCharacterLatin1, DptPayload, DptType,
+    DptValue, DptView, WriteValue,
 };
 
 #[test]
@@ -20,9 +20,16 @@ fn character_encoding_matches_xknx_vectors() {
         ("€", b'?', b'?'),
         ("😀", b'?', b'?'),
     ] {
-        assert_eq!(DPTCharacter::try_new(input).unwrap().as_bytes(), [ascii]);
         assert_eq!(
-            DPTCharacterLatin1::try_new(input).unwrap().as_bytes(),
+            DPTCharacter::try_new(input)
+                .expect("DPTCharacter::try_new(input) should succeed")
+                .as_bytes(),
+            [ascii]
+        );
+        assert_eq!(
+            DPTCharacterLatin1::try_new(input)
+                .expect("DPTCharacterLatin1::try_new(input) should succeed")
+                .as_bytes(),
             [latin1]
         );
         for (dpt, expected) in [
@@ -30,13 +37,19 @@ fn character_encoding_matches_xknx_vectors() {
             (DptType::CharacterLatin1, latin1),
         ] {
             assert_eq!(
-                dpt.encode(&DptPayload::String(input.into())).unwrap(),
+                dpt.encode(&DptPayload::String(input.into()))
+                    .expect("test value should be available"),
                 [expected]
             );
-            assert_eq!(dpt.parse(input).unwrap(), [expected]);
+            assert_eq!(
+                dpt.parse(input).expect("dpt.parse(input) should succeed"),
+                [expected]
+            );
         }
     }
-    let value: CharacterLatin1 = "é".resolve(DptType::CharacterLatin1).unwrap();
+    let value: CharacterLatin1 = "é"
+        .resolve(DptType::CharacterLatin1)
+        .expect("\"é\".resolve(DptType::CharacterLatin1) should succeed");
     assert_eq!(value.value(), "é");
 }
 
@@ -62,7 +75,9 @@ fn all_character_octets_decode_consistently() {
                 },
             ),
         ] {
-            let view = dpt.decode_ref(&raw).unwrap();
+            let view = dpt
+                .decode_ref(&raw)
+                .expect("dpt.decode_ref(&raw) should succeed");
             let DptView::Character(character) = view else {
                 panic!("expected a character view");
             };
@@ -77,9 +92,13 @@ fn all_character_octets_decode_consistently() {
             assert_eq!(view.as_f64(), None);
             assert_eq!(view.as_bool(), None);
             let typed = if dpt == DptType::Character {
-                CharacterAscii::from_bytes(&raw).unwrap().value()
+                CharacterAscii::from_bytes(&raw)
+                    .expect("CharacterAscii::from_bytes(&raw) should succeed")
+                    .value()
             } else {
-                CharacterLatin1::from_bytes(&raw).unwrap().value()
+                CharacterLatin1::from_bytes(&raw)
+                    .expect("CharacterLatin1::from_bytes(&raw) should succeed")
+                    .value()
             };
             assert_eq!(typed, expected);
         }
@@ -88,7 +107,6 @@ fn all_character_octets_decode_consistently() {
 
 #[test]
 fn character_length_validation_and_registry() {
-    let registry = DptRegistry::new();
     for (dpt, name) in [
         (DptType::Character, "character"),
         (DptType::CharacterLatin1, "character_latin_1"),
@@ -96,8 +114,13 @@ fn character_length_validation_and_registry() {
         let number = dpt.number_str();
         assert_eq!(number.parse::<DptType>().ok(), Some(dpt));
         assert_eq!(dpt.byte_length(), 1);
-        assert_eq!(registry.metadata(&number).unwrap().byte_length, 1);
-        assert_eq!(registry.dpt_number_for_value_type(name).unwrap(), number);
+        assert_eq!(
+            DptType::from_value_type(name)
+                .map(|dpt| dpt.to_string())
+                .ok_or("unknown value type")
+                .expect("datapoint operation should succeed"),
+            number
+        );
         assert!(dpt.encode(&DptPayload::UnsignedInt(65)).is_err());
         for input in ["AB", "éé", "A ", "  ", "e\u{301}"] {
             assert!(dpt.parse(input).is_err());
@@ -107,27 +130,34 @@ fn character_length_validation_and_registry() {
         }
         for raw in [&[][..], &[0, 1][..], &[0; 14][..]] {
             assert!(dpt.decode_ref(raw).is_err());
-            assert!(registry.decode(&number, raw).is_err());
+            assert!(
+                &number
+                    .parse::<DptType>()
+                    .expect("known DPT number")
+                    .decode_ref(raw)
+                    .is_err()
+            );
             assert!(CharacterAscii::decode(raw).is_err());
             assert!(CharacterLatin1::decode(raw).is_err());
         }
     }
-    assert_eq!(CharacterAscii::dpt_type().unwrap(), DptType::Character);
     assert_eq!(
-        CharacterLatin1::dpt_type().unwrap(),
+        CharacterAscii::dpt_type().expect("CharacterAscii::dpt_type() should succeed"),
+        DptType::Character
+    );
+    assert_eq!(
+        CharacterLatin1::dpt_type().expect("CharacterLatin1::dpt_type() should succeed"),
         DptType::CharacterLatin1
     );
-    let ascii = registry.decode("4.001", &[0x41]).unwrap();
-    assert_eq!(ascii.downcast_ref::<CharacterAscii>().unwrap().value(), "A");
-    let latin1 = registry.decode("4.002", &[0xe9]).unwrap();
+    let ascii = CharacterAscii::decode(&[0x41]).expect("datapoint operation should succeed");
+    assert_eq!(&ascii.value(), "A");
+    let latin1 = CharacterLatin1::decode(&[0xe9]).expect("datapoint operation should succeed");
+    assert_eq!(&latin1.value(), "é");
     assert_eq!(
-        latin1.downcast_ref::<CharacterLatin1>().unwrap().value(),
-        "é"
-    );
-    assert_eq!(
-        registry
-            .encode("4.002", &CharacterLatin1::try_new("é").unwrap())
-            .unwrap(),
+        CharacterLatin1::try_new("é")
+            .expect("CharacterLatin1::try_new(\"é\") should succeed")
+            .encode()
+            .expect("value should be present"),
         [0xe9]
     );
 }

@@ -10,7 +10,12 @@ fn runtime_time_checks_each_field() {
         minute: 59,
         second: 59,
     };
-    assert_eq!(DptType::TimeOfDay.encode(&valid).unwrap(), [0xf7, 59, 59]);
+    assert_eq!(
+        DptType::TimeOfDay
+            .encode(&valid)
+            .expect("DptType::TimeOfDay.encode(&valid) should succeed"),
+        [0xf7, 59, 59]
+    );
     for (day, hour, minute, second) in [(8, 0, 0, 0), (0, 24, 0, 0), (0, 0, 60, 0), (0, 0, 0, 60)] {
         let payload = DptPayload::Time {
             day,
@@ -30,7 +35,9 @@ fn runtime_date_checks_calendar_fields_and_year_boundaries() {
     for (day, month, year, expected) in [(1, 1, 1990, 90), (31, 12, 2089, 89)] {
         let payload = DptPayload::Date { day, month, year };
         assert_eq!(
-            DptType::Date.encode(&payload).unwrap(),
+            DptType::Date
+                .encode(&payload)
+                .expect("DptType::Date.encode(&payload) should succeed"),
             [day, month, expected]
         );
     }
@@ -62,7 +69,9 @@ fn runtime_datetime_checks_fields_and_24_hour_boundary() {
         second: 0,
     };
     assert_eq!(
-        DptType::DateTime.encode(&first).unwrap(),
+        DptType::DateTime
+            .encode(&first)
+            .expect("DptType::DateTime.encode(&first) should succeed"),
         [0, 1, 1, 0, 0, 0, 0, 0]
     );
     let last = DptPayload::DateTime {
@@ -75,7 +84,9 @@ fn runtime_datetime_checks_fields_and_24_hour_boundary() {
         second: 0,
     };
     assert_eq!(
-        DptType::DateTime.encode(&last).unwrap(),
+        DptType::DateTime
+            .encode(&last)
+            .expect("DptType::DateTime.encode(&last) should succeed"),
         [255, 12, 31, 0xf8, 0, 0, 0, 0]
     );
     for (year, month, day, day_of_week, hour, minute, second) in [
@@ -114,13 +125,15 @@ fn runtime_scene_numbers_must_be_one_based() {
         assert_eq!(
             DptType::SceneNumber
                 .encode(&DptPayload::Scene(scene))
-                .unwrap(),
+                .expect("value should be present"),
             [encoded]
         );
         for learn in [false, true] {
             let payload = DptPayload::SceneControl { scene, learn };
             assert_eq!(
-                DptType::SceneControl.encode(&payload).unwrap(),
+                DptType::SceneControl
+                    .encode(&payload)
+                    .expect("DptType::SceneControl.encode(&payload) should succeed"),
                 [encoded | if learn { 0x80 } else { 0 }]
             );
         }
@@ -149,7 +162,9 @@ fn runtime_color_coordinates_must_be_finite_and_normalized() {
         brightness: 128,
     };
     assert_eq!(
-        DptType::ColorXYY.encode(&valid).unwrap(),
+        DptType::ColorXYY
+            .encode(&valid)
+            .expect("DptType::ColorXYY.encode(&valid) should succeed"),
         [0, 0, 255, 255, 128, 3]
     );
     for coordinate in [-0.01, 1.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
@@ -173,7 +188,7 @@ fn runtime_four_byte_float_must_be_finite_and_representable() {
         assert_eq!(
             DptType::Acceleration
                 .encode(&DptPayload::Float(f64::from(value)))
-                .unwrap(),
+                .expect("value should be present"),
             value.to_be_bytes()
         );
     }

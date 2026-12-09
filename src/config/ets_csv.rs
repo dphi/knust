@@ -204,11 +204,14 @@ mod tests {
         let csv = "\"Group name\";\"Address\";\"Central\";\"Unfiltered\";\"Description\";\"DatapointType\";\"Security\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"\";\"\";\"\";\"DPST-9-1\";\"\"\n\
                    \"Hall Light\";\"1/2/4\";\"\";\"\";\"\";\"DPST-1-1\";\"\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 2);
         let temp = map
-            .get(&RawGroupAddress::from_parts(1, 2, 3).unwrap())
-            .unwrap();
+            .get(
+                &RawGroupAddress::from_parts(1, 2, 3)
+                    .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed"),
+            )
+            .expect("map .get(&RawGroupAddress::from_parts(1, 2, 3).... should succeed");
         assert_eq!(temp.dpt, DptType::Temperature);
         assert_eq!(temp.name, "Living Room Temp");
     }
@@ -217,17 +220,20 @@ mod tests {
     fn test_parse_ets5_with_description() {
         let csv = "\"Group name\";\"Address\";\"Description\";\"DatapointType\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"Temperature sensor\";\"DPST-9-1\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         let temp = map
-            .get(&RawGroupAddress::from_parts(1, 2, 3).unwrap())
-            .unwrap();
+            .get(
+                &RawGroupAddress::from_parts(1, 2, 3)
+                    .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed"),
+            )
+            .expect("map .get(&RawGroupAddress::from_parts(1, 2, 3).... should succeed");
         assert_eq!(temp.description.as_deref(), Some("Temperature sensor"));
     }
 
     #[test]
     fn test_parse_ets6_tab_format() {
         let csv = "Name\tAddress\tDatapointType\nKitchen Light\t2/1/0\t9.001\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 1);
     }
 
@@ -244,7 +250,7 @@ mod tests {
     #[test]
     fn test_bom_handling() {
         let csv = "\u{FEFF}\"Group name\";\"Address\";\"DatapointType\"\n\"Test\";\"1/0/1\";\"DPST-1-1\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 1);
     }
 }

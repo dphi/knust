@@ -218,8 +218,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_component_level(Component::Application, LogLevel::Info);
 
     // Enable advanced logging features
-    logging_config.set_protocol_events(true);
-    logging_config.set_hex_dump(true);
+    logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
+    logging_config.set_hex_dump(knust::HexDumpLogging::Enabled);
     logging_config.set_max_hex_dump_size(128);
 
     println!("📋 Logging Configuration:");
@@ -240,7 +240,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .gateway("192.168.1.100:3671".parse()?)
         .individual_address("1.1.244".parse()?)
         .timeout(std::time::Duration::from_millis(7000))
-        .auto_reconnect(true)
+        .auto_reconnect(knust::AutoReconnect::Enabled)
         .build()
         .await?;
 

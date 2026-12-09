@@ -6,7 +6,7 @@ use std::env;
 use std::time::Duration;
 use tokio::time;
 
-use knust::application::callbacks::TelegramCallbackFn;
+use knust::client::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
 use knust::protocol::telegram::Telegram;
 use knust::{ConnectionConfig, ConnectionType, Knx};

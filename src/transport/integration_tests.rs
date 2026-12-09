@@ -16,8 +16,12 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let conn_config = config.create_udp_tunneling_config().unwrap();
-        let gateway_addr = conn_config.gateway.unwrap();
+        let conn_config = config
+            .create_udp_tunneling_config()
+            .expect("config.create_udp_tunneling_config() should succeed");
+        let gateway_addr = conn_config
+            .gateway
+            .expect("conn_config.gateway should succeed");
 
         println!("Testing UDP tunneling connection to {gateway_addr}");
 
@@ -67,8 +71,12 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let conn_config = config.create_tcp_tunneling_config().unwrap();
-        let gateway_addr = conn_config.gateway.unwrap();
+        let conn_config = config
+            .create_tcp_tunneling_config()
+            .expect("config.create_tcp_tunneling_config() should succeed");
+        let gateway_addr = conn_config
+            .gateway
+            .expect("conn_config.gateway should succeed");
 
         println!("Testing TCP tunneling connection to {gateway_addr}");
 
@@ -118,7 +126,9 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let gateway_addr = config.gateway_addr().unwrap();
+        let gateway_addr = config
+            .gateway_addr()
+            .expect("config.gateway_addr() should succeed");
         println!("Comparing UDP vs TCP connections to {gateway_addr}");
 
         // Test UDP connection
@@ -169,7 +179,9 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let gateway_addr = config.gateway_addr().unwrap();
+        let gateway_addr = config
+            .gateway_addr()
+            .expect("config.gateway_addr() should succeed");
         println!("Testing connection resilience to {gateway_addr}");
 
         let mut successful_connections = 0;
@@ -218,8 +230,12 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let conn_config = config.create_tcp_tunneling_config().unwrap();
-        let gateway_addr = conn_config.gateway.unwrap();
+        let conn_config = config
+            .create_tcp_tunneling_config()
+            .expect("config.create_tcp_tunneling_config() should succeed");
+        let gateway_addr = conn_config
+            .gateway
+            .expect("conn_config.gateway should succeed");
 
         println!("Testing TCP telegram exchange with {gateway_addr}");
 
@@ -311,8 +327,12 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let conn_config = config.create_udp_tunneling_config().unwrap();
-        let gateway_addr = conn_config.gateway.unwrap();
+        let conn_config = config
+            .create_udp_tunneling_config()
+            .expect("config.create_udp_tunneling_config() should succeed");
+        let gateway_addr = conn_config
+            .gateway
+            .expect("conn_config.gateway should succeed");
 
         println!("Testing UDP telegram exchange with {gateway_addr}");
 
@@ -435,8 +455,12 @@ mod tests {
         let config = TestConfig::load();
         skip_if_no_gateway!(config);
 
-        let conn_config = config.create_tcp_tunneling_config().unwrap();
-        let gateway_addr = conn_config.gateway.unwrap();
+        let conn_config = config
+            .create_tcp_tunneling_config()
+            .expect("config.create_tcp_tunneling_config() should succeed");
+        let gateway_addr = conn_config
+            .gateway
+            .expect("conn_config.gateway should succeed");
 
         println!("Testing TCP tunneling ACK response with {gateway_addr}");
 
@@ -523,7 +547,9 @@ mod tests {
         let _config = TestConfig::load();
 
         // This test works even without a real gateway by using an unreachable address
-        let unreachable_addr = "192.0.2.1:3671".parse().unwrap(); // RFC 5737 test address
+        let unreachable_addr = "192.0.2.1:3671"
+            .parse()
+            .expect("\"192.0.2.1:3671\".parse() should succeed"); // RFC 5737 test address
 
         println!("Testing timeout handling with unreachable address");
 

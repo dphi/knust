@@ -2,13 +2,12 @@
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DPTScalingSpeed, DPTScalingStepTime, DptPayload, DptRegistry, DptType, DptValue, ScalingSpeed,
+    DPTScalingSpeed, DPTScalingStepTime, DptPayload, DptType, DptValue, ScalingSpeed,
     ScalingStepTime,
 };
 
 #[test]
 fn scaling_times_validate_writes_but_decode_zero_wire_values() {
-    let registry = DptRegistry::new();
     for (dpt, number, resolution) in [
         (DptType::ScalingSpeed, "225.001", 100u32),
         (DptType::ScalingStepTime, "225.002", 1u32),
@@ -17,12 +16,31 @@ fn scaling_times_validate_writes_but_decode_zero_wire_values() {
         for ticks in [1u32, 2, 255, 65535] {
             for percent in 1..=100 {
                 let value = scaling_payload(dpt, ticks * resolution, percent);
-                let raw = dpt.encode(&value).unwrap();
-                assert_eq!(&raw[..2], u16::try_from(ticks).unwrap().to_be_bytes());
-                let view = dpt.decode_ref(&raw).unwrap();
+                let raw = dpt
+                    .encode(&value)
+                    .expect("dpt.encode(&value) should succeed");
+                assert_eq!(
+                    &raw[..2],
+                    u16::try_from(ticks)
+                        .expect("u16::try_from(ticks) should succeed")
+                        .to_be_bytes()
+                );
+                let view = dpt
+                    .decode_ref(&raw)
+                    .expect("dpt.decode_ref(&raw) should succeed");
                 assert_eq!(DptPayload::from_view(view), value);
-                assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), raw);
-                assert!(registry.decode(number, &raw).is_ok());
+                assert_eq!(
+                    dpt.parse(&view.formatted(dpt))
+                        .expect("test value should be available"),
+                    raw
+                );
+                assert!(
+                    number
+                        .parse::<DptType>()
+                        .expect("known DPT number")
+                        .decode_ref(&raw)
+                        .is_ok()
+                );
             }
         }
         assert!(dpt.decode_ref(&[0; 3]).is_ok());
@@ -40,19 +58,24 @@ fn scaling_times_validate_writes_but_decode_zero_wire_values() {
         percent: 50,
     };
     assert_eq!(
-        DPTScalingSpeed::try_new(value).unwrap().as_bytes(),
+        DPTScalingSpeed::try_new(value)
+            .expect("DPTScalingSpeed::try_new(value) should succeed")
+            .as_bytes(),
         [0, 10, 128]
     );
     assert_eq!(
-        DPTScalingStepTime::try_new(step).unwrap().as_bytes(),
+        DPTScalingStepTime::try_new(step)
+            .expect("DPTScalingStepTime::try_new(step) should succeed")
+            .as_bytes(),
         [3, 232, 128]
     );
     assert_eq!(
         Telegram::group_write_value::<DPTScalingSpeed>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [0, 10, 128]
     );

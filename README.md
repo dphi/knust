@@ -15,7 +15,6 @@ knust is a high-performance, memory-safe implementation of the KNX/IP protocol f
 - **Gateway discovery** for automatic network configuration
 - **Comprehensive error handling** with structured error types
 - **Property-based testing** for correctness verification
-- **Performance monitoring** and memory management
 - **Extensive logging** with component-specific levels
 
 ## Cargo Features
@@ -25,8 +24,6 @@ knust is a high-performance, memory-safe implementation of the KNX/IP protocol f
 - `ets` (off) — ETS CSV group-address import (`parse_ets_csv`). Implies `dpt`.
 - `server` (off) — act as a KNXnet/IP tunneling server (`TunnelServer::bind`).
   Most consumers are clients and don't need it — see [Server](#server) below.
-- `cli` (off) — install the `knust` command for discovery, reads, writes, and
-  monitoring. Enables `dpt`.
 - `secure` (off) — KNX IP Secure, Data Secure group encryption and replay
   protection, and ETS keyring (`.knxkeys`) parsing. Implies `ets`.
 
@@ -88,14 +85,14 @@ use std::time::Duration;
 let knx = Knx::builder()
     .tunnel("192.168.1.100:3671".parse()?)
     .timeout(Duration::from_secs(5))
-    .auto_reconnect(true)
+    .auto_reconnect(knust::AutoReconnect::Enabled)
     .build()
     .await?;
 ```
 
 ## Command line
 
-Build and install the optional CLI with `cargo install --path . --features cli`.
+The `knust` command lives in the separate `knust-cli` crate. Install it with `cargo install --path knust-cli`.
 
 ```sh
 knust scan --local-ip 192.168.1.50
@@ -252,7 +249,7 @@ is a cheap way to *pull* the current value on demand. To *push* instead —
 react the moment a new value arrives — register a filtered callback:
 
 ```rust
-use knust::application::callbacks::{OutgoingTelegrams, TelegramFilter};
+use knust::client::callbacks::{OutgoingTelegrams, TelegramFilter};
 
 knx.register_telegram_callback_filtered(
     my_callback,
@@ -334,30 +331,10 @@ let mut logging_config = LoggingConfig::new();
 logging_config.set_default_level(LogLevel::Info);
 logging_config.set_component_level(Component::Transport, LogLevel::Debug);
 logging_config.set_component_level(Component::Protocol, LogLevel::Trace);
-logging_config.set_protocol_events(true);
-logging_config.set_hex_dump(true);
+logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
+logging_config.set_hex_dump(knust::HexDumpLogging::Enabled);
 
 init_logging(logging_config);
-```
-
-## Memory Management
-
-Monitor and optimize memory usage:
-
-```rust
-// Get memory statistics
-let stats = knx.memory_stats().await;
-println!("Current usage: {} bytes", stats.current_usage);
-println!("Peak usage: {} bytes", stats.peak_usage);
-
-// Check memory bounds
-if !knx.memory_within_bounds() {
-    println!("Memory usage exceeds limits!");
-}
-
-// Force cleanup
-let freed = knx.force_cleanup().await;
-println!("Freed {} bytes", freed);
 ```
 
 ## Error Handling
@@ -391,7 +368,6 @@ some require the `secure`/`ets` features):
 - **secure_connection**: KNX IP Secure / Data Security
 - **configuration_examples**: `ConnectionConfig` variations
 - **logging_demo**: component-level logging setup
-- **memory_optimization_demo**: memory monitoring and cleanup
 - **tunneling_connection** / **tcp_connection_demo**: UDP and TCP tunneling
 - **connection_handling**: reconnect/backoff handling
 - **packet_listener** / **telegram_monitor**: passive bus monitoring
@@ -442,7 +418,6 @@ Knx is designed for high performance:
 - **Async I/O** with tokio for scalability
 - **Memory pooling** for connection management
 - **Hot path optimization** for telegram processing
-- **Configurable memory limits** and cleanup
 
 ## Compatibility
 

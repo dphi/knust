@@ -75,7 +75,7 @@ impl Telegram {
     ///
     /// `source` is left as [`IndividualAddress::default`] (`0.0.0`) —
     /// sending this via
-    /// [`Knx::send_telegram`](crate::application::Knx::send_telegram) fills
+    /// [`Knx::send_telegram`](crate::client::Knx::send_telegram) fills
     /// it in with the bus's own configured individual address, so callers
     /// never need to know or pass it themselves.
     #[must_use]
@@ -292,7 +292,7 @@ impl Telegram {
     /// [`dpt_alias`](crate::dpt_alias)-generated switch DPT, etc.), or a
     /// human string (`"on"`); see
     /// [`WriteValue`]. This is the same
-    /// resolve/validate/encode [`Knx::group_address`](crate::application::Knx::group_address)'s
+    /// resolve/validate/encode [`Knx::group_address`](crate::client::Knx::group_address)'s
     /// typed `write` uses — reach for this directly when you want that
     /// ergonomics without registering the address first.
     ///
@@ -525,15 +525,18 @@ mod value_tests {
 
     #[test]
     fn group_write_value_accepts_bool_and_string_and_matches_typed_encode() {
-        let from_bool = Telegram::group_write_value::<DPTSwitch>(ga(), true).unwrap();
+        let from_bool = Telegram::group_write_value::<DPTSwitch>(ga(), true)
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(from_bool.telegram_type, TelegramType::GroupValueWrite);
         assert_eq!(from_bool.direction, Direction::Outgoing);
         assert_eq!(from_bool.payload, vec![0x01]);
 
-        let from_str = Telegram::group_write_value::<DPTSwitch>(ga(), "on").unwrap();
+        let from_str = Telegram::group_write_value::<DPTSwitch>(ga(), "on")
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(from_str.payload, vec![0x01]);
 
-        let off = Telegram::group_write_value::<DPTSwitch>(ga(), false).unwrap();
+        let off = Telegram::group_write_value::<DPTSwitch>(ga(), false)
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(off.payload, vec![0x00]);
     }
 
@@ -544,7 +547,8 @@ mod value_tests {
 
     #[test]
     fn group_response_value_is_a_response_not_a_write() {
-        let response = Telegram::group_response_value::<DPTSwitch>(ga(), true).unwrap();
+        let response = Telegram::group_response_value::<DPTSwitch>(ga(), true)
+            .expect("Telegram::group_response_value::<DPTSwitch>(ga(... should succeed");
         assert_eq!(response.telegram_type, TelegramType::GroupValueResponse);
         assert_eq!(response.direction, Direction::Outgoing);
         assert_eq!(response.payload, vec![0x01]);

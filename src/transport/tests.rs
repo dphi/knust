@@ -109,7 +109,7 @@ proptest! {
     /// in the correct connection type and connected state.
     #[test]
     fn test_connection_establishment_consistency(config in arb_connection_config()) {
-        let rt = tokio::runtime::Runtime::new().unwrap();
+        let rt = tokio::runtime::Runtime::new().expect("tokio::runtime::Runtime::new() should succeed");
 
         rt.block_on(async {
             match config.connection_type {
@@ -249,7 +249,7 @@ proptest! {
         supports_device_mgmt in any::<bool>(),
         serial_suffix in 0x1000u16..=0xFFFFu16,
     ) {
-        let rt = tokio::runtime::Runtime::new().unwrap();
+        let rt = tokio::runtime::Runtime::new().expect("tokio::runtime::Runtime::new() should succeed");
 
         rt.block_on(async {
             // Create a mock discovery response frame
@@ -267,18 +267,18 @@ proptest! {
                 return Ok(());
             };
 
-            let gateway = scanner.parse_discovery_response(&response_frame, addr).unwrap();
+            let gateway = scanner.parse_discovery_response(&response_frame, addr).expect("scanner.parse_discovery_response(&response_fram... should succeed");
             prop_assert_eq!(gateway.name, device_name);
             prop_assert_eq!(gateway.individual_address, Some(IndividualAddress::new(1, 0, 1)));
             prop_assert_eq!(gateway.core_version, 1);
             prop_assert!(gateway.tunneling_info.is_none());
-            prop_assert_eq!(gateway.addr, "192.168.1.100:3671".parse::<SocketAddr>().unwrap());
+            prop_assert_eq!(gateway.addr, "192.168.1.100:3671".parse::<SocketAddr>().expect("test value should be available"));
             prop_assert_eq!(gateway.device_serial, format!("SN00000000{serial_suffix:04X}"));
             prop_assert_eq!(gateway.mac_address.as_deref(), Some("02:10:20:30:40:50"));
             prop_assert_eq!(gateway.capabilities.supports_tunneling, supports_tunneling);
             prop_assert_eq!(gateway.capabilities.supports_device_management, supports_device_mgmt);
             prop_assert_eq!(gateway.capabilities.supports_routing, supports_routing);
-            prop_assert_eq!(gateway.multicast_addr, supports_routing.then(|| "224.0.23.14:3671".parse().unwrap()));
+            prop_assert_eq!(gateway.multicast_addr, supports_routing.then(|| "224.0.23.14:3671".parse().expect("parse() should succeed")));
             prop_assert!(gateway.supported_families.contains(&ServiceFamily::Core));
             Ok(())
         })?;
@@ -324,7 +324,9 @@ mod unit_tests {
             addr
         } else {
             println!("No gateway configured, using mock address for API testing");
-            "192.0.2.1:3671".parse().unwrap() // RFC 5737 test address
+            "192.0.2.1:3671"
+                .parse()
+                .expect("\"192.0.2.1:3671\".parse() should succeed") // RFC 5737 test address
         };
 
         // Test connection creation
@@ -379,7 +381,9 @@ mod unit_tests {
             addr
         } else {
             println!("No gateway configured, using mock address for API testing");
-            "192.0.2.1:3671".parse().unwrap() // RFC 5737 test address
+            "192.0.2.1:3671"
+                .parse()
+                .expect("\"192.0.2.1:3671\".parse() should succeed") // RFC 5737 test address
         };
 
         // Test connection creation

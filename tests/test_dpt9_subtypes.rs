@@ -8,7 +8,8 @@ use knust::protocol::dpt::{
 
 #[test]
 fn subtype_ranges_and_failed_writes_are_never_silently_zeroed() {
-    let address = RawGroupAddress::try_from_raw(1).unwrap();
+    let address =
+        RawGroupAddress::try_from_raw(1).expect("RawGroupAddress::try_from_raw(1) should succeed");
     for value in [f32::NAN, f32::INFINITY, -300.0] {
         assert!(DPTTemperature::try_new(value).is_err());
         assert!(Telegram::group_write_value::<DPTTemperature>(address, value).is_err());
@@ -20,7 +21,7 @@ fn subtype_ranges_and_failed_writes_are_never_silently_zeroed() {
     assert!(DPTPartsPerMillion::try_new(-1.0).is_err());
     assert!(Telegram::group_write_value::<DPTPartsPerMillion>(address, -1.0f32).is_err());
     let raw = DPTTemperatureDifference2Byte::try_new(-300.0)
-        .unwrap()
+        .expect("DPTTemperatureDifference2Byte::try_new(-300.0) should succeed")
         .as_bytes()
         .to_vec();
     assert!(DPTTemperature::decode(&raw).is_err());

@@ -27,8 +27,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_component_level(Component::Application, LogLevel::Info);
 
     // Enable protocol event logging and hex dumps
-    logging_config.set_protocol_events(true);
-    logging_config.set_hex_dump(true);
+    logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
+    logging_config.set_hex_dump(knust::HexDumpLogging::Enabled);
     logging_config.set_max_hex_dump_size(64);
 
     // Initialize the logging system
@@ -48,7 +48,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let knx = Knx::builder()
         .connection_type(ConnectionType::Routing)
         .timeout(Duration::from_millis(5000))
-        .auto_reconnect(true)
+        .auto_reconnect(knust::AutoReconnect::Enabled)
         .build()
         .await?;
 

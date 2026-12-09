@@ -7,6 +7,7 @@
 /// [`TryFrom<u8>`] returns the original identifier as the error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum PropertyDataType {
     /// Wire identifier `0x00`.
     Control = 0x00,

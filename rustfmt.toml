@@ -1,0 +1,2 @@
+# Google Rust style guide: use the standard rustfmt style.
+edition = "2024"

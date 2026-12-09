@@ -2,21 +2,20 @@
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DALIControlGearDiagnostic, DPTDALIControlGearDiagnostic, DptPayload, DptRegistry, DptType,
-    DptValue,
+    DALIControlGearDiagnostic, DPTDALIControlGearDiagnostic, DptPayload, DptType, DptValue,
 };
 
 #[test]
 fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "237.600".parse::<DptType>().ok(),
         Some(DptType::DALIControlGearDiagnostic)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("dali_control_gear_diagnostic")
-            .unwrap(),
+        DptType::from_value_type("dali_control_gear_diagnostic")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "237.600"
     );
     for raw in 0..=u16::MAX {
@@ -35,18 +34,24 @@ fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {
                 ballast_failure: bytes[0] & 2 != 0,
                 converter_error: bytes[0] & 4 != 0,
             };
-            assert_eq!(typed.unwrap().value(), value);
+            assert_eq!(typed.expect("typed should succeed").value(), value);
             assert_eq!(
-                DptPayload::from_view(view.unwrap()),
+                DptPayload::from_view(view.expect("view should succeed")),
                 DptPayload::DALIControlGearDiagnostic(value)
             );
             assert_eq!(
                 DptType::DALIControlGearDiagnostic
                     .parse(&value.to_string())
-                    .unwrap(),
+                    .expect("value should be present"),
                 [bytes[0] & 7, bytes[1]]
             );
-            assert!(registry.decode("237.600", &bytes).is_ok());
+            assert!(
+                "237.600"
+                    .parse::<DptType>()
+                    .expect("known DPT number")
+                    .decode_ref(&bytes)
+                    .is_ok()
+            );
         }
     }
     let invalid = DALIControlGearDiagnostic {
@@ -60,7 +65,8 @@ fn dali_gear_validates_group_addresses_and_ignores_reserved_bits() {
     assert!(DPTDALIControlGearDiagnostic::try_new(invalid).is_err());
     assert!(
         Telegram::group_write_value::<DPTDALIControlGearDiagnostic>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             invalid
         )
         .is_err()

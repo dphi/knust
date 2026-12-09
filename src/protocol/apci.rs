@@ -15,6 +15,7 @@ pub enum PayloadEncoding {
 }
 /// KNX group value APCI service.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GroupValueService {
     /// `A_GroupValue_Read` with no payload.
     Read,
@@ -169,7 +170,8 @@ mod tests {
         let encoded = GroupValueService::Write(vec![1]).encode();
         assert_eq!(encoded, vec![0x81]);
         assert_eq!(
-            GroupValueService::decode(0x00, &encoded).unwrap(),
+            GroupValueService::decode(0x00, &encoded)
+                .expect("GroupValueService::decode(0x00, &encoded) should succeed"),
             GroupValueService::Write(vec![1])
         );
     }
@@ -202,7 +204,8 @@ mod tests {
         let encoded = GroupValueService::Response(vec![0x0c, 0x3f]).encode();
         assert_eq!(encoded, vec![0x40, 0x0c, 0x3f]);
         assert_eq!(
-            GroupValueService::decode(0x00, &encoded).unwrap(),
+            GroupValueService::decode(0x00, &encoded)
+                .expect("GroupValueService::decode(0x00, &encoded) should succeed"),
             GroupValueService::Response(vec![0x0c, 0x3f])
         );
     }

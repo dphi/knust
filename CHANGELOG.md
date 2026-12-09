@@ -11,6 +11,43 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- **Breaking:** the `application` module is now `client`
+  (`knust::client::callbacks`, …). Root re-exports such as `knust::Knx` are
+  unchanged.
+- **Breaking:** the `knust` command moved to the `knust-cli` crate in a Cargo
+  workspace. The library's `cli` feature and its `clap` and `if-addrs`
+  dependencies are gone. Install with `cargo install knust-cli`.
+- **Breaking:** the `memory` module is removed: `MemoryMonitor`,
+  `MemoryStats`, `MemoryError`, `ConnectionPool`, `PerformanceOptimizer`,
+  `Knx::memory_stats`, `Knx::performance_stats`, `Knx::force_cleanup`,
+  `Knx::memory_within_bounds`, `Knx::memory_usage_percentage` and
+  `KnxBuilder::memory_limit_mb`. It counted only in-flight frame bytes and
+  freed nothing. `Knx::try_new_with_options` takes only `max_connections`.
+  Received frames no longer pass through its async bookkeeping.
+- **Breaking:** DPT modules are grouped by family and named after their
+  content, for example `dpt::dali::battery_info` instead of `dpt::dpt246`.
+  The types stay re-exported from `dpt`.
+- **Breaking:** `DptRegistry` and `DptMetadata` are removed. Use
+  `DptType::from_value_type` and `DptType::value_type` for value type names,
+  and `DptType::decode_ref`, `DptType::encode` or the typed `DptValue` codecs.
+- **Breaking:** `DptValue::VALUE_TYPE` is removed. The value type name is
+  stored once on `DptType`; use `DptValue::value_type()` or
+  `DptType::value_type()`.
+- DPT 235 (`TariffActiveEnergy`) decodes at runtime as its 6-byte wire value.
+  Before, `DptType::decode_ref` required 8 bytes and always failed.
+- Runtime DPT dispatch comes from one table in `dpt/table.rs`. Each DPT
+  module owns its `decode_ref`, `encode` and `parse` code.
+- **Breaking:** `KnxBuilder::auto_reconnect`, `LoggingConfig::set_protocol_events`
+  and `LoggingConfig::set_hex_dump` take the enums `AutoReconnect`,
+  `ProtocolEventLogging` and `HexDumpLogging` instead of `bool`.
+- **Breaking:** `MessageCode`, `ServiceType`, `FunctionPropertyService`,
+  `TpciFrame`, `GroupValueService`, `PropertyDataType`, `SceneCommand`,
+  `MeteringValueUnit`, `ErrorClassSystem`, `OutgoingTelegrams`,
+  `P2pAcknowledgement`, `WriteVerification`, `ProgrammingResponders`,
+  `ProgrammingMode`, `RateLimitConfig`, `QueueConfig`, `HeartbeatConfig` and
+  `ReceiveLimitConfig` are `#[non_exhaustive]`.
+- Source layout follows the Google Rust style guide (flat module files,
+  `expect` with context in tests, documented public fields).
 - Runtime encoding validates date, time, scene, color coordinates, and
   four-byte float payloads instead of masking or narrowing invalid values.
 

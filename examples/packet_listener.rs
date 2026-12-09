@@ -26,7 +26,7 @@ use std::time::{Duration, SystemTime};
 use tokio::signal;
 use tokio::time;
 
-use knust::application::callbacks::TelegramCallbackFn;
+use knust::client::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
 use knust::protocol::telegram::Telegram;
 use knust::{ConnectionConfig, ConnectionType, Knx};
@@ -441,10 +441,6 @@ async fn run_listener(
     if let Some(conn_stats) = knx.connection_stats().await {
         println!("Connection statistics: {conn_stats:?}");
     }
-
-    let memory_stats = knx.memory_stats().await;
-    println!("Memory usage: {:.2}%", knx.memory_usage_percentage());
-    println!("Memory stats: {memory_stats:?}");
 
     // Clean shutdown
     println!("Shutting down...");

@@ -2,20 +2,20 @@
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DPTPrioritisedModeControl, DptPayload, DptRegistry, DptType, DptValue, PrioritisedModeControl,
+    DPTPrioritisedModeControl, DptPayload, DptType, DptValue, PrioritisedModeControl,
 };
 
 #[test]
 fn prioritised_mode_round_trips_every_octet() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "236.001".parse::<DptType>().ok(),
         Some(DptType::PrioritisedModeControl)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("prioritised_mode_control")
-            .unwrap(),
+        DptType::from_value_type("prioritised_mode_control")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "236.001"
     );
     for byte in 0..=u8::MAX {
@@ -26,16 +26,20 @@ fn prioritised_mode_round_trips_every_octet() {
             deactivate_priority: byte & 128 != 0,
         };
         assert_eq!(
-            DPTPrioritisedModeControl::decode(&raw).unwrap().value(),
+            DPTPrioritisedModeControl::decode(&raw)
+                .expect("DPTPrioritisedModeControl::decode(&raw) should succeed")
+                .value(),
             value
         );
         assert_eq!(
             DPTPrioritisedModeControl::try_new(value)
-                .unwrap()
+                .expect("value should be present")
                 .as_bytes(),
             raw
         );
-        let view = DptType::PrioritisedModeControl.decode_ref(&raw).unwrap();
+        let view = DptType::PrioritisedModeControl
+            .decode_ref(&raw)
+            .expect("DptType::PrioritisedModeControl.decode_ref(&raw) should succeed");
         assert_eq!(
             DptPayload::from_view(view),
             DptPayload::PrioritisedModeControl(value)
@@ -43,15 +47,22 @@ fn prioritised_mode_round_trips_every_octet() {
         assert_eq!(
             DptType::PrioritisedModeControl
                 .parse(&value.to_string())
-                .unwrap(),
+                .expect("value should be present"),
             raw
         );
-        assert!(registry.decode("236.001", &raw).is_ok());
+        assert!(
+            "236.001"
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&raw)
+                .is_ok()
+        );
         let telegram = Telegram::group_write_value::<DPTPrioritisedModeControl>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value,
         )
-        .unwrap();
+        .expect("Telegram::group_write_value::<DPTPrioritisedMod... should succeed");
         assert!(!telegram.compact_payload);
         assert_eq!(telegram.payload, raw);
     }

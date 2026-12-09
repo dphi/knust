@@ -12,6 +12,7 @@ use std::net::{IpAddr, SocketAddr};
 /// KNX/IP service types
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u16)]
+#[non_exhaustive]
 pub enum ServiceType {
     /// Service code `0x0201`.
     SearchRequest = 0x0201,
@@ -1722,11 +1723,15 @@ mod tests {
 
     #[test]
     fn byte_conversions_preserve_parser_behavior() {
-        let endpoint = Hpai::new("192.0.2.1:3671".parse().unwrap());
+        let endpoint = Hpai::new(
+            "192.0.2.1:3671"
+                .parse()
+                .expect("\"192.0.2.1:3671\".parse() should succeed"),
+        );
         let encoded_endpoint = endpoint.serialize();
         assert_eq!(
             Hpai::try_from(encoded_endpoint.as_slice())
-                .unwrap()
+                .expect("value should be present")
                 .serialize(),
             encoded_endpoint
         );
@@ -1735,7 +1740,7 @@ mod tests {
         let body = TunnellingAck::new_with_ok_status(2, 7).serialize();
         assert_eq!(
             TunnellingAck::try_from(body.as_slice())
-                .unwrap()
+                .expect("value should be present")
                 .serialize(),
             body
         );
@@ -1743,7 +1748,9 @@ mod tests {
 
         let frame = KnxIpFrame::new(ServiceType::TunnellingAck, body).serialize();
         assert_eq!(
-            KnxIpFrame::try_from(frame.as_slice()).unwrap().serialize(),
+            KnxIpFrame::try_from(frame.as_slice())
+                .expect("test value should be available")
+                .serialize(),
             frame
         );
         assert!(KnxIpFrame::try_from(&frame[..5]).is_err());
@@ -1752,7 +1759,8 @@ mod tests {
     #[test]
     fn frame_construction_checks_the_full_16_bit_length() {
         let max_body = usize::from(u16::MAX) - KnxIpHeader::LENGTH;
-        let frame = KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; max_body]).unwrap();
+        let frame = KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; max_body])
+            .expect("KnxIpFrame::try_new(ServiceType::SearchRequest,... should succeed");
         assert_eq!(frame.header.total_length, u16::MAX);
         assert_eq!(frame.serialize().len(), usize::from(u16::MAX));
         assert!(KnxIpFrame::try_new(ServiceType::SearchRequest, vec![0; max_body + 1]).is_err());
@@ -1787,7 +1795,8 @@ mod tests {
         // Tunnelling CRD: [structlen, 0x04 (TUNNEL_CONNECTION), addr_high, addr_low].
         // 1.1.5 -> raw 0x1105.
         let crd = [0x04, 0x04, 0x11, 0x05];
-        let resp = ConnectResponse::parse(&connect_response_body(&crd)).unwrap();
+        let resp = ConnectResponse::parse(&connect_response_body(&crd))
+            .expect("ConnectResponse::parse(&connect_response_body(&... should succeed");
         assert_eq!(resp.assigned_address, Some(IndividualAddress::new(1, 1, 5)));
     }
 
@@ -1795,7 +1804,8 @@ mod tests {
     fn connect_response_non_tunnel_crd_yields_none() {
         // Connection type 0x03 (device management) is not a tunnel CRD.
         let crd = [0x04, 0x03, 0x11, 0x05];
-        let resp = ConnectResponse::parse(&connect_response_body(&crd)).unwrap();
+        let resp = ConnectResponse::parse(&connect_response_body(&crd))
+            .expect("ConnectResponse::parse(&connect_response_body(&... should succeed");
         assert_eq!(resp.assigned_address, None);
     }
 
@@ -1803,7 +1813,8 @@ mod tests {
     fn connect_response_short_crd_yields_none() {
         // CRD shorter than 4 bytes cannot contain an address.
         let crd = [0x02, 0x04];
-        let resp = ConnectResponse::parse(&connect_response_body(&crd)).unwrap();
+        let resp = ConnectResponse::parse(&connect_response_body(&crd))
+            .expect("ConnectResponse::parse(&connect_response_body(&... should succeed");
         assert_eq!(resp.assigned_address, None);
     }
 
@@ -1816,7 +1827,9 @@ mod tests {
 
     #[test]
     fn connect_request_default_cri_is_four_bytes() {
-        let addr: SocketAddr = "192.168.1.10:3671".parse().unwrap();
+        let addr: SocketAddr = "192.168.1.10:3671"
+            .parse()
+            .expect("\"192.168.1.10:3671\".parse() should succeed");
         let req = ConnectRequest::new(addr, addr);
         assert!(req.cri.individual_address.is_none());
         assert_eq!(cri_bytes(&req), vec![0x04, 0x04, 0x02, 0x00]);
@@ -1824,13 +1837,16 @@ mod tests {
 
     #[test]
     fn device_management_cri_uses_two_byte_connection_type() {
-        let addr: SocketAddr = "192.168.1.10:3671".parse().unwrap();
+        let addr: SocketAddr = "192.168.1.10:3671"
+            .parse()
+            .expect("\"192.168.1.10:3671\".parse() should succeed");
         let mut req = ConnectRequest::new(addr, addr);
         req.cri = ConnectionRequestInfo::new_with_device_management();
         let cri = cri_bytes(&req);
         assert_eq!(cri, [0x02, 0x03]);
 
-        let parsed = ConnectionRequestInfo::parse(&cri).unwrap();
+        let parsed = ConnectionRequestInfo::parse(&cri)
+            .expect("ConnectionRequestInfo::parse(&cri) should succeed");
         assert_eq!(
             parsed.connection_type,
             ConnectionRequestInfo::DEVICE_MANAGEMENT_CONNECTION
@@ -1841,14 +1857,16 @@ mod tests {
     #[test]
     fn connect_request_extended_cri_carries_requested_address() {
         // 1.1.5 -> raw 0x1105.
-        let addr: SocketAddr = "192.168.1.10:3671".parse().unwrap();
+        let addr: SocketAddr = "192.168.1.10:3671"
+            .parse()
+            .expect("\"192.168.1.10:3671\".parse() should succeed");
         let mut req = ConnectRequest::new(addr, addr);
         req.cri.individual_address = Some(IndividualAddress::new(1, 1, 5));
         let cri = cri_bytes(&req);
         assert_eq!(cri, vec![0x06, 0x04, 0x02, 0x00, 0x11, 0x05]);
         assert_eq!(
             ConnectionRequestInfo::parse(&cri)
-                .unwrap()
+                .expect("value should be present")
                 .individual_address,
             Some(IndividualAddress::new(1, 1, 5))
         );
@@ -1856,12 +1874,15 @@ mod tests {
 
     #[test]
     fn session_request_round_trips() {
-        let addr: SocketAddr = "192.168.1.10:3671".parse().unwrap();
+        let addr: SocketAddr = "192.168.1.10:3671"
+            .parse()
+            .expect("\"192.168.1.10:3671\".parse() should succeed");
         let req = SessionRequest {
             control_endpoint: Hpai::new(addr),
             public_key: [7u8; 32],
         };
-        let parsed = SessionRequest::parse(&req.serialize()).unwrap();
+        let parsed = SessionRequest::parse(&req.serialize())
+            .expect("SessionRequest::parse(&req.serialize()) should succeed");
         assert_eq!(parsed.control_endpoint.socket_addr(), addr);
         assert_eq!(parsed.public_key, req.public_key);
     }
@@ -1873,7 +1894,8 @@ mod tests {
             public_key: [9u8; 32],
             mac: [1u8; 16],
         };
-        let parsed = SessionResponse::parse(&resp.serialize()).unwrap();
+        let parsed = SessionResponse::parse(&resp.serialize())
+            .expect("SessionResponse::parse(&resp.serialize()) should succeed");
         assert_eq!(parsed.session_id, 42);
         assert_eq!(parsed.public_key, resp.public_key);
         assert_eq!(parsed.mac, resp.mac);
@@ -1885,7 +1907,8 @@ mod tests {
             user_id: 3,
             mac: [2u8; 16],
         };
-        let parsed = SessionAuthenticate::parse(&auth.serialize()).unwrap();
+        let parsed = SessionAuthenticate::parse(&auth.serialize())
+            .expect("SessionAuthenticate::parse(&auth.serialize()) should succeed");
         assert_eq!(parsed.user_id, 3);
         assert_eq!(parsed.mac, auth.mac);
     }
@@ -1896,7 +1919,8 @@ mod tests {
             status: SessionStatus::STATUS_AUTH_FAILED,
         };
         assert_eq!(status.serialize(), [0x01, 0x00]);
-        let parsed = SessionStatus::parse(&[0x01, 0x00]).unwrap();
+        let parsed = SessionStatus::parse(&[0x01, 0x00])
+            .expect("SessionStatus::parse(&[0x01, 0x00]) should succeed");
         assert_eq!(parsed.status, SessionStatus::STATUS_AUTH_FAILED);
     }
 
@@ -1904,10 +1928,11 @@ mod tests {
     fn timer_notify_matches_the_wire_layout_and_checks_lengths() {
         let packet =
             hex::decode("061009550024010203040506112233445566aabb00112233445566778899aabbccddeeff")
-                .unwrap();
-        let frame = KnxIpFrame::parse(&packet).unwrap();
+                .expect("hex::decode(\"0610095500240102030405061122334455... should succeed");
+        let frame = KnxIpFrame::parse(&packet).expect("KnxIpFrame::parse(&packet) should succeed");
         assert_eq!(frame.header.service_type, ServiceType::TimerNotify);
-        let notification = TimerNotify::parse(&frame.body).unwrap();
+        let notification = TimerNotify::parse(&frame.body)
+            .expect("TimerNotify::parse(&frame.body) should succeed");
         assert_eq!(notification.timer_value(), 0x0102_0304_0506);
         assert_eq!(
             notification.serial_number,
@@ -1922,7 +1947,7 @@ mod tests {
                 notification.message_tag,
                 notification.mac
             )
-            .unwrap(),
+            .expect("value should be present"),
             notification
         );
         assert!(TimerNotify::try_new(1 << 48, [0; 6], [0; 2], [0; 16]).is_err());

@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_component_level(Component::Security, LogLevel::Debug);
     logging_config.set_component_level(Component::Transport, LogLevel::Info);
     logging_config.set_component_level(Component::Application, LogLevel::Info);
-    logging_config.set_protocol_events(true);
+    logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
 
     // Example 1: Basic secure tunneling connection
     println!("\n📡 Example 1: Secure Tunneling Connection");

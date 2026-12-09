@@ -55,7 +55,7 @@ cargo test --all-features
 All three must be clean. The clippy invocation runs `clippy::pedantic` as a
 warn-level lint promoted by `-D warnings`, not a suggestion — fix the
 lint, don't `#[allow]` it, unless you're adding a *new* crate-level allow to
-the relevant crate root (`src/lib.rs` for the library or `src/bin/knust/main.rs`
+the relevant crate root (`src/lib.rs` for the library or `knust-cli/src/main.rs`
 for the CLI), with a one-line rationale explaining why the lint doesn't apply.
 
 If you add or remove a `#[cfg(feature = ...)]` boundary, also check the

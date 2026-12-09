@@ -1,15 +1,16 @@
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::dpt246::BatteryInfoView;
-use knust::protocol::dpt::{
-    BatteryInfo, DPTBatteryInfo, DptPayload, DptRegistry, DptType, DptValue, DptView,
-};
+use knust::protocol::dpt::dali::battery_info::BatteryInfoView;
+use knust::protocol::dpt::{BatteryInfo, DPTBatteryInfo, DptPayload, DptType, DptValue, DptView};
 
 #[test]
 fn battery_info_view_borrows_the_input() {
     let bytes = [0x04, 0xff];
-    let DptView::BatteryInfo(view) = DptType::BatteryInfo.decode_ref(&bytes).unwrap() else {
+    let DptView::BatteryInfo(view) = DptType::BatteryInfo
+        .decode_ref(&bytes)
+        .expect("DptType::BatteryInfo.decode_ref(&bytes) should succeed")
+    else {
         panic!("expected battery information");
     };
     let view: BatteryInfoView<'_> = view;
@@ -22,13 +23,15 @@ fn battery_info_view_borrows_the_input() {
 
 #[test]
 fn battery_info_decodes_unknown_levels_and_reserved_flags() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "246.600".parse::<DptType>().ok(),
         Some(DptType::BatteryInfo)
     );
     assert_eq!(
-        registry.dpt_number_for_value_type("battery_info").unwrap(),
+        DptType::from_value_type("battery_info")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "246.600"
     );
     for raw in 0..=u16::MAX {
@@ -39,16 +42,27 @@ fn battery_info_decodes_unknown_levels_and_reserved_flags() {
             battery_fully_charged: bytes[0] & 4 != 0,
             charge_level: (bytes[1] != 255).then_some(bytes[1]),
         };
-        assert_eq!(DPTBatteryInfo::decode(&bytes).unwrap().value(), value);
-        let view = DptType::BatteryInfo.decode_ref(&bytes).unwrap();
+        assert_eq!(
+            DPTBatteryInfo::decode(&bytes)
+                .expect("DPTBatteryInfo::decode(&bytes) should succeed")
+                .value(),
+            value
+        );
+        let view = DptType::BatteryInfo
+            .decode_ref(&bytes)
+            .expect("DptType::BatteryInfo.decode_ref(&bytes) should succeed");
         assert_eq!(DptPayload::from_view(view), DptPayload::BatteryInfo(value));
         let canonical = [bytes[0] & 7, bytes[1]];
         assert_eq!(
-            DPTBatteryInfo::try_new(value).unwrap().as_bytes(),
+            DPTBatteryInfo::try_new(value)
+                .expect("DPTBatteryInfo::try_new(value) should succeed")
+                .as_bytes(),
             canonical
         );
         assert_eq!(
-            DptType::BatteryInfo.parse(&value.to_string()).unwrap(),
+            DptType::BatteryInfo
+                .parse(&value.to_string())
+                .expect("test value should be available"),
             canonical
         );
     }
@@ -60,10 +74,11 @@ fn battery_info_decodes_unknown_levels_and_reserved_flags() {
     };
     assert_eq!(
         Telegram::group_write_value::<DPTBatteryInfo>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [2, 255]
     );

@@ -23,6 +23,7 @@ const T_NAK: u8 = 0xC3;
 
 /// A KNX transport-layer (TPCI) control frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TpciFrame {
     /// Unconnected data frame, used for group traffic and connectionless individual traffic.
     DataUnconnected,

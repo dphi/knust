@@ -1,11 +1,10 @@
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::{DPTHVACModeNext, DptPayload, DptRegistry, DptType, DptValue, ModeNext};
+use knust::protocol::dpt::{DPTHVACModeNext, DptPayload, DptType, DptValue, ModeNext};
 
 #[test]
 fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
-    let reg = DptRegistry::new();
     for (dpt, number, max, zero_is_none) in [
         (DptType::HVACModeNext, "206.100", 4, true),
         (DptType::DHWModeNext, "206.102", 4, true),
@@ -29,9 +28,23 @@ fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
                         delay_time: (delay != 0).then_some(delay),
                     };
                     assert_eq!(DptPayload::from_view(view), DptPayload::ModeNext(value));
-                    assert_eq!(dpt.encode(&DptPayload::ModeNext(value)).unwrap(), raw);
-                    assert_eq!(dpt.parse(&value.to_string()).unwrap(), raw);
-                    assert!(reg.decode(number, &raw).is_ok());
+                    assert_eq!(
+                        dpt.encode(&DptPayload::ModeNext(value))
+                            .expect("test value should be available"),
+                        raw
+                    );
+                    assert_eq!(
+                        dpt.parse(&value.to_string())
+                            .expect("test value should be available"),
+                        raw
+                    );
+                    assert!(
+                        number
+                            .parse::<DptType>()
+                            .expect("known DPT number")
+                            .decode_ref(&raw)
+                            .is_ok()
+                    );
                 }
             }
         }
@@ -48,18 +61,22 @@ fn next_modes_validate_per_subtype_and_preserve_undefined_delay() {
         mode: Some(4),
         delay_time: Some(12),
     };
-    let typed = DPTHVACModeNext::try_new(value).unwrap();
+    let typed =
+        DPTHVACModeNext::try_new(value).expect("DPTHVACModeNext::try_new(value) should succeed");
     assert_eq!(typed.as_bytes(), [0, 12, 4]);
     assert_eq!(
-        DPTHVACModeNext::decode(typed.as_bytes()).unwrap().value(),
+        DPTHVACModeNext::decode(typed.as_bytes())
+            .expect("test value should be available")
+            .value(),
         value
     );
     assert_eq!(
         Telegram::group_write_value::<DPTHVACModeNext>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         typed.as_bytes()
     );

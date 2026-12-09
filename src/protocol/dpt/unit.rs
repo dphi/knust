@@ -522,6 +522,151 @@ impl fmt::Display for Unit {
     }
 }
 
+impl super::DptType {
+    /// Get the unit of measurement for this DPT, if any.
+    // Spec mapping table: arms are grouped by DPT family, so identical bodies
+    // across families stay separate for readability.
+    #[allow(clippy::match_same_arms)]
+    #[must_use]
+    pub fn unit(&self) -> Option<Unit> {
+        match self {
+            // DPT 5
+            Self::Scaling | Self::PercentU8 => Some(Unit::Percent),
+            Self::Angle | Self::AngleDeg | Self::PhaseAngleDeg | Self::RotationAngle => {
+                Some(Unit::Degree)
+            }
+
+            // DPT 7
+            Self::TimePeriodMsec | Self::TimePeriod10Msec | Self::TimePeriod100Msec => {
+                Some(Unit::Millisecond)
+            }
+            Self::TimePeriodSec => Some(Unit::Second),
+            Self::TimePeriodMin => Some(Unit::Minute),
+            Self::TimePeriodHrs => Some(Unit::Hour),
+            Self::LengthMm => Some(Unit::Millimeter),
+            Self::UElCurrentmA => Some(Unit::Milliampere),
+            Self::Brightness => Some(Unit::Lux),
+            Self::ColorTemperature => Some(Unit::Kelvin),
+
+            // DPT 8
+            Self::DeltaTimeMsec | Self::DeltaTime10Msec | Self::DeltaTime100Msec => {
+                Some(Unit::Millisecond)
+            }
+            Self::DeltaTimeSec => Some(Unit::Second),
+            Self::DeltaTimeMin => Some(Unit::Minute),
+            Self::DeltaTimeHrs => Some(Unit::Hour),
+            Self::PercentV16 | Self::PercentV8 => Some(Unit::Percent),
+            Self::LengthM => Some(Unit::Meter),
+
+            // DPT 9
+            Self::Temperature | Self::CommonTemperature => Some(Unit::DegreeCelsius),
+            Self::TemperatureDifference2Byte
+            | Self::AbsoluteTemperature
+            | Self::TemperatureDifference => Some(Unit::Kelvin),
+            Self::TemperatureA => Some(Unit::KelvinPerHour),
+            Self::Lux => Some(Unit::Lux),
+            Self::Wsp | Self::Speed => Some(Unit::MeterPerSecond),
+            Self::Pressure2Byte | Self::Pressure | Self::Stress => Some(Unit::Pascal),
+            Self::Humidity => Some(Unit::Percent),
+            Self::PartsPerMillion => Some(Unit::PartsPerMillion),
+            Self::AirFlow | Self::VolumeFluxMeter => Some(Unit::CubicMeterPerHour),
+            Self::Time1 | Self::TimeSeconds | Self::LongDeltaTimeSec | Self::LongTimePeriodSec => {
+                Some(Unit::Second)
+            }
+            Self::Time2 => Some(Unit::Millisecond),
+            Self::Voltage
+            | Self::ElectricPotential
+            | Self::ElectricPotentialDifference
+            | Self::ElectromotiveForce => Some(Unit::Volt),
+            Self::Current => Some(Unit::Milliampere),
+            Self::PowerDensity | Self::SoundIntensity => Some(Unit::WattPerSquareMeter),
+            Self::KelvinPerPercent => Some(Unit::KelvinPerPercent),
+            Self::Power2Byte => Some(Unit::Kilowatt),
+            Self::VolumeFlow => Some(Unit::LiterPerHour),
+            Self::RainAmount => Some(Unit::LiterPerSquareMeter),
+            Self::TemperatureF => Some(Unit::DegreeFahrenheit),
+            Self::WspKmh => Some(Unit::KilometerPerHour),
+            Self::AbsoluteHumidity => Some(Unit::GramPerCubicMeter),
+            Self::ConcentrationUGM3 => Some(Unit::MicrogramPerCubicMeter),
+
+            // DPT 12
+            Self::LongTimePeriodMin => Some(Unit::Minute),
+            Self::LongTimePeriodHrs => Some(Unit::Hour),
+            Self::VolumeLiquidLitre | Self::DeltaVolumeLiquidLitre => Some(Unit::Liter),
+            Self::VolumeM3 | Self::DeltaVolumeM3 | Self::Volume => Some(Unit::CubicMeter),
+
+            // DPT 13
+            Self::FlowRateM3H => Some(Unit::CubicMeterPerHour),
+            Self::ActiveEnergy | Self::ActiveEnergy8Byte => Some(Unit::WattHour),
+            Self::ApparantEnergy | Self::ApparantEnergy8Byte => Some(Unit::VoltAmpereHour),
+            Self::ReactiveEnergy | Self::ReactiveEnergy8Byte => Some(Unit::VoltAmpereReactiveHour),
+            Self::ActiveEnergykWh => Some(Unit::KilowattHour),
+            Self::ApparantEnergykVAh => Some(Unit::KilovoltAmpereHour),
+            Self::ReactiveEnergykVARh => Some(Unit::KilovoltAmpereReactiveHour),
+            Self::ActiveEnergyMWh => Some(Unit::MegawattHour),
+
+            // DPT 14
+            Self::Acceleration => Some(Unit::MeterPerSecondSquared),
+            Self::AccelerationAngular => Some(Unit::RadianPerSecondSquared),
+            Self::ActivationEnergy => Some(Unit::JoulePerMol),
+            Self::Activity => Some(Unit::InverseSecond),
+            Self::Mol => Some(Unit::Mol),
+            Self::AngleRad | Self::PhaseAngleRad => Some(Unit::Radian),
+            Self::AngularMomentum => Some(Unit::JouleSecond),
+            Self::AngularVelocity | Self::AngularFrequency => Some(Unit::RadianPerSecond),
+            Self::Area => Some(Unit::SquareMeter),
+            Self::Capacitance => Some(Unit::Farad),
+            Self::ChargeDensitySurface
+            | Self::ElectricFluxDensity
+            | Self::ElectricPolarization
+            | Self::ElectricDisplacement => Some(Unit::CoulombPerSquareMeter),
+            Self::ChargeDensityVolume => Some(Unit::CoulombPerCubicMeter),
+            Self::Compressibility => Some(Unit::SquareMeterPerNewton),
+            Self::Conductance => Some(Unit::Siemens),
+            Self::ElectricalConductivity => Some(Unit::SiemensPerMeter),
+            Self::Density => Some(Unit::KilogramPerCubicMeter),
+            Self::ElectricCharge | Self::ElectricFlux => Some(Unit::Coulomb),
+            Self::ElectricCurrent | Self::MagnetomotiveForce => Some(Unit::Ampere),
+            Self::ElectricCurrentDensity => Some(Unit::AmperePerSquareMeter),
+            Self::ElectricDipoleMoment => Some(Unit::CoulombMeter),
+            Self::ElectricFieldStrength => Some(Unit::VoltPerMeter),
+            Self::ElectromagneticMoment | Self::MagneticMoment => Some(Unit::AmpereSquareMeter),
+            Self::Energy | Self::HeatQuantity | Self::Work => Some(Unit::Joule),
+            Self::Force | Self::Weight => Some(Unit::Newton),
+            Self::Frequency => Some(Unit::Hertz),
+            Self::HeatCapacity | Self::ThermalCapacity => Some(Unit::JoulePerKelvin),
+            Self::HeatFlowRate | Self::Power | Self::ApparentPower => Some(Unit::Watt),
+            Self::Impedance | Self::Reactance | Self::Resistance => Some(Unit::Ohm),
+            Self::Length => Some(Unit::Meter),
+            Self::LightQuantity => Some(Unit::LumenSecond),
+            Self::Luminance => Some(Unit::CandelaPerSquareMeter),
+            Self::LuminousFlux => Some(Unit::Lumen),
+            Self::LuminousIntensity => Some(Unit::Candela),
+            Self::MagneticFieldStrength | Self::Magnetization => Some(Unit::AmperePerMeter),
+            Self::MagneticFlux => Some(Unit::Weber),
+            Self::MagneticFluxDensity | Self::MagneticPolarization => Some(Unit::Tesla),
+            Self::Mass => Some(Unit::Kilogram),
+            Self::MassFlux => Some(Unit::KilogramPerSecond),
+            Self::Momentum => Some(Unit::NewtonPerSecond),
+            Self::PowerFactor => None,
+            Self::Resistivity => Some(Unit::OhmMeter),
+            Self::SelfInductance => Some(Unit::Henry),
+            Self::SolidAngle => Some(Unit::Steradian),
+            Self::SurfaceTension => Some(Unit::NewtonPerMeter),
+            Self::ThermalConductivity => Some(Unit::WattPerMeterKelvin),
+            Self::ThermoelectricPower => Some(Unit::VoltPerKelvin),
+            Self::Torque => Some(Unit::NewtonMeter),
+            Self::VolumeFlux => Some(Unit::CubicMeterPerSecond),
+            Self::VolumeFluxLs => Some(Unit::LiterPerSecond),
+
+            // DPT 235
+            Self::TariffActiveEnergy => Some(Unit::WattHour),
+
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Unit;

@@ -599,20 +599,44 @@ mod tests {
     async fn discovery_sends_to_configured_interface_and_receives_reply() {
         let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
-            .unwrap();
+            .expect("GatewayScanner::try_new_with_interface(Ipv4Addr... should succeed");
         let options = socket2::SockRef::from(&scanner.socket);
-        assert_eq!(options.multicast_if_v4().unwrap(), Ipv4Addr::LOCALHOST);
-        assert_eq!(options.multicast_ttl_v4().unwrap(), 16);
+        assert_eq!(
+            options
+                .multicast_if_v4()
+                .expect("options.multicast_if_v4() should succeed"),
+            Ipv4Addr::LOCALHOST
+        );
+        assert_eq!(
+            options
+                .multicast_ttl_v4()
+                .expect("options.multicast_ttl_v4() should succeed"),
+            16
+        );
 
-        let peer = UdpSocket::bind("0.0.0.0:0").await.unwrap();
+        let peer = UdpSocket::bind("0.0.0.0:0")
+            .await
+            .expect("UdpSocket::bind(\"0.0.0.0:0\").await should succeed");
         let group = Ipv4Addr::new(224, 0, 23, 12);
-        peer.join_multicast_v4(group, Ipv4Addr::LOCALHOST).unwrap();
-        let multicast = SocketAddr::new(IpAddr::V4(group), peer.local_addr().unwrap().port());
+        peer.join_multicast_v4(group, Ipv4Addr::LOCALHOST)
+            .expect("peer.join_multicast_v4(group, Ipv4Addr::LOCALHOST) should succeed");
+        let multicast = SocketAddr::new(
+            IpAddr::V4(group),
+            peer.local_addr()
+                .expect("peer.local_addr() should succeed")
+                .port(),
+        );
         let unicast = SocketAddr::new(
             IpAddr::V4(Ipv4Addr::LOCALHOST),
-            peer.local_addr().unwrap().port(),
+            peer.local_addr()
+                .expect("peer.local_addr() should succeed")
+                .port(),
         );
-        let expected_port = scanner.socket.local_addr().unwrap().port();
+        let expected_port = scanner
+            .socket
+            .local_addr()
+            .expect("scanner.socket.local_addr() should succeed")
+            .port();
         let responder = tokio::spawn(async move {
             let mut buf = [0; 128];
             let mut extended_requests = 0;
@@ -621,8 +645,10 @@ mod tests {
                 let (len, from) =
                     tokio::time::timeout(Duration::from_secs(2), peer.recv_from(&mut buf))
                         .await
-                        .unwrap()
-                        .unwrap();
+                        .expect("tokio::time::timeout(Duration::from_secs(2), pe... should succeed")
+                        .expect(
+                            "tokio::time::timeout(Duration::from_secs(2), pe... should succeed",
+                        );
                 source = Some(from);
                 assert_eq!(&buf[6..12], &[8, 1, 127, 0, 0, 1]);
                 assert_eq!(u16::from_be_bytes([buf[12], buf[13]]), expected_port);
@@ -640,7 +666,7 @@ mod tests {
                 }
             }
             assert_eq!(extended_requests, 1);
-            let source = source.unwrap();
+            let source = source.expect("source should succeed");
             peer.send_to(
                 &[
                     6, 0x10, 2, 0x0c, 0, 40, 8, 1, 127, 0, 0, 1, 0, 0, 10, 2, 2, 2, 4, 2, 5, 1, 9,
@@ -649,16 +675,16 @@ mod tests {
                 source,
             )
             .await
-            .unwrap();
+            .expect("peer.send_to( &[ 6, 0x10, 2, 0x0c, 0, 40, 8, 1,... should succeed");
             peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 127, 0, 0, 1, 0, 0], source)
                 .await
-                .unwrap();
+                .expect("peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 127,... should succeed");
         });
         let gateways = scanner
             .discover_to(Duration::from_millis(250), multicast, unicast)
             .await
-            .unwrap();
-        responder.await.unwrap();
+            .expect("scanner .discover_to(Duration::from_millis(250)... should succeed");
+        responder.await.expect("responder.await should succeed");
         let [gateway] = &gateways[..] else {
             panic!("expected one gateway, found {gateways:?}");
         };
@@ -668,7 +694,10 @@ mod tests {
         assert_eq!(caps.routing_requires_secure, Some(false));
         assert_eq!(caps.max_tunneling_connections, 2);
         assert_eq!(gateway.core_version, 2);
-        let info = gateway.tunneling_info.as_ref().unwrap();
+        let info = gateway
+            .tunneling_info
+            .as_ref()
+            .expect("gateway.tunneling_info.as_ref() should succeed");
         assert_eq!(info.max_apdu_length, 248);
         assert_eq!(
             info.slots[&IndividualAddress::new(1, 1, 1)],
@@ -692,25 +721,32 @@ mod tests {
     async fn discovery_continues_when_one_send_fails() {
         let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
-            .unwrap();
-        let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let peer_addr = peer.local_addr().unwrap();
+            .expect("GatewayScanner::try_new_with_interface(Ipv4Addr... should succeed");
+        let peer = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let peer_addr = peer.local_addr().expect("peer.local_addr() should succeed");
         let responder = tokio::spawn(async move {
             let mut bytes = [0; 64];
-            let (_, source) = peer.recv_from(&mut bytes).await.unwrap();
+            let (_, source) = peer
+                .recv_from(&mut bytes)
+                .await
+                .expect("peer.recv_from(&mut bytes).await should succeed");
             peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 127, 0, 0, 1, 0, 0], source)
                 .await
-                .unwrap();
+                .expect("peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 127,... should succeed");
         });
         let gateways = scanner
             .discover_to(
                 Duration::from_millis(250),
-                "[::1]:1234".parse().unwrap(),
+                "[::1]:1234"
+                    .parse()
+                    .expect("\"[::1]:1234\".parse() should succeed"),
                 peer_addr,
             )
             .await
-            .unwrap();
-        responder.await.unwrap();
+            .expect("scanner .discover_to( Duration::from_millis(250... should succeed");
+        responder.await.expect("responder.await should succeed");
         assert_eq!(gateways.len(), 1);
     }
 
@@ -718,13 +754,15 @@ mod tests {
     async fn discovery_rejects_malformed_dibs_and_datagram_lengths() {
         let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
-            .unwrap();
-        let source = "127.0.0.1:13671".parse().unwrap();
+            .expect("GatewayScanner::try_new_with_interface(Ipv4Addr... should succeed");
+        let source = "127.0.0.1:13671"
+            .parse()
+            .expect("\"127.0.0.1:13671\".parse() should succeed");
         let header_and_endpoint = [6, 0x10, 2, 2, 0, 14, 8, 1, 0, 0, 0, 0, 0, 0];
         assert_eq!(
             scanner
                 .parse_discovery_response(&header_and_endpoint, source)
-                .unwrap()
+                .expect("value should be present")
                 .addr,
             source,
         );
@@ -748,18 +786,27 @@ mod tests {
         use crate::transport::TunnelServer;
 
         let address = IndividualAddress::new(1, 1, 7);
-        let server = TunnelServer::bind("127.0.0.1:0".parse().unwrap(), address)
+        let server = TunnelServer::bind(
+            "127.0.0.1:0"
+                .parse()
+                .expect("\"127.0.0.1:0\".parse() should succeed"),
+            address,
+        )
+        .await
+        .expect("TunnelServer::bind(\"127.0.0.1:0\".parse().expect... should succeed");
+        let scanner = GatewayScanner::try_new()
             .await
-            .unwrap();
-        let scanner = GatewayScanner::try_new().await.unwrap();
+            .expect("GatewayScanner::try_new().await should succeed");
         let gateways = scanner
             .discover_to(
                 Duration::from_millis(200),
                 server.local_addr(),
-                "[::1]:3671".parse().unwrap(),
+                "[::1]:3671"
+                    .parse()
+                    .expect("\"[::1]:3671\".parse() should succeed"),
             )
             .await
-            .unwrap();
+            .expect("scanner .discover_to( Duration::from_millis(200... should succeed");
         let [gateway] = &gateways[..] else {
             panic!("expected one gateway")
         };
@@ -777,7 +824,7 @@ mod tests {
         let info = scanner
             .describe(server.local_addr(), Duration::from_secs(1))
             .await
-            .unwrap();
+            .expect("scanner .describe(server.local_addr(), Duration... should succeed");
         assert_eq!(info.addr, gateway.addr);
         assert_eq!(info.individual_address, gateway.individual_address);
         assert_eq!(info.core_version, 2);
@@ -793,7 +840,9 @@ mod tests {
         use crate::transport::TunnelServer;
 
         let server = TunnelServer::bind_secure(
-            "127.0.0.1:0".parse().unwrap(),
+            "127.0.0.1:0"
+                .parse()
+                .expect("\"127.0.0.1:0\".parse() should succeed"),
             IndividualAddress::new(1, 1, 7),
             SessionConfig {
                 user_password: "loopback".to_owned(),
@@ -801,12 +850,14 @@ mod tests {
             },
         )
         .await
-        .unwrap();
-        let scanner = GatewayScanner::try_new().await.unwrap();
+        .expect("TunnelServer::bind_secure( \"127.0.0.1:0\".parse(... should succeed");
+        let scanner = GatewayScanner::try_new()
+            .await
+            .expect("GatewayScanner::try_new().await should succeed");
         let info = scanner
             .describe(server.local_addr(), Duration::from_secs(1))
             .await
-            .unwrap();
+            .expect("scanner .describe(server.local_addr(), Duration... should succeed");
         assert!(info.capabilities.supports_secure);
         assert_eq!(info.capabilities.tunneling_requires_secure, Some(true));
         assert_eq!(server.client_count().await, 0);
@@ -817,13 +868,18 @@ mod tests {
     async fn unicast_description_selects_query_by_core_version() {
         let scanner = GatewayScanner::try_new_with_interface(Ipv4Addr::LOCALHOST)
             .await
-            .unwrap();
+            .expect("GatewayScanner::try_new_with_interface(Ipv4Addr... should succeed");
         for core_version in [1, 2] {
-            let peer = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-            let gateway = peer.local_addr().unwrap();
+            let peer = UdpSocket::bind("127.0.0.1:0")
+                .await
+                .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+            let gateway = peer.local_addr().expect("peer.local_addr() should succeed");
             let responder = tokio::spawn(async move {
                 let mut buf = [0; 64];
-                let (len, source) = peer.recv_from(&mut buf).await.unwrap();
+                let (len, source) = peer
+                    .recv_from(&mut buf)
+                    .await
+                    .expect("peer.recv_from(&mut buf).await should succeed");
                 assert_eq!(len, 14);
                 assert_eq!(&buf[..8], &[6, 0x10, 2, 3, 0, 14, 8, 1]);
                 assert_eq!(&buf[8..12], &[127, 0, 0, 1]);
@@ -832,10 +888,10 @@ mod tests {
                 // An unrelated search response from the gateway must not satisfy the query.
                 peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 0, 0, 0, 0, 0, 0], source)
                     .await
-                    .unwrap();
+                    .expect("peer.send_to(&[6, 0x10, 2, 2, 0, 14, 8, 1, 0, 0... should succeed");
                 peer.send_to(&[6, 0x10, 2, 4, 0, 10, 4, 2, 2, core_version], source)
                     .await
-                    .unwrap();
+                    .expect("peer.send_to(&[6, 0x10, 2, 4, 0, 10, 4, 2, 2, c... should succeed");
                 if core_version == 1 {
                     assert!(
                         time::timeout(Duration::from_millis(100), peer.recv_from(&mut buf))
@@ -845,7 +901,10 @@ mod tests {
                     return;
                 }
 
-                let (len, second_source) = peer.recv_from(&mut buf).await.unwrap();
+                let (len, second_source) = peer
+                    .recv_from(&mut buf)
+                    .await
+                    .expect("peer.recv_from(&mut buf).await should succeed");
                 assert_eq!(source, second_source);
                 assert_eq!(&buf[..6], &[6, 0x10, 2, 0x0b, 0, 20]);
                 assert_eq!(&buf[14..len], &[6, 4, 1, 2, 6, 7]);
@@ -857,13 +916,13 @@ mod tests {
                     source,
                 )
                 .await
-                .unwrap();
+                .expect("peer.send_to( &[ 6, 0x10, 2, 0x0c, 0, 30, 8, 1,... should succeed");
             });
 
             let info = scanner
                 .describe(gateway, Duration::from_secs(1))
                 .await
-                .unwrap();
+                .expect("scanner .describe(gateway, Duration::from_secs(... should succeed");
             assert_eq!(info.addr, gateway);
             assert_eq!(info.core_version, core_version);
             assert_eq!(info.capabilities.supports_tcp_tunneling, core_version == 2);
@@ -871,14 +930,16 @@ mod tests {
                 info.tunneling_info.map(|tunneling| tunneling.slots.len()),
                 (core_version == 2).then_some(1),
             );
-            responder.await.unwrap();
+            responder.await.expect("responder.await should succeed");
         }
     }
 
     #[test]
     fn wildcard_discovery_uses_route_back_endpoint() {
         let request = GatewayScanner::build_discovery_request(
-            "0.0.0.0:1234".parse().unwrap(),
+            "0.0.0.0:1234"
+                .parse()
+                .expect("\"0.0.0.0:1234\".parse() should succeed"),
             FrameType::SearchRequest,
         );
         assert_eq!(&request[8..], &[0; 6]);

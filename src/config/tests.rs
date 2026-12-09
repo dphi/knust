@@ -64,7 +64,7 @@ mod unit_tests {
                 signature: None,
             },
             interfaces: vec![KeyringInterface {
-                individual_address: "1.1.1".parse().unwrap(),
+                individual_address: "1.1.1".parse().expect("parse() should succeed"),
                 interface_type: name.to_string(),
                 host: "localhost".to_string(),
                 user_id: 1,
@@ -75,14 +75,16 @@ mod unit_tests {
             }],
             devices: vec![],
             group_addresses: vec![KeyringGroupAddress {
-                address: RawGroupAddress::try_from_raw(1).unwrap(),
+                address: RawGroupAddress::try_from_raw(1)
+                    .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                 key: SecurityKey::new(vec![0u8; 16]),
                 description: Some(name.to_string()),
             }],
         };
 
         let serialized = KeyringParser::serialize(&keyring);
-        let parsed = KeyringParser::parse_bytes(&serialized).unwrap();
+        let parsed = KeyringParser::parse_bytes(&serialized)
+            .expect("KeyringParser::parse_bytes(&serialized) should succeed");
 
         assert_eq!(parsed.metadata.creator.as_deref(), Some(name));
         assert_eq!(parsed.interfaces[0].interface_type, name);
@@ -99,13 +101,23 @@ mod unit_tests {
             <Device IndividualAddress="1.1.3" SequenceNumber="42" />
             <GroupAddress Address="0/0/1" Key="0102030405060708090a0b0c0d0e0f10" />
         </Keyring>"#;
-        let config = KeyringParser::parse_bytes(xml).unwrap();
+        let config = KeyringParser::parse_bytes(xml)
+            .expect("KeyringParser::parse_bytes(xml) should succeed");
         let keyring = config.to_data_secure_keyring();
-        let group = RawGroupAddress::try_from_raw(1).unwrap();
-        let sender_default: IndividualAddress = "1.1.2".parse().unwrap();
-        let sender_override: IndividualAddress = "1.1.3".parse().unwrap();
+        let group = RawGroupAddress::try_from_raw(1)
+            .expect("RawGroupAddress::try_from_raw(1) should succeed");
+        let sender_default: IndividualAddress =
+            "1.1.2".parse().expect("\"1.1.2\".parse() should succeed");
+        let sender_override: IndividualAddress =
+            "1.1.3".parse().expect("\"1.1.3\".parse() should succeed");
 
-        assert_eq!(keyring.group_key(&group).unwrap().as_bytes()[0], 1);
+        assert_eq!(
+            keyring
+                .group_key(&group)
+                .expect("keyring.group_key(&group) should succeed")
+                .as_bytes()[0],
+            1
+        );
         assert_eq!(keyring.sequence_number(&sender_default), Some(0));
         assert_eq!(keyring.sequence_number(&sender_override), Some(42));
     }
@@ -118,28 +130,37 @@ mod unit_tests {
   <GroupAddresses><Group Address="1024" Key="B8nWiBBMs/wH3I3aYKmHlw==" /></GroupAddresses>
   <Devices><Device IndividualAddress="4.0.9" SequenceNumber="155806854915" /></Devices>
 </Keyring>"#;
-        let mut config = KeyringParser::parse_bytes_with_password(xml, "test").unwrap();
+        let mut config = KeyringParser::parse_bytes_with_password(xml, "test")
+            .expect("KeyringParser::parse_bytes_with_password(xml, \"... should succeed");
         config.group_addresses.push(KeyringGroupAddress {
-            address: "0/4/5".parse().unwrap(),
+            address: "0/4/5".parse().expect("\"0/4/5\".parse() should succeed"),
             key: SecurityKey::new(vec![7; 16]),
             description: None,
         });
         let keyring = config.to_data_secure_keyring();
-        let group = RawGroupAddress::try_from_raw(1024).unwrap();
-        let unassigned_group: RawGroupAddress = "0/4/5".parse().unwrap();
-        let sender: IndividualAddress = "4.0.9".parse().unwrap();
-        let restricted = config.to_data_secure_keyring_for("4.0.1".parse().unwrap());
+        let group = RawGroupAddress::try_from_raw(1024)
+            .expect("RawGroupAddress::try_from_raw(1024) should succeed");
+        let unassigned_group: RawGroupAddress =
+            "0/4/5".parse().expect("\"0/4/5\".parse() should succeed");
+        let sender: IndividualAddress = "4.0.9".parse().expect("\"4.0.9\".parse() should succeed");
+        let restricted = config
+            .to_data_secure_keyring_for("4.0.1".parse().expect("\"4.0.1\".parse() should succeed"));
 
         assert!(restricted.group_key(&group).is_some());
         assert!(restricted.group_key(&unassigned_group).is_none());
         assert_eq!(restricted.sequence_number(&sender), Some(155_806_854_915));
         assert_eq!(
-            keyring.group_key(&group).unwrap().as_bytes(),
-            &hex::decode("dfdf23a59fbb40404091d1c162087e8b").unwrap()
+            keyring
+                .group_key(&group)
+                .expect("keyring.group_key(&group) should succeed")
+                .as_bytes(),
+            &hex::decode("dfdf23a59fbb40404091d1c162087e8b")
+                .expect("hex::decode(\"dfdf23a59fbb40404091d1c162087e8b\") should succeed")
         );
         assert_eq!(keyring.sequence_number(&sender), Some(155_806_854_915));
 
-        let round_trip = KeyringParser::parse_bytes(&KeyringParser::serialize(&config)).unwrap();
+        let round_trip = KeyringParser::parse_bytes(&KeyringParser::serialize(&config))
+            .expect("KeyringParser::parse_bytes(&KeyringParser::seri... should succeed");
         assert_eq!(
             round_trip.interfaces[0].group_assignments[0].senders[0].to_string(),
             "4.0.9"
@@ -200,7 +221,10 @@ mod unit_tests {
         assert_eq!(errors.collect::<Vec<_>>(), ["first", "second"]);
         assert_eq!(result.warning_messages().collect::<Vec<_>>(), ["warning"]);
         assert!(std::ptr::eq(
-            result.error_messages().next().unwrap(),
+            result
+                .error_messages()
+                .next()
+                .expect("next() should succeed"),
             result.errors[0].message.as_str()
         ));
     }
@@ -223,11 +247,13 @@ mod unit_tests {
 
         // Serialize it
         let serialized = KeyringParser::serialize(&keyring);
-        let xml_str = String::from_utf8(serialized.clone()).unwrap();
+        let xml_str = String::from_utf8(serialized.clone())
+            .expect("String::from_utf8(serialized.clone()) should succeed");
         println!("Serialized XML: {xml_str}");
 
         // Parse it back
-        let parsed = KeyringParser::parse_bytes(&serialized).unwrap();
+        let parsed = KeyringParser::parse_bytes(&serialized)
+            .expect("KeyringParser::parse_bytes(&serialized) should succeed");
         println!("Original project: {:?}", keyring.metadata.project);
         println!("Parsed project: {:?}", parsed.metadata.project);
 
@@ -312,7 +338,7 @@ mod property_tests {
             // Add group addresses
             for i in 0..ga_count {
                 let ga = KeyringGroupAddress {
-                    address: RawGroupAddress::try_from_raw(i as u16 + 1).unwrap(),
+                    address: RawGroupAddress::try_from_raw(i as u16 + 1).expect("RawGroupAddress::try_from_raw(i as u16 + 1) should succeed"),
                     key: SecurityKey::new(vec![i as u8; 16]),
                     description: Some(format!("Group {i}")),
                 };
@@ -323,7 +349,7 @@ mod property_tests {
             let serialized = KeyringParser::serialize(&keyring);
 
             // Parse it back
-            let parsed = KeyringParser::parse_bytes(&serialized).unwrap();
+            let parsed = KeyringParser::parse_bytes(&serialized).expect("KeyringParser::parse_bytes(&serialized) should succeed");
 
             // Verify round trip integrity
             assert_eq!(parsed.metadata.created, keyring.metadata.created);

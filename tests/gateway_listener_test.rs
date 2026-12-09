@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 use tokio::time;
 
-use knust::application::callbacks::TelegramCallbackFn;
+use knust::client::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
 use knust::protocol::telegram::{Telegram, TelegramType};
 use knust::{ConnectionConfig, ConnectionType, Knx};
@@ -144,9 +144,11 @@ async fn listen_for_packets(config: TestConfig) -> Result<(), Box<dyn std::error
     let connection_config = ConnectionConfig {
         connection_type: config.connection_type,
         gateway: Some(std::net::SocketAddr::new(
-            config
-                .gateway_ip
-                .unwrap_or_else(|| "192.168.1.100".parse().unwrap()),
+            config.gateway_ip.unwrap_or_else(|| {
+                "192.168.1.100"
+                    .parse()
+                    .expect("\"192.168.1.100\".parse() should succeed")
+            }),
             3671,
         )),
         individual_address: config.individual_address,
@@ -236,10 +238,6 @@ async fn listen_for_packets(config: TestConfig) -> Result<(), Box<dyn std::error
         println!("Connection statistics: {conn_stats:?}");
     }
 
-    let memory_stats = knx.memory_stats().await;
-    println!("Memory usage: {:.2}%", knx.memory_usage_percentage());
-    println!("Memory stats: {memory_stats:?}");
-
     // Clean shutdown
     println!("Shutting down...");
     knx.shutdown().await?;
@@ -278,7 +276,6 @@ async fn test_gateway_packet_listener_mock() -> Result<(), Box<dyn std::error::E
     // Create Knx instance
     let knx = Knx::builder()
         .connection_type(ConnectionType::Routing)
-        .memory_limit_mb(32)
         .build()
         .await?;
 

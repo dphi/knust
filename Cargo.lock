@@ -634,12 +634,10 @@ dependencies = [
  "async-trait",
  "base64",
  "chrono",
- "clap",
  "ctr",
  "dotenvy",
  "env_logger",
  "hex",
- "if-addrs",
  "log",
  "pbkdf2",
  "proptest",
@@ -653,6 +651,18 @@ dependencies = [
  "tokio-test",
  "x25519-dalek",
  "zeroize",
+]
+
+[[package]]
+name = "knust-cli"
+version = "0.3.0"
+dependencies = [
+ "async-trait",
+ "clap",
+ "hex",
+ "if-addrs",
+ "knust",
+ "tokio",
 ]
 
 [[package]]

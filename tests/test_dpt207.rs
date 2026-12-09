@@ -1,13 +1,10 @@
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::{
-    BurnerControllerStatus, DPTStatusBUC, DptPayload, DptRegistry, DptType, DptValue,
-};
+use knust::protocol::dpt::{BurnerControllerStatus, DPTStatusBUC, DptPayload, DptType, DptValue};
 
 #[test]
 fn actuator_subtypes_validate_percentages_and_masks() {
-    let reg = DptRegistry::new();
     for (dpt, number, optional, scaled, mask) in [
         (
             DptType::BurnerControllerStatus,
@@ -30,16 +27,28 @@ fn actuator_subtypes_validate_percentages_and_masks() {
             assert_eq!(view.is_ok(), valid);
             if let Ok(view) = view {
                 let payload = DptPayload::from_view(view);
-                let canonical = dpt.encode(&payload).unwrap();
+                let canonical = dpt
+                    .encode(&payload)
+                    .expect("dpt.encode(&payload) should succeed");
                 assert_eq!(canonical[1], bytes[1] & mask);
                 if optional && bytes[1] & 1 == 0 {
                     assert_eq!(canonical[0], 0);
                 }
-                assert_eq!(dpt.parse(&payload.formatted(None)).unwrap(), canonical);
+                assert_eq!(
+                    dpt.parse(&payload.formatted(None))
+                        .expect("test value should be available"),
+                    canonical
+                );
             }
         }
         assert!(dpt.decode_ref(&[0]).is_err());
-        assert!(reg.decode(number, &[0, 0]).is_ok());
+        assert!(
+            number
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&[0, 0])
+                .is_ok()
+        );
     }
     let value = BurnerControllerStatus {
         relative_power: Some(75),
@@ -47,18 +56,21 @@ fn actuator_subtypes_validate_percentages_and_masks() {
         stage_1_active: false,
         stage_2_active: true,
     };
-    let typed = DPTStatusBUC::try_new(value).unwrap();
+    let typed = DPTStatusBUC::try_new(value).expect("DPTStatusBUC::try_new(value) should succeed");
     assert_eq!(typed.as_bytes(), [75, 11]);
     assert_eq!(
-        DPTStatusBUC::decode(typed.as_bytes()).unwrap().value(),
+        DPTStatusBUC::decode(typed.as_bytes())
+            .expect("test value should be available")
+            .value(),
         value
     );
     assert_eq!(
         Telegram::group_write_value::<DPTStatusBUC>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         typed.as_bytes()
     );

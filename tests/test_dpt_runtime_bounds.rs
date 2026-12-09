@@ -9,7 +9,11 @@ fn unsigned_values_must_fit_the_wire_width() {
         (DptType::Value2Ucount, u64::from(u16::MAX), vec![u8::MAX; 2]),
         (DptType::Value4Ucount, u64::from(u32::MAX), vec![u8::MAX; 4]),
     ] {
-        assert_eq!(dpt.encode(&DptPayload::UnsignedInt(max)).unwrap(), expected);
+        assert_eq!(
+            dpt.encode(&DptPayload::UnsignedInt(max))
+                .expect("test value should be available"),
+            expected
+        );
         assert!(dpt.encode(&DptPayload::UnsignedInt(max + 1)).is_err());
         assert!(dpt.encode(&DptPayload::UnsignedInt(u64::MAX)).is_err());
     }
@@ -40,8 +44,16 @@ fn signed_values_must_fit_the_wire_width() {
             i32::MAX.to_be_bytes().to_vec(),
         ),
     ] {
-        assert_eq!(dpt.encode(&DptPayload::SignedInt(min)).unwrap(), min_bytes);
-        assert_eq!(dpt.encode(&DptPayload::SignedInt(max)).unwrap(), max_bytes);
+        assert_eq!(
+            dpt.encode(&DptPayload::SignedInt(min))
+                .expect("test value should be available"),
+            min_bytes
+        );
+        assert_eq!(
+            dpt.encode(&DptPayload::SignedInt(max))
+                .expect("test value should be available"),
+            max_bytes
+        );
         assert!(dpt.encode(&DptPayload::SignedInt(min - 1)).is_err());
         assert!(dpt.encode(&DptPayload::SignedInt(max + 1)).is_err());
     }
@@ -53,7 +65,12 @@ fn control_step_code_must_fit_three_bits() {
         step: true,
         step_code,
     };
-    assert_eq!(DptType::ControlDimming.encode(&payload(7)).unwrap(), [15]);
+    assert_eq!(
+        DptType::ControlDimming
+            .encode(&payload(7))
+            .expect("test value should be available"),
+        [15]
+    );
     assert!(DptType::ControlDimming.encode(&payload(8)).is_err());
     assert!(DptType::ControlDimming.encode(&payload(u8::MAX)).is_err());
 }

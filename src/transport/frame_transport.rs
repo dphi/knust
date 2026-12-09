@@ -332,13 +332,26 @@ mod tests {
 
     #[tokio::test]
     async fn udp_receives_frames_larger_than_one_kibibyte() {
-        let gateway = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-        let connected = UdpFrameTransport::connect(gateway.local_addr().unwrap())
+        let gateway = UdpSocket::bind("127.0.0.1:0")
             .await
-            .unwrap();
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connected = UdpFrameTransport::connect(
+            gateway
+                .local_addr()
+                .expect("gateway.local_addr() should succeed"),
+        )
+        .await
+        .expect("UdpFrameTransport::connect(gateway.local_addr()... should succeed");
         let sent = frame(2048);
-        gateway.send_to(&sent, connected.local_addr).await.unwrap();
-        let received = connected.transport.recv_frame().await.unwrap();
+        gateway
+            .send_to(&sent, connected.local_addr)
+            .await
+            .expect("gateway.send_to(&sent, connected.local_addr).await should succeed");
+        let received = connected
+            .transport
+            .recv_frame()
+            .await
+            .expect("connected.transport.recv_frame().await should succeed");
         assert_eq!(received, sent);
     }
 
@@ -346,22 +359,41 @@ mod tests {
     async fn tcp_stream_conversion_preserves_frame_transport() {
         use tokio::net::TcpListener;
 
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client = TcpStream::connect(listener.local_addr().unwrap())
+        let listener = TcpListener::bind("127.0.0.1:0")
             .await
-            .unwrap();
-        let (server, _) = listener.accept().await.unwrap();
+            .expect("TcpListener::bind(\"127.0.0.1:0\").await should succeed");
+        let client = TcpStream::connect(
+            listener
+                .local_addr()
+                .expect("listener.local_addr() should succeed"),
+        )
+        .await
+        .expect("TcpStream::connect(listener.local_addr().expect... should succeed");
+        let (server, _) = listener
+            .accept()
+            .await
+            .expect("listener.accept().await should succeed");
         let client = TcpFrameTransport::from(client);
         let server = TcpFrameTransport::from_accepted_stream(server);
         let sent = frame(12);
-        client.send_frame(&sent).await.unwrap();
-        assert_eq!(server.recv_frame().await.unwrap(), sent);
+        client
+            .send_frame(&sent)
+            .await
+            .expect("client.send_frame(&sent).await should succeed");
+        assert_eq!(
+            server.recv_frame().await.expect("await should succeed"),
+            sent
+        );
     }
 
     #[test]
     fn extract_returns_none_for_partial_header() {
         let mut buf = vec![0x06, 0x10, 0x02];
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
         assert_eq!(buf.len(), 3, "buffer must be left intact");
     }
 
@@ -369,7 +401,11 @@ mod tests {
     fn extract_returns_none_for_partial_body() {
         let full = frame(10);
         let mut buf = full[..8].to_vec(); // header says 10, only 8 present
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
         assert_eq!(buf.len(), 8);
     }
 
@@ -377,7 +413,9 @@ mod tests {
     fn extract_returns_exact_frame() {
         let full = frame(10);
         let mut buf = full.clone();
-        let extracted = try_extract_frame(&mut buf).unwrap().expect("a frame");
+        let extracted = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("a frame");
         assert_eq!(extracted, full);
         assert!(buf.is_empty(), "frame should be consumed");
     }
@@ -389,12 +427,20 @@ mod tests {
         let mut buf = a.clone();
         buf.extend_from_slice(&b);
 
-        let first = try_extract_frame(&mut buf).unwrap().expect("first frame");
+        let first = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("first frame");
         assert_eq!(first, a);
-        let second = try_extract_frame(&mut buf).unwrap().expect("second frame");
+        let second = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("second frame");
         assert_eq!(second, b);
         assert_eq!(buf, [] as [u8; 0]);
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
     }
 
     #[test]
@@ -406,11 +452,14 @@ mod tests {
         buf.extend_from_slice(&next);
 
         let first = try_extract_frame(&mut buf)
-            .unwrap()
+            .expect("try_extract_frame(&mut buf) should succeed")
             .expect("malformed frame is bounded");
         assert_eq!(first, malformed);
         assert!(crate::protocol::knxip::KnxIpFrame::parse(&first).is_err());
-        assert_eq!(try_extract_frame(&mut buf).unwrap(), Some(next));
+        assert_eq!(
+            try_extract_frame(&mut buf).expect("try_extract_frame(&mut buf) should succeed"),
+            Some(next)
+        );
         assert_eq!(buf, [] as [u8; 0]);
     }
 

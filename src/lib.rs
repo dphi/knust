@@ -54,9 +54,12 @@
 //   without making it clearer.
 // Async signatures match lifecycle traits and APIs even when their current bodies are synchronous.
 #![cfg_attr(not(test), warn(clippy::unwrap_used))]
+#![warn(missing_docs)]
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 // Owned parameters preserve the DPT constructor and callback interfaces.
 #![allow(clippy::needless_pass_by_value)]
+// DPT codec functions share one `Result` signature so `dpt/table.rs` can dispatch to them.
+#![allow(clippy::unnecessary_wraps)]
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -66,11 +69,10 @@
     clippy::struct_excessive_bools
 )]
 
-pub mod application;
+pub mod client;
 pub mod config;
 pub mod error;
 pub mod logging;
-pub mod memory;
 pub mod protocol;
 #[cfg(feature = "secure")]
 pub mod security;
@@ -80,19 +82,20 @@ pub mod transport;
 pub mod test_config;
 
 // Re-export commonly used types
-pub use application::{
-    ConnectionState, Knx, KnxBuilder, OutgoingTelegrams, P2pAcknowledgement, P2pConnection,
-    P2pConnectionless, ProgrammingMode, ProgrammingResponders, ScannedInterfaceObject,
-    WriteVerification,
+pub use client::{
+    AutoReconnect, ConnectionState, Knx, KnxBuilder, OutgoingTelegrams, P2pAcknowledgement,
+    P2pConnection, P2pConnectionless, ProgrammingMode, ProgrammingResponders,
+    ScannedInterfaceObject, WriteVerification,
 };
 #[cfg(feature = "dpt")]
-pub use application::{GroupAddress, GroupSubscription};
+pub use client::{GroupAddress, GroupSubscription};
 #[cfg(feature = "secure")]
 pub use config::KeyringConfig;
 pub use config::{ConfigFormat, Configuration};
 pub use error::{KnxError, Result};
-pub use logging::{Component, LogLevel, LoggingConfig, Timer};
-pub use memory::{ConnectionPool, MemoryError, MemoryMonitor, MemoryStats, PerformanceOptimizer};
+pub use logging::{
+    Component, HexDumpLogging, LogLevel, LoggingConfig, ProtocolEventLogging, Timer,
+};
 pub use protocol::IndividualAddress;
 #[cfg(feature = "secure")]
 pub use security::{KeyRing, SecureSession, SecureSessionState, SecurityKey, SessionConfig};

@@ -5,37 +5,54 @@ use knust::protocol::dpt::{
     DPTChannelActivation8, DPTChannelActivation16, DPTForceSign, DPTForceSignCool, DPTFuelTypeSet,
     DPTLightActuatorErrorInfo, DPTMedia, DPTPhasesStatus, DPTRFFilterInfo, DPTRFModeInfo,
     DPTSecurityReport, DPTStatusAHU, DPTStatusDHWC, DPTStatusRCC, DPTStatusRHC, DPTStatusRHCC,
-    DPTStatusSDHWC, DPTVirtualDryContact, DptPayload, DptRegistry, DptType, DptValue, RFModeInfo,
+    DPTStatusSDHWC, DPTVirtualDryContact, DptPayload, DptType, DptValue, RFModeInfo,
 };
 
 macro_rules! check_typed_status {
     ($wrapper:ty, $number:literal, $mask:expr) => {{
-        let wrapper = <$wrapper>::decode(&[0xff]).unwrap();
+        let wrapper = <$wrapper>::decode(&[0xff]).expect("decode(&[0xff]) should succeed");
         assert_eq!(
             wrapper.value().to_string().len(),
             ($mask as u8).count_ones() as usize
         );
         assert_eq!(<$wrapper>::new(wrapper.value()).as_bytes(), &[$mask]);
-        let dpt = $number.parse::<DptType>().unwrap();
-        let registry = DptRegistry::new();
-        assert_eq!(registry.metadata($number).unwrap().byte_length, 1);
+        let dpt = $number
+            .parse::<DptType>()
+            .expect("test value should be available");
+        assert_eq!(
+            $number
+                .parse::<DptType>()
+                .expect("datapoint operation should succeed")
+                .byte_length(),
+            1
+        );
         for raw in 0..=u8::MAX {
             let bytes = [raw];
-            let value = <$wrapper>::decode(&[raw]).unwrap();
+            let value = <$wrapper>::decode(&[raw]).expect("decode(&[raw]) should succeed");
             assert_eq!(<$wrapper>::new(value.value()).as_bytes(), &[raw & $mask]);
             let telegram = Telegram::group_write_value::<$wrapper>(
-                RawGroupAddress::try_from_raw(1).unwrap(),
+                RawGroupAddress::try_from_raw(1)
+                    .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                 value.value(),
             )
-            .unwrap();
+            .expect("value should be present");
             assert_eq!(telegram.payload, [raw & $mask]);
-            let any = registry.decode($number, &[raw]).unwrap();
-            assert!(any.downcast_ref::<$wrapper>().is_some());
+            assert!(<$wrapper>::decode(&[raw]).is_ok());
 
-            let view = dpt.decode_ref(&bytes).unwrap();
+            let view = dpt
+                .decode_ref(&bytes)
+                .expect("dpt.decode_ref(&bytes) should succeed");
             let payload = DptPayload::from_view(view);
-            assert_eq!(dpt.encode(&payload).unwrap(), [raw & $mask]);
-            assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), [raw & $mask]);
+            assert_eq!(
+                dpt.encode(&payload)
+                    .expect("dpt.encode(&payload) should succeed"),
+                [raw & $mask]
+            );
+            assert_eq!(
+                dpt.parse(&view.formatted(dpt))
+                    .expect("test value should be available"),
+                [raw & $mask]
+            );
         }
         assert!(<$wrapper>::decode(&[]).is_err());
         assert!(<$wrapper>::decode(&[0, 1]).is_err());
@@ -44,35 +61,49 @@ macro_rules! check_typed_status {
 
 macro_rules! check_typed_status16 {
     ($wrapper:ty, $number:literal, $mask:expr, $fields:expr) => {{
-        let dpt = $number.parse::<DptType>().unwrap();
-        let registry = DptRegistry::new();
-        assert_eq!(registry.metadata($number).unwrap().byte_length, 2);
+        let dpt = $number
+            .parse::<DptType>()
+            .expect("test value should be available");
+        assert_eq!(
+            $number
+                .parse::<DptType>()
+                .expect("datapoint operation should succeed")
+                .byte_length(),
+            2
+        );
         for raw in 0..=u16::MAX {
             let bytes = raw.to_be_bytes();
             let canonical = (raw & $mask).to_be_bytes();
-            let value = <$wrapper>::decode(&bytes).unwrap().value();
+            let value = <$wrapper>::decode(&bytes)
+                .expect("decode(&bytes) should succeed")
+                .value();
             assert_eq!(value.to_string().len(), $fields);
             assert_eq!(<$wrapper>::new(value).as_bytes(), canonical);
             assert_eq!(
                 Telegram::group_write_value::<$wrapper>(
-                    RawGroupAddress::try_from_raw(1).unwrap(),
+                    RawGroupAddress::try_from_raw(1)
+                        .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                     value
                 )
-                .unwrap()
+                .expect("value should be present")
                 .payload,
                 canonical
             );
-            assert!(
-                registry
-                    .decode($number, &bytes)
-                    .unwrap()
-                    .downcast_ref::<$wrapper>()
-                    .is_some()
-            );
-            let view = dpt.decode_ref(&bytes).unwrap();
+            assert!(<$wrapper>::decode(&bytes).is_ok());
+            let view = dpt
+                .decode_ref(&bytes)
+                .expect("dpt.decode_ref(&bytes) should succeed");
             let payload = DptPayload::from_view(view);
-            assert_eq!(dpt.encode(&payload).unwrap(), canonical);
-            assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), canonical);
+            assert_eq!(
+                dpt.encode(&payload)
+                    .expect("dpt.encode(&payload) should succeed"),
+                canonical
+            );
+            assert_eq!(
+                dpt.parse(&view.formatted(dpt))
+                    .expect("test value should be available"),
+                canonical
+            );
         }
         assert!(<$wrapper>::decode(&[]).is_err());
         assert!(<$wrapper>::decode(&[0, 0, 0]).is_err());
@@ -110,52 +141,66 @@ fn dry_contact_and_phases_status_preserve_defined_bits() {
 
 #[test]
 fn rf_mode_info_decodes_invalid_received_flag_but_rejects_writes() {
-    let dpt = "21.1000".parse::<DptType>().unwrap();
-    let registry = DptRegistry::new();
+    let dpt = "21.1000"
+        .parse::<DptType>()
+        .expect("\"21.1000\".parse::<DptType>() should succeed");
     assert!(RFModeInfo::default().asynchronous);
 
     for raw in 0..=u8::MAX {
         let bytes = [raw];
-        let typed = DPTRFModeInfo::decode(&bytes).unwrap();
+        let typed =
+            DPTRFModeInfo::decode(&bytes).expect("DPTRFModeInfo::decode(&bytes) should succeed");
         let value = typed.value();
         assert_eq!(value.asynchronous, raw & 1 != 0);
         assert_eq!(value.bibat_master, raw & 2 != 0);
         assert_eq!(value.bibat_slave, raw & 4 != 0);
-        assert!(
-            registry
-                .decode("21.1000", &bytes)
-                .unwrap()
-                .downcast_ref::<DPTRFModeInfo>()
-                .is_some()
-        );
+        assert!(DPTRFModeInfo::decode(&bytes).is_ok());
 
-        let view = dpt.decode_ref(&bytes).unwrap();
+        let view = dpt
+            .decode_ref(&bytes)
+            .expect("dpt.decode_ref(&bytes) should succeed");
         let payload = DptPayload::from_view(view);
         if raw & 1 == 0 {
             assert!(typed.encode().is_err());
-            assert!(registry.encode("21.1000", &typed).is_err());
+            assert!(typed.encode().is_err());
             assert!(DPTRFModeInfo::try_new(value).is_err());
             assert!(dpt.encode(&payload).is_err());
             assert!(dpt.parse(&view.formatted(dpt)).is_err());
             assert!(
                 Telegram::group_write_value::<DPTRFModeInfo>(
-                    RawGroupAddress::try_from_raw(1).unwrap(),
+                    RawGroupAddress::try_from_raw(1)
+                        .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                     value
                 )
                 .is_err()
             );
         } else {
             let canonical = [raw & 0x07];
-            assert_eq!(typed.encode().unwrap(), canonical);
-            assert_eq!(registry.encode("21.1000", &typed).unwrap(), canonical);
-            assert_eq!(dpt.encode(&payload).unwrap(), canonical);
-            assert_eq!(dpt.parse(&view.formatted(dpt)).unwrap(), canonical);
+            assert_eq!(
+                typed.encode().expect("typed.encode() should succeed"),
+                canonical
+            );
+            assert_eq!(
+                typed.encode().expect("datapoint operation should succeed"),
+                canonical
+            );
+            assert_eq!(
+                dpt.encode(&payload)
+                    .expect("dpt.encode(&payload) should succeed"),
+                canonical
+            );
+            assert_eq!(
+                dpt.parse(&view.formatted(dpt))
+                    .expect("test value should be available"),
+                canonical
+            );
             assert_eq!(
                 Telegram::group_write_value::<DPTRFModeInfo>(
-                    RawGroupAddress::try_from_raw(1).unwrap(),
+                    RawGroupAddress::try_from_raw(1)
+                        .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                     value
                 )
-                .unwrap()
+                .expect("value should be present")
                 .payload,
                 canonical
             );
@@ -164,7 +209,13 @@ fn rf_mode_info_decodes_invalid_received_flag_but_rejects_writes() {
 
     assert!(DPTRFModeInfo::decode(&[]).is_err());
     assert!(DPTRFModeInfo::decode(&[0, 1]).is_err());
-    assert!("000".parse::<RFModeInfo>().unwrap().encode().is_err());
+    assert!(
+        "000"
+            .parse::<RFModeInfo>()
+            .expect("test value should be available")
+            .encode()
+            .is_err()
+    );
     assert!("1000".parse::<RFModeInfo>().is_err());
 }
 

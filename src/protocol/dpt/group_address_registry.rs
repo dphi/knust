@@ -389,7 +389,9 @@ mod tests {
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         assert_eq!(registry.get(ga), None);
 
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         assert_eq!(registry.get(ga), Some(DptType::Switch));
         assert_eq!(registry.len(), 1);
     }
@@ -427,8 +429,12 @@ mod tests {
     fn reregistering_same_dpt_is_a_noop() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         assert_eq!(registry.len(), 1);
     }
 
@@ -436,7 +442,9 @@ mod tests {
     fn conflicting_dpt_is_rejected() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         let err = registry.register(ga, DptType::Temperature).unwrap_err();
         assert!(err.to_string().contains("already registered"));
         // The original binding is untouched.
@@ -447,17 +455,31 @@ mod tests {
     fn unregister_removes_binding_and_frees_the_address() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
 
-        assert_eq!(registry.unregister(ga).unwrap(), Some(DptType::Switch));
+        assert_eq!(
+            registry
+                .unregister(ga)
+                .expect("registry.unregister(ga) should succeed"),
+            Some(DptType::Switch)
+        );
         assert_eq!(registry.get(ga), None);
         assert!(registry.is_empty());
 
         // Unregistering something not present is a harmless no-op.
-        assert_eq!(registry.unregister(ga).unwrap(), None);
+        assert_eq!(
+            registry
+                .unregister(ga)
+                .expect("registry.unregister(ga) should succeed"),
+            None
+        );
 
         // The address can now be rebound to a different DPT.
-        registry.register(ga, DptType::Temperature).unwrap();
+        registry
+            .register(ga, DptType::Temperature)
+            .expect("registry.register(ga, DptType::Temperature) should succeed");
         assert_eq!(registry.get(ga), Some(DptType::Temperature));
     }
 
@@ -466,8 +488,12 @@ mod tests {
         let registry = GroupAddressRegistry::new();
         let switch = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let temp = RawGroupAddress::new(MainGroup::new(2), MiddleGroup::new(1), 1);
-        registry.register(switch, DptType::Switch).unwrap();
-        registry.register(temp, DptType::Temperature).unwrap();
+        registry
+            .register(switch, DptType::Switch)
+            .expect("registry.register(switch, DptType::Switch) should succeed");
+        registry
+            .register(temp, DptType::Temperature)
+            .expect("registry.register(temp, DptType::Temperature) should succeed");
 
         let mut entries = registry.entries();
         entries.sort_by_key(|entry| entry.address.raw());
@@ -500,10 +526,14 @@ mod tests {
     fn record_seen_sets_value_without_touching_last_tried() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
 
         registry.record_seen(ga, &[0x01]);
-        let state = registry.state(ga).unwrap();
+        let state = registry
+            .state(ga)
+            .expect("registry.state(ga) should succeed");
         assert_eq!(state.last_seen_value, Some(vec![0x01]));
         assert!(state.last_seen.is_some());
         assert!(state.last_tried.is_none());
@@ -513,10 +543,14 @@ mod tests {
     fn record_tried_sets_last_tried_without_touching_last_seen() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
 
         registry.record_tried(ga);
-        let state = registry.state(ga).unwrap();
+        let state = registry
+            .state(ga)
+            .expect("registry.state(ga) should succeed");
         assert!(state.last_tried.is_some());
         assert!(state.last_seen.is_none());
         assert!(state.last_seen_value.is_none());
@@ -526,7 +560,9 @@ mod tests {
     fn next_stale_ignores_addresses_without_ttl() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
 
         assert_eq!(registry.next_stale(Instant::now()), None);
     }
@@ -535,10 +571,12 @@ mod tests {
     fn next_stale_treats_never_seen_as_stale() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
             .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .unwrap();
+            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
 
         assert_eq!(registry.next_stale(Instant::now()), Some(ga));
     }
@@ -547,10 +585,12 @@ mod tests {
     fn next_stale_respects_ttl_not_yet_elapsed() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
             .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .unwrap();
+            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
         registry.record_seen(ga, &[0x01]);
 
         assert_eq!(registry.next_stale(Instant::now()), None);
@@ -560,10 +600,12 @@ mod tests {
     fn next_stale_fires_once_ttl_elapses() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
-        registry.register(ga, DptType::Switch).unwrap();
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
             .set_refresh_ttl(ga, Some(Duration::from_millis(10)))
-            .unwrap();
+            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
         registry.record_seen(ga, &[0x01]);
 
         std::thread::sleep(Duration::from_millis(30));
@@ -575,18 +617,24 @@ mod tests {
         let registry = GroupAddressRegistry::new();
         let first = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let second = RawGroupAddress::new(MainGroup::new(2), MiddleGroup::new(1), 1);
-        registry.register(first, DptType::Switch).unwrap();
-        registry.register(second, DptType::Switch).unwrap();
+        registry
+            .register(first, DptType::Switch)
+            .expect("registry.register(first, DptType::Switch) should succeed");
+        registry
+            .register(second, DptType::Switch)
+            .expect("registry.register(second, DptType::Switch) should succeed");
         registry
             .set_refresh_ttl(first, Some(Duration::from_secs(60)))
-            .unwrap();
+            .expect("registry .set_refresh_ttl(first, Some(Duration:... should succeed");
         registry
             .set_refresh_ttl(second, Some(Duration::from_secs(60)))
-            .unwrap();
+            .expect("registry .set_refresh_ttl(second, Some(Duration... should succeed");
 
         // Both are never-seen and never-tried; either may come back first,
         // but trying it must hand priority to the other one next.
-        let picked = registry.next_stale(Instant::now()).unwrap();
+        let picked = registry
+            .next_stale(Instant::now())
+            .expect("registry.next_stale(Instant::now()) should succeed");
         registry.record_tried(picked);
         let other = if picked == first { second } else { first };
 

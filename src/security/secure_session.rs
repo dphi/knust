@@ -540,7 +540,12 @@ mod tests {
             .sequence_number
             .store((1 << 48) - 1, Ordering::SeqCst);
 
-        assert_eq!(session.next_wrapper_sequence().unwrap(), [u8::MAX; 6]);
+        assert_eq!(
+            session
+                .next_wrapper_sequence()
+                .expect("session.next_wrapper_sequence() should succeed"),
+            [u8::MAX; 6]
+        );
         assert!(session.next_wrapper_sequence().is_err());
         assert!(session.next_wrapper_sequence().is_err());
     }

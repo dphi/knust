@@ -69,8 +69,12 @@ mod tests {
     // not a computed ratio.
     #[allow(clippy::float_cmp)]
     async fn test_failed_connect_updates_connection_health() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("tokio::net::TcpListener::bind(\"127.0.0.1:0\").await should succeed");
+        let address = listener
+            .local_addr()
+            .expect("listener.local_addr() should succeed");
         drop(listener);
 
         let mut conn = Tunnel::new_with_tcp_and_timeout(address, std::time::Duration::from_secs(1));

@@ -28,7 +28,6 @@ impl RgbColor {
 
 impl DptValue for RgbColor {
     const DPT_NUMBER: &'static str = "232.600";
-    const VALUE_TYPE: &'static str = "rgb_color";
     const BYTE_LENGTH: usize = 3;
 
     fn from_bytes(bytes: &[u8]) -> knust::error::Result<Self> {
@@ -78,7 +77,6 @@ impl RgbwColor {
 
 impl DptValue for RgbwColor {
     const DPT_NUMBER: &'static str = "251.600";
-    const VALUE_TYPE: &'static str = "rgbw_color";
     const BYTE_LENGTH: usize = 6;
 
     fn from_bytes(bytes: &[u8]) -> knust::error::Result<Self> {
@@ -162,11 +160,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("📋 DPT Metadata");
     println!("----------------");
     println!("RGB DPT Number: {}", RgbColor::DPT_NUMBER);
-    println!("RGB Value Type: {}", RgbColor::VALUE_TYPE);
+    println!("RGB Value Type: {}", RgbColor::value_type()?);
     println!("RGB Byte Length: {}", RgbColor::BYTE_LENGTH);
 
     println!("RGBW DPT Number: {}", RgbwColor::DPT_NUMBER);
-    println!("RGBW Value Type: {}", RgbwColor::VALUE_TYPE);
+    println!("RGBW Value Type: {}", RgbwColor::value_type()?);
     println!("RGBW Byte Length: {}", RgbwColor::BYTE_LENGTH);
 
     Ok(())

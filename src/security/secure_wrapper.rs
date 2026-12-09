@@ -118,22 +118,31 @@ mod tests {
 
     #[test]
     fn multicast_wrapper_matches_wire_vector_and_checks_authenticated_fields() {
-        let key: [u8; 16] = std::array::from_fn(|index| u8::try_from(index).unwrap());
-        let plaintext = hex::decode("0610053000112900bce011010001010081").unwrap();
+        let key: [u8; 16] = std::array::from_fn(|index| {
+            u8::try_from(index).expect("u8::try_from(index) should succeed")
+        });
+        let plaintext = hex::decode("0610053000112900bce011010001010081")
+            .expect("hex::decode(\"0610053000112900bce011010001010081\") should succeed");
         let expected = hex::decode(concat!(
             "06100950003700000102030405060000786b6e78aabb",
             "a909672c044170eb451a3ed22a9feb5c4f35c80c21fc4cc45de23badaf16130a2b"
         ))
-        .unwrap();
+        .expect("hex::decode(concat!( \"0610095000370000010203040... should succeed");
         let wrapper = SecureWrapper {
             session_id: 0,
             sequence: [1, 2, 3, 4, 5, 6],
             serial_number: [0, 0, b'x', b'k', b'n', b'x'],
             message_tag: [0xaa, 0xbb],
         };
-        assert_eq!(wrapper.seal(&key, &plaintext).unwrap(), expected);
         assert_eq!(
-            SecureWrapper::open(&key, 0, &expected).unwrap(),
+            wrapper
+                .seal(&key, &plaintext)
+                .expect("wrapper.seal(&key, &plaintext) should succeed"),
+            expected
+        );
+        assert_eq!(
+            SecureWrapper::open(&key, 0, &expected)
+                .expect("SecureWrapper::open(&key, 0, &expected) should succeed"),
             (wrapper, plaintext)
         );
         assert!(SecureWrapper::open(&key, 1, &expected).is_err());

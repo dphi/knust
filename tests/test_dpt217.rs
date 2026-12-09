@@ -1,7 +1,7 @@
 #![cfg(feature = "dpt")]
 
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::{DPTVersion, DptPayload, DptRegistry, DptType, DptValue, KnxVersion};
+use knust::protocol::dpt::{DPTVersion, DptPayload, DptType, DptValue, KnxVersion};
 use knust::protocol::{GroupValueService, Telegram};
 
 #[test]
@@ -19,16 +19,21 @@ fn version_wire_vectors_and_sentinel() {
             version_number,
             revision_number,
         };
-        let typed = DPTVersion::try_new(value).unwrap();
+        let typed = DPTVersion::try_new(value).expect("DPTVersion::try_new(value) should succeed");
         assert_eq!(typed.as_bytes(), raw);
         assert_eq!(typed.value(), value);
         assert_eq!(
             DptType::Version
                 .encode(&DptPayload::Version(value))
-                .unwrap(),
+                .expect("value should be present"),
             raw
         );
-        assert_eq!(DptType::Version.parse(&value.to_string()).unwrap(), raw);
+        assert_eq!(
+            DptType::Version
+                .parse(&value.to_string())
+                .expect("test value should be available"),
+            raw
+        );
         assert_eq!(
             DptPayload::Version(value).formatted(None),
             value.to_string()
@@ -37,7 +42,7 @@ fn version_wire_vectors_and_sentinel() {
     }
     assert_eq!(
         DPTVersion::try_new(KnxVersion::invalid())
-            .unwrap()
+            .expect("value should be present")
             .as_bytes(),
         [0xff, 0xff]
     );
@@ -47,19 +52,21 @@ fn version_wire_vectors_and_sentinel() {
 fn version_decodes_every_wire_value_without_losing_bits() {
     for raw in 0..=u16::MAX {
         let bytes = raw.to_be_bytes();
-        let typed = DPTVersion::decode(&bytes).unwrap();
+        let typed = DPTVersion::decode(&bytes).expect("DPTVersion::decode(&bytes) should succeed");
         let value = typed.value();
         assert_eq!(value.magic_number, (raw >> 11) as u8);
         assert_eq!(value.version_number, ((raw >> 6) & 31) as u8);
         assert_eq!(value.revision_number, (raw & 63) as u8);
-        let view = DptType::Version.decode_ref(&bytes).unwrap();
+        let view = DptType::Version
+            .decode_ref(&bytes)
+            .expect("DptType::Version.decode_ref(&bytes) should succeed");
         assert_eq!(view.raw().as_ptr(), bytes.as_ptr());
         assert_eq!(DptPayload::from_view(view), DptPayload::Version(value));
         assert_eq!(view.formatted(DptType::Version), value.to_string());
         assert_eq!(
             DptType::Version
                 .encode(&DptPayload::from_view(view))
-                .unwrap(),
+                .expect("value should be present"),
             bytes
         );
         assert_eq!(view.as_f64(), None);
@@ -99,7 +106,8 @@ fn version_rejects_malformed_values_and_registers_typed_writes() {
         );
         assert!(
             Telegram::group_write_value::<DPTVersion>(
-                RawGroupAddress::try_from_raw(1).unwrap(),
+                RawGroupAddress::try_from_raw(1)
+                    .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                 value
             )
             .is_err()
@@ -120,19 +128,35 @@ fn version_rejects_malformed_values_and_registers_typed_writes() {
             .encode(&DptPayload::UnsignedInt(1))
             .is_err()
     );
-    let registry = DptRegistry::new();
     assert_eq!("217.001".parse::<DptType>().ok(), Some(DptType::Version));
-    assert_eq!(DPTVersion::dpt_type().unwrap(), DptType::Version);
     assert_eq!(
-        registry.dpt_number_for_value_type("version").unwrap(),
+        DPTVersion::dpt_type().expect("DPTVersion::dpt_type() should succeed"),
+        DptType::Version
+    );
+    assert_eq!(
+        DptType::from_value_type("version")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "217.001"
     );
-    assert_eq!(registry.metadata("217.001").unwrap().byte_length, 2);
-    let decoded = registry.decode("217.001", &[0x08, 0x83]).unwrap();
-    let typed = decoded.downcast_ref::<DPTVersion>().unwrap();
-    assert_eq!(registry.encode("217.001", typed).unwrap(), [0x08, 0x83]);
-    let address = RawGroupAddress::try_from_raw(1).unwrap();
-    let telegram = Telegram::group_write_value::<DPTVersion>(address, "1.2.3").unwrap();
+    assert_eq!(
+        "217.001"
+            .parse::<DptType>()
+            .expect("datapoint operation should succeed")
+            .byte_length(),
+        2
+    );
+    let decoded = DPTVersion::decode(&[0x08, 0x83]).expect("datapoint operation should succeed");
+    let typed = &decoded;
+    assert_eq!(
+        typed.encode().expect("datapoint operation should succeed"),
+        [0x08, 0x83]
+    );
+    let address =
+        RawGroupAddress::try_from_raw(1).expect("RawGroupAddress::try_from_raw(1) should succeed");
+    let telegram = Telegram::group_write_value::<DPTVersion>(address, "1.2.3")
+        .expect("Telegram::group_write_value::<DPTVersion>(addre... should succeed");
     assert_eq!(telegram.payload, [0x08, 0x83]);
     assert!(!telegram.compact_payload);
     assert_eq!(

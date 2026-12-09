@@ -70,7 +70,7 @@ async fn test_reconnection_backoff_configuration() {
 
 #[tokio::test]
 async fn test_control_event_system() {
-    use knust::application::ConnectionControlEvent;
+    use knust::client::ConnectionControlEvent;
 
     // Create Knx instance with routing (doesn't need gateway IP)
     let config = ConnectionConfig {

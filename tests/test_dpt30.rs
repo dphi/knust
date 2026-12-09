@@ -2,20 +2,20 @@
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    ChannelActivation24, DPTChannelActivation24, DptPayload, DptRegistry, DptType, DptValue,
+    ChannelActivation24, DPTChannelActivation24, DptPayload, DptType, DptValue,
 };
 
 #[test]
 fn all_channel_bits_use_knx_wire_order() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "30.1010".parse::<DptType>().ok(),
         Some(DptType::ChannelActivation24)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("channel_activation_24")
-            .unwrap(),
+        DptType::from_value_type("channel_activation_24")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "30.1010"
     );
     for bit in 0..24 {
@@ -26,13 +26,13 @@ fn all_channel_bits_use_knx_wire_order() {
         assert_eq!(typed.as_bytes(), &(1u32 << bit).to_be_bytes()[1..]);
         assert_eq!(
             DPTChannelActivation24::decode(typed.as_bytes())
-                .unwrap()
+                .expect("value should be present")
                 .value(),
             value
         );
         let view = DptType::ChannelActivation24
             .decode_ref(typed.as_bytes())
-            .unwrap();
+            .expect("DptType::ChannelActivation24 .decode_ref(typed.... should succeed");
         assert_eq!(
             DptPayload::from_view(view),
             DptPayload::ChannelActivation24(value)
@@ -40,15 +40,22 @@ fn all_channel_bits_use_knx_wire_order() {
         assert_eq!(
             DptType::ChannelActivation24
                 .parse(&value.to_string())
-                .unwrap(),
+                .expect("value should be present"),
             typed.as_bytes()
         );
-        assert!(registry.decode("30.1010", typed.as_bytes()).is_ok());
+        assert!(
+            "30.1010"
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(typed.as_bytes())
+                .is_ok()
+        );
         let telegram = Telegram::group_write_value::<DPTChannelActivation24>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value,
         )
-        .unwrap();
+        .expect("Telegram::group_write_value::<DPTChannelActivat... should succeed");
         assert_eq!(telegram.payload, typed.as_bytes());
     }
     assert!(DPTChannelActivation24::decode(&[0; 2]).is_err());

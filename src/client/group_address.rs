@@ -1,0 +1,503 @@
+//! Typed access to KNX group values and the bus's DPT bindings.
+
+use super::Knx;
+use crate::error::{ProtocolError, Result, TransportError};
+use crate::log_application;
+use crate::logging::LogLevel;
+use crate::protocol::dpt::{
+    DptType, DptValue, DptView, GroupAddressBinding, GroupAddressState, GroupValueUpdate,
+    WriteValue,
+};
+use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
+use crate::transport::telegram_queue::OutgoingTelegram;
+use std::fmt::{Debug, Formatter};
+use std::marker::PhantomData;
+use std::time::Duration;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::dpt::{DPTScaling, DPTSwitch};
+    use crate::transport::ConnectionType;
+
+    #[tokio::test]
+    async fn a_queued_typed_write_blocks_rebinding_until_discarded() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
+        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
+        switch
+            .enqueue_write(true)
+            .await
+            .expect("switch.enqueue_write(true).await should succeed");
+        assert!(knx.unregister_group_address(address).is_err());
+        knx.stop().await;
+        assert_eq!(
+            knx.unregister_group_address(address)
+                .expect("knx.unregister_group_address(address) should succeed"),
+            Some(DptType::Switch)
+        );
+        knx.group_address::<DPTScaling>(address)
+            .expect("knx.group_address::<DPTScaling>(address) should succeed");
+        assert!(switch.enqueue_write(false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn typed_subscription_coalesces_values_and_closes_when_unregistered() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
+        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
+        let mut subscription = switch
+            .subscribe()
+            .expect("switch.subscribe() should succeed");
+        assert!(subscription.latest().is_none());
+        knx.group_registry.record_seen(address, &[0]);
+        knx.group_registry.record_seen(address, &[1]);
+        assert!(
+            subscription
+                .recv()
+                .await
+                .expect("test value should be available")
+                .expect("awaited result should succeed")
+                .value()
+        );
+        assert!(
+            subscription
+                .latest()
+                .expect("subscription.latest() should succeed")
+                .expect("test value should be available")
+                .value()
+        );
+
+        knx.unregister_group_address(address)
+            .expect("knx.unregister_group_address(address) should succeed");
+        knx.group_address::<DPTScaling>(address)
+            .expect("knx.group_address::<DPTScaling>(address) should succeed");
+        assert!(subscription.recv().await.is_none());
+        assert!(switch.subscribe().is_err());
+    }
+}
+
+/// A group address bound to DPT `T`, constructible only via
+/// [`Knx::group_address`] — holding one is proof that this bus already
+/// knows `T` is the DPT for this address.
+///
+/// [`Self::write`] and [`Self::read`]/[`Self::decode`] all go through `T`'s
+/// own [`DptValue::encode`]/[`DptValue::decode`] — the single place that
+/// knows how to turn this DPT's bytes into a value and back — so the two
+/// directions can't drift apart.
+///
+/// ```compile_fail
+/// use knust::GroupAddress;
+/// use knust::protocol::dpt::DPTSwitch;
+///
+/// async fn write_number(light: &GroupAddress<DPTSwitch>) {
+///     light.write(42_i32).await.unwrap();
+/// }
+/// ```
+#[derive(Clone)]
+pub struct GroupAddress<T: DptValue> {
+    address: RawGroupAddress,
+    dpt: DptType,
+    knx: Knx,
+    _dpt_value: PhantomData<T>,
+}
+
+impl<T: DptValue> Debug for GroupAddress<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GroupAddress")
+            .field("address", &self.address)
+            .field("dpt", &self.dpt)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Latest-value feed for one typed group address.
+///
+/// If several telegrams arrive between reads, only the newest value is
+/// retained. Dropping the feed removes the subscription.
+#[must_use = "dropping the subscription stops receiving updates"]
+pub struct GroupSubscription<T: DptValue> {
+    updates: tokio::sync::watch::Receiver<GroupValueUpdate>,
+    value_type: PhantomData<T>,
+}
+
+impl<T: DptValue> Debug for GroupSubscription<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GroupSubscription")
+            .field("value_type", &std::any::type_name::<T>())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T: DptValue> GroupSubscription<T> {
+    /// Decode the latest cached value, if one has been observed.
+    #[must_use]
+    pub fn latest(&self) -> Option<Result<T>> {
+        let value = self.updates.borrow().clone();
+        value.as_deref().map(T::decode)
+    }
+
+    /// Wait for the next value update. Returns `None` when the binding closes.
+    pub async fn recv(&mut self) -> Option<Result<T>> {
+        self.updates.changed().await.ok()?;
+        let value = self.updates.borrow_and_update().clone();
+        value.as_deref().map(T::decode)
+    }
+}
+
+impl<T: DptValue> GroupAddress<T> {
+    /// Return the KNX group address bound to this handle.
+    #[must_use]
+    pub fn address(&self) -> RawGroupAddress {
+        self.address
+    }
+
+    /// Return the datapoint type used to encode and decode values.
+    #[must_use]
+    pub fn dpt(&self) -> DptType {
+        self.dpt
+    }
+
+    /// Observe incoming writes and responses for this group address.
+    ///
+    /// # Errors
+    /// Returns a DPT error if this handle's binding was removed or changed.
+    pub fn subscribe(&self) -> Result<GroupSubscription<T>> {
+        Ok(GroupSubscription {
+            updates: self.knx.group_registry.subscribe(self.address, self.dpt)?,
+            value_type: PhantomData,
+        })
+    }
+
+    /// Resolve `value` against the bound DPT and wait for transmission.
+    ///
+    /// On a tunnel this also waits for the cEMI confirmation. Read the value
+    /// back when you need to verify a device's state.
+    ///
+    /// Accepts `T` itself, its plain inner value for DPTs generated by
+    /// [`crate::dpt_alias`] (e.g. `bool` for `DPTSwitch`), or a human
+    /// string parsed the same way [`DptType::parse`] would (`"on"`,
+    /// `"23.5"`, ...). Strings can fail to parse, and plain inner values can
+    /// fail validation when the DPT accepts only part of the underlying
+    /// type's range. Typed values are also checked before transmission.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if `value` doesn't resolve to a valid `T` (e.g. an unparseable
+    /// string), `T::validate` rejects it, the address was unregistered or
+    /// rebound to a different DPT since this handle was created, or the
+    /// transport/confirmation error if sending fails. Returns
+    /// [`TransportError::ClientNotRunning`](crate::error::TransportError::ClientNotRunning)
+    /// if the client has no sender task.
+    pub async fn write(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.require_running()?;
+        self.knx.send_tracked_job(self.write_job(value)?).await
+    }
+
+    /// Queue a typed write and return as soon as it is accepted into the queue.
+    ///
+    /// The DPT binding stays reserved until the queued write finishes or is discarded.
+    ///
+    /// # Errors
+    /// Returns a DPT validation error or the queue errors from [`Knx::send_telegram`].
+    pub async fn enqueue_write(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.knx
+            .telegram_queue
+            .enqueue_job(self.write_job(value)?)
+            .await
+    }
+
+    fn write_job(&self, value: impl WriteValue<T>) -> Result<OutgoingTelegram> {
+        let permit = self
+            .knx
+            .group_registry
+            .reserve_write(self.address, self.dpt)?;
+        let telegram = Telegram::group_write_value(self.address, value)?;
+        Ok(OutgoingTelegram::typed(telegram, permit))
+    }
+
+    fn require_running(&self) -> Result<()> {
+        if self.knx.sending_task.is_running() {
+            Ok(())
+        } else {
+            Err(TransportError::ClientNotRunning.into())
+        }
+    }
+
+    /// Read the current value and decode it as `T`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Knx::read_group_value`], or
+    /// [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if the received payload doesn't decode as `T`, or if the address was
+    /// unregistered or rebound to a different DPT since this handle was
+    /// created.
+    pub async fn read(&self, timeout_duration: Duration) -> Result<T> {
+        self.require_running()?;
+        self.check_dpt_current()?;
+        let bytes = self
+            .knx
+            .read_group_value(self.address, timeout_duration)
+            .await?;
+        T::decode(&bytes)
+    }
+
+    /// Decode `telegram`'s payload as `T`, if `telegram` is addressed to
+    /// this handle's group address.
+    ///
+    /// Returns `None` if `telegram` targets a different address, or carries
+    /// no value (a `GroupValueRead`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if the payload doesn't decode as `T`, or if the address was
+    /// unregistered or rebound to a different DPT since this handle was
+    /// created.
+    #[must_use]
+    pub fn decode(&self, telegram: &Telegram) -> Option<Result<T>> {
+        if telegram.destination != Address::Group(self.address) {
+            return None;
+        }
+        if telegram.telegram_type == TelegramType::GroupValueRead {
+            return None;
+        }
+        if let Err(e) = self.check_dpt_current() {
+            return Some(Err(e));
+        }
+        Some(T::decode(&telegram.payload))
+    }
+
+    /// Re-check that `self.address` is still registered under `self.dpt`,
+    /// so a handle whose address was unregistered and rebound to a
+    /// different DPT after this handle was created stops reading/writing
+    /// under the now-stale DPT.
+    fn check_dpt_current(&self) -> Result<()> {
+        match self.knx.group_registry.get(self.address) {
+            Some(dpt) if dpt == self.dpt => Ok(()),
+            Some(dpt) => Err(ProtocolError::DptError {
+                dpt_type: self.dpt.number_str(),
+                details: format!(
+                    "group address {} was rebound to DPT {} after this handle was created for DPT {}",
+                    self.address,
+                    dpt.number_str(),
+                    self.dpt.number_str()
+                ),
+            }
+            .into()),
+            None => Err(ProtocolError::DptError {
+                dpt_type: self.dpt.number_str(),
+                details: format!(
+                    "group address {} is no longer registered (was DPT {})",
+                    self.address,
+                    self.dpt.number_str()
+                ),
+            }
+            .into()),
+        }
+    }
+}
+
+impl Knx {
+    /// Bind `address` to DPT `T` and return a handle for typed reads/writes.
+    ///
+    /// The binding is shared by [`Self::decode_group_value`] and every
+    /// [`GroupAddress`] handle for the same address.
+    ///
+    /// ```
+    /// use knust::{Knx, GroupAddress};
+    /// use knust::protocol::dpt::DPTSwitch;
+    ///
+    /// fn light(knx: &Knx) -> knust::Result<GroupAddress<DPTSwitch>> {
+    ///     knx.group_address("1/2/3".parse()?)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if `address` is already bound to a different DPT.
+    pub fn group_address<T: DptValue>(&self, address: RawGroupAddress) -> Result<GroupAddress<T>> {
+        let dpt = T::dpt_type()?;
+        self.register_group_address_dyn(address, dpt)?;
+        Ok(GroupAddress {
+            address,
+            dpt,
+            knx: self.clone(),
+            _dpt_value: PhantomData,
+        })
+    }
+
+    /// Bind `address` to `dpt` without a compile-time `T`.
+    ///
+    /// Prefer [`Self::group_address`] when the DPT is known in code; this
+    /// is for callers where it's only known at runtime — bulk-loading
+    /// bindings from an ETS export (using `parse_ets_csv` with the `ets` feature),
+    /// or a bus monitor that wants [`Self::decode_group_value`] to work for
+    /// addresses it discovers dynamically.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if `address` is already bound to a *different* DPT.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a group-address registry or binding lock was poisoned.
+    pub fn register_group_address_dyn(&self, address: RawGroupAddress, dpt: DptType) -> Result<()> {
+        self.group_registry.register(address, dpt)
+    }
+
+    /// Register every group address from a parsed ETS CSV export
+    /// (`crate::config::parse_ets_csv`) into this bus's registry in one
+    /// call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// on the first address already bound to a *different* DPT (by an
+    /// earlier import, or a [`Self::group_address`] call). The entire
+    /// input is validated before any new binding is installed. Repeated
+    /// addresses must have the same DPT.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a group-address registry or binding lock was poisoned.
+    #[cfg(feature = "ets")]
+    pub fn register_group_addresses_from_ets<'config>(
+        &self,
+        configs: impl IntoIterator<
+            Item = (
+                &'config RawGroupAddress,
+                &'config crate::config::GroupAddressConfig,
+            ),
+        >,
+    ) -> Result<()> {
+        let mut bindings = std::collections::HashMap::new();
+        for (&address, config) in configs {
+            if let Some(previous) = bindings.insert(address, config.dpt)
+                && previous != config.dpt
+            {
+                return Err(ProtocolError::DptError {
+                    dpt_type: config.dpt.number_str(),
+                    details: format!("group address {address} appears with conflicting DPTs"),
+                }
+                .into());
+            }
+        }
+        self.group_registry.register_batch(bindings)
+    }
+
+    /// The DPT `address` is bound to, if it was registered via
+    /// [`Self::group_address`] or [`Self::register_group_address_dyn`].
+    #[must_use]
+    pub fn group_address_dpt(&self, address: RawGroupAddress) -> Option<DptType> {
+        self.group_registry.get(address)
+    }
+
+    /// Snapshot every group address currently bound to a DPT. Order is
+    /// unspecified.
+    #[must_use]
+    pub fn registered_group_addresses(&self) -> Vec<GroupAddressBinding> {
+        self.group_registry.entries()
+    }
+
+    /// Configure a refresh TTL for `address`: if no real value is observed
+    /// for it within `ttl`, the background refresh task
+    /// sends a `GroupValueRead` for it.
+    ///
+    /// The refresh task only runs once [`Self::start`] has been called; if
+    /// `start()` hasn't run yet, this still records the TTL (it'll take
+    /// effect once `start()` runs) but logs a warning, since it's easy to
+    /// otherwise assume the refresh is already active.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if `address` isn't registered — see [`Self::group_address`] or
+    /// [`Self::register_group_address_dyn`].
+    pub fn set_group_address_refresh(&self, address: RawGroupAddress, ttl: Duration) -> Result<()> {
+        self.group_registry.set_refresh_ttl(address, Some(ttl))?;
+        if !self.refresh_task.is_running() {
+            log_application!(
+                LogLevel::Warn,
+                "set_group_address_refresh({}) configured before Knx::start() — refresh won't run until start() is called",
+                address
+            );
+        }
+        Ok(())
+    }
+
+    /// Stop refreshing `address` — undoes [`Self::set_group_address_refresh`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
+    /// if `address` isn't registered.
+    pub fn clear_group_address_refresh(&self, address: RawGroupAddress) -> Result<()> {
+        self.group_registry.set_refresh_ttl(address, None)
+    }
+
+    /// Snapshot of `address`'s DPT, refresh TTL, and last known value — the
+    /// last real `GroupValueWrite`/`GroupValueResponse` observed for it, if
+    /// any. This is a local, synchronous read; it never touches the bus.
+    /// Compare [`Self::read_group_value`], which always round-trips.
+    #[must_use]
+    pub fn group_address_state(&self, address: RawGroupAddress) -> Option<GroupAddressState> {
+        self.group_registry.state(address)
+    }
+
+    /// Remove `address`'s DPT binding, if any, returning the DPT it was
+    /// bound to.
+    ///
+    /// `address` becomes free to register under a *different* DPT.
+    /// [`Self::group_address_dpt`]/[`Self::decode_group_value`] stop
+    /// resolving it until it's registered again, and existing
+    /// [`GroupAddress`] handles for `address` re-check the registry on
+    /// every use — they start erroring once unregistered, and error rather
+    /// than silently using their original DPT if `address` is rebound to a
+    /// different one.
+    ///
+    /// # Errors
+    /// Returns a DPT error while a typed write is queued or in flight.
+    pub fn unregister_group_address(&self, address: RawGroupAddress) -> Result<Option<DptType>> {
+        self.group_registry.unregister(address)
+    }
+
+    /// Decode an incoming telegram's payload using the DPT bound to its
+    /// destination address.
+    ///
+    /// Returns `None` if `telegram` isn't a group telegram, carries no value
+    /// (a `GroupValueRead`), or its address hasn't been registered. This is
+    /// the generic counterpart to [`GroupAddress::decode`]
+    /// for callers (e.g. a bus monitor) that see telegrams for addresses
+    /// they don't hold a specific handle for.
+    #[must_use]
+    pub fn decode_group_value<'telegram>(
+        &self,
+        telegram: &'telegram Telegram,
+    ) -> Option<Result<DptView<'telegram>>> {
+        let Address::Group(address) = telegram.destination else {
+            return None;
+        };
+        if telegram.telegram_type == TelegramType::GroupValueRead {
+            return None;
+        }
+        let dpt = self.group_registry.get(address)?;
+        Some(dpt.decode_ref(&telegram.payload))
+    }
+}

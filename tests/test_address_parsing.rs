@@ -35,9 +35,14 @@ fn address_and_dpt_parsers_reject_non_ascii_digits_and_trailing_newlines() {
 #[test]
 fn dpt_numbers_round_trip_through_standard_rust_traits() {
     for (input, canonical) in [("9.1", "9.001"), ("25.1000", "25.1000")] {
-        let dpt: DptType = input.parse().unwrap();
+        let dpt: DptType = input.parse().expect("input.parse() should succeed");
         assert_eq!(dpt.to_string(), canonical);
-        assert_eq!(canonical.parse::<DptType>().unwrap(), dpt);
+        assert_eq!(
+            canonical
+                .parse::<DptType>()
+                .expect("test value should be available"),
+            dpt
+        );
     }
     assert_eq!(DptType::from_number(u16::MAX, u16::MAX), None);
     assert!("65535.65535".parse::<DptType>().is_err());

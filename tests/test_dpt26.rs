@@ -1,14 +1,16 @@
 #![cfg(feature = "dpt")]
 use knust::protocol::Telegram;
 use knust::protocol::address::RawGroupAddress;
-use knust::protocol::dpt::{DPTSceneInfo, DptPayload, DptRegistry, DptType, DptValue, SceneInfo};
+use knust::protocol::dpt::{DPTSceneInfo, DptPayload, DptType, DptValue, SceneInfo};
 
 #[test]
 fn scene_info_handles_every_octet_and_writes_canonical_values() {
-    let registry = DptRegistry::new();
     assert_eq!("26.001".parse::<DptType>().ok(), Some(DptType::SceneInfo));
     assert_eq!(
-        registry.dpt_number_for_value_type("scene_info").unwrap(),
+        DptType::from_value_type("scene_info")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "26.001"
     );
     for byte in 0..=u8::MAX {
@@ -17,27 +19,38 @@ fn scene_info_handles_every_octet_and_writes_canonical_values() {
             scene_number: (byte & 63) + 1,
             active: byte & 64 == 0,
         };
-        let typed = DPTSceneInfo::decode(&raw).unwrap();
+        let typed = DPTSceneInfo::decode(&raw).expect("DPTSceneInfo::decode(&raw) should succeed");
         assert_eq!(typed.value(), expected);
-        let view = DptType::SceneInfo.decode_ref(&raw).unwrap();
+        let view = DptType::SceneInfo
+            .decode_ref(&raw)
+            .expect("DptType::SceneInfo.decode_ref(&raw) should succeed");
         assert_eq!(DptPayload::from_view(view), DptPayload::SceneInfo(expected));
         let canonical = [byte & 0x7f];
         assert_eq!(
             DptType::SceneInfo
                 .encode(&DptPayload::SceneInfo(expected))
-                .unwrap(),
+                .expect("value should be present"),
             canonical
         );
         assert_eq!(
-            DptType::SceneInfo.parse(&expected.to_string()).unwrap(),
+            DptType::SceneInfo
+                .parse(&expected.to_string())
+                .expect("test value should be available"),
             canonical
         );
-        assert!(registry.decode("26.001", &raw).is_ok());
+        assert!(
+            "26.001"
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&raw)
+                .is_ok()
+        );
         let telegram = Telegram::group_write_value::<DPTSceneInfo>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             expected,
         )
-        .unwrap();
+        .expect("Telegram::group_write_value::<DPTSceneInfo>( Ra... should succeed");
         assert!(!telegram.compact_payload);
         assert_eq!(telegram.payload, canonical);
     }

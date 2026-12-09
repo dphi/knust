@@ -228,7 +228,10 @@ mod tests {
                     .dispatch(KnxIpFrame::new(service, vec![4, 7, 5, 0]))
                     .is_none()
             );
-            assert_eq!(rx.await.unwrap().body, [4, 7, 5, 0]);
+            assert_eq!(
+                rx.await.expect("rx.await should succeed").body,
+                [4, 7, 5, 0]
+            );
         }
     }
 
@@ -266,6 +269,6 @@ mod tests {
                 ))
                 .is_none()
         );
-        assert_eq!(rx.await.unwrap().body, [7, 0]);
+        assert_eq!(rx.await.expect("rx.await should succeed").body, [7, 0]);
     }
 }

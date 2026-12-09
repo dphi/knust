@@ -1,6 +1,6 @@
 //! Datapoint value traits and typed wrappers.
 
-use super::{DptMetadata, DptType};
+use super::DptType;
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
@@ -13,12 +13,11 @@ use std::ops::RangeInclusive;
 #[macro_export]
 macro_rules! dpt_alias {
     (
-        $name:ident, $main:literal, $sub:literal, $base:ty,
-        $value_type:literal, $unit:expr, $ha_class:expr $(, $checked:ident)?
+        $name:ident, $main:literal, $sub:literal, $base:ty, $unit:expr, $ha_class:expr $(, $checked:ident)?
     ) => {
         #[doc = concat!("KNX datapoint ", stringify!($main), ".", stringify!($sub),
-            " (", $value_type, "), represented by `", stringify!($base), "`.")]
-        #[derive(Debug, Clone, PartialEq)]
+            ", represented by `", stringify!($base), "`.")]
+        #[derive(Debug, Clone, PartialEq, Eq)]
         pub struct $name($base);
 
         impl $name {
@@ -55,7 +54,6 @@ macro_rules! dpt_alias {
 
         impl $crate::protocol::dpt::DptValue for $name {
             const DPT_NUMBER: &'static str = concat!(stringify!($main), ".", stringify!($sub));
-            const VALUE_TYPE: &'static str = $value_type;
             const UNIT: Option<&'static str> = $unit;
             const HA_DEVICE_CLASS: Option<&'static str> = $ha_class;
             const BYTE_LENGTH: usize = <$base>::BYTE_LENGTH;
@@ -137,8 +135,6 @@ pub trait DptInnerType {
 pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 'static {
     /// DPT number as const generic identifier
     const DPT_NUMBER: &'static str;
-    /// Value type identifier for API compatibility
-    const VALUE_TYPE: &'static str;
     /// Unit of measurement (if applicable)
     const UNIT: Option<&'static str> = None;
     /// Home Assistant device class mapping (if applicable)
@@ -212,16 +208,14 @@ pub trait DptValue: Sized + Send + Sync + std::fmt::Debug + Clone + PartialEq + 
         })
     }
 
-    /// Get DPT metadata for runtime introspection
-    #[must_use]
-    fn metadata() -> DptMetadata {
-        DptMetadata {
-            dpt_number: Self::DPT_NUMBER,
-            value_type: Self::VALUE_TYPE,
-            unit: Self::UNIT,
-            ha_device_class: Self::HA_DEVICE_CLASS,
-            byte_length: Self::BYTE_LENGTH,
-        }
+    /// The xknx-compatible value type name, such as `"temperature"`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::DptError`] if no runtime `DptType` is
+    /// registered for [`Self::DPT_NUMBER`].
+    fn value_type() -> Result<&'static str> {
+        Self::dpt_type().map(|dpt| dpt.value_type())
     }
 }
 
@@ -258,7 +252,7 @@ impl<T: DptValue> WriteValue<T> for &str {
 }
 
 /// A DPT value validated at construction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dpt<T: DptValue> {
     value: T,
 }

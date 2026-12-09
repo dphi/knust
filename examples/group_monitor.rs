@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use knust::application::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
+use knust::client::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::{DPTOccupancy, DPTSwitch, DPTTemperature};
 use knust::protocol::telegram::{Telegram, TelegramType};

@@ -7,7 +7,9 @@ use std::net::SocketAddr;
 #[tokio::test]
 async fn test_sequence_validation_valid_sequence() {
     // Create a tunneling connection
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Test valid sequence numbers (0, 1, 2, ...)
@@ -32,7 +34,9 @@ async fn test_sequence_validation_valid_sequence() {
 
 #[tokio::test]
 async fn test_sequence_validation_duplicate_sequence() {
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process first frame (sequence 0)
@@ -59,7 +63,9 @@ async fn test_sequence_validation_duplicate_sequence() {
 
 #[tokio::test]
 async fn test_sequence_validation_invalid_sequence() {
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process first frame (sequence 0)
@@ -82,7 +88,9 @@ async fn test_sequence_validation_invalid_sequence() {
 
 #[tokio::test]
 async fn test_sequence_validation_wraparound() {
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Set sequence to near wraparound (254, 255, 0)
@@ -112,7 +120,9 @@ async fn test_sequence_validation_wraparound() {
 
 #[tokio::test]
 async fn test_sequence_validation_duplicate_after_wraparound() {
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Advance to sequence 255
@@ -137,7 +147,9 @@ async fn test_sequence_validation_duplicate_after_wraparound() {
 
 #[tokio::test]
 async fn test_sequence_reset() {
-    let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+    let gateway_addr: SocketAddr = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     let connection = Tunnel::new_with_udp(gateway_addr);
 
     // Process some frames
@@ -170,7 +182,8 @@ async fn test_tunnelling_request_parsing() {
 
     // Serialize and parse back
     let serialized = request.serialize();
-    let parsed = TunnellingRequest::parse(&serialized).unwrap();
+    let parsed = TunnellingRequest::parse(&serialized)
+        .expect("TunnellingRequest::parse(&serialized) should succeed");
 
     assert_eq!(parsed.communication_channel_id, 1);
     assert_eq!(parsed.sequence_counter, 5);
@@ -184,7 +197,8 @@ async fn test_tunnelling_ack_parsing() {
 
     // Serialize and parse back
     let serialized = ack.serialize();
-    let parsed = TunnellingAck::parse(&serialized).unwrap();
+    let parsed = TunnellingAck::parse(&serialized)
+        .expect("TunnellingAck::parse(&serialized) should succeed");
 
     assert_eq!(parsed.communication_channel_id, 1);
     assert_eq!(parsed.sequence_counter, 5);
@@ -194,7 +208,8 @@ async fn test_tunnelling_ack_parsing() {
     // Test error ACK
     let error_ack = TunnellingAck::new_with_sequence_error(2, 10);
     let error_serialized = error_ack.serialize();
-    let error_parsed = TunnellingAck::parse(&error_serialized).unwrap();
+    let error_parsed = TunnellingAck::parse(&error_serialized)
+        .expect("TunnellingAck::parse(&error_serialized) should succeed");
 
     assert_eq!(error_parsed.communication_channel_id, 2);
     assert_eq!(error_parsed.sequence_counter, 10);
@@ -215,7 +230,8 @@ async fn test_knxip_frame_with_tunnelling_request() {
 
     // Serialize and parse back
     let frame_data = frame.serialize();
-    let parsed_frame = KnxIpFrame::parse(&frame_data).unwrap();
+    let parsed_frame =
+        KnxIpFrame::parse(&frame_data).expect("KnxIpFrame::parse(&frame_data) should succeed");
 
     assert_eq!(
         parsed_frame.header.service_type,
@@ -223,7 +239,8 @@ async fn test_knxip_frame_with_tunnelling_request() {
     );
 
     // Parse the TunnellingRequest from the frame body
-    let parsed_request = TunnellingRequest::parse(&parsed_frame.body).unwrap();
+    let parsed_request = TunnellingRequest::parse(&parsed_frame.body)
+        .expect("TunnellingRequest::parse(&parsed_frame.body) should succeed");
     assert_eq!(parsed_request.communication_channel_id, 1);
     assert_eq!(parsed_request.sequence_counter, 5);
     assert_eq!(parsed_request.raw_cemi, raw_cemi);
@@ -238,12 +255,14 @@ async fn test_knxip_frame_with_tunnelling_ack() {
 
     // Serialize and parse back
     let frame_data = frame.serialize();
-    let parsed_frame = KnxIpFrame::parse(&frame_data).unwrap();
+    let parsed_frame =
+        KnxIpFrame::parse(&frame_data).expect("KnxIpFrame::parse(&frame_data) should succeed");
 
     assert_eq!(parsed_frame.header.service_type, ServiceType::TunnellingAck);
 
     // Parse the TunnellingAck from the frame body
-    let parsed_ack = TunnellingAck::parse(&parsed_frame.body).unwrap();
+    let parsed_ack = TunnellingAck::parse(&parsed_frame.body)
+        .expect("TunnellingAck::parse(&parsed_frame.body) should succeed");
     assert_eq!(parsed_ack.communication_channel_id, 1);
     assert_eq!(parsed_ack.sequence_counter, 5);
     assert_eq!(parsed_ack.status_code, TunnellingAck::STATUS_OK);
@@ -260,7 +279,7 @@ mod property_tests {
             sequences in prop::collection::vec(any::<u8>(), 1..100)
         ) {
             let _ = tokio_test::block_on(async {
-                let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().unwrap();
+                let gateway_addr: SocketAddr = "127.0.0.1:3671".parse().expect("parse() should succeed");
                 let connection = Tunnel::new_with_udp(gateway_addr);
 
                 let mut expected = 0u8;
@@ -299,7 +318,7 @@ mod property_tests {
         ) {
             let request = TunnellingRequest::new(channel_id, sequence, cemi_data.clone());
             let serialized = request.serialize();
-            let parsed = TunnellingRequest::parse(&serialized).unwrap();
+            let parsed = TunnellingRequest::parse(&serialized).expect("TunnellingRequest::parse(&serialized) should succeed");
 
             prop_assert_eq!(parsed.communication_channel_id, channel_id);
             prop_assert_eq!(parsed.sequence_counter, sequence);
@@ -314,7 +333,7 @@ mod property_tests {
         ) {
             let ack = TunnellingAck::new(channel_id, sequence, status);
             let serialized = ack.serialize();
-            let parsed = TunnellingAck::parse(&serialized).unwrap();
+            let parsed = TunnellingAck::parse(&serialized).expect("TunnellingAck::parse(&serialized) should succeed");
 
             prop_assert_eq!(parsed.communication_channel_id, channel_id);
             prop_assert_eq!(parsed.sequence_counter, sequence);

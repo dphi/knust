@@ -55,16 +55,22 @@ pub enum TransportError {
     /// Network connection failed
     #[error("Connection failed to {address}: {source}")]
     ConnectionFailed {
+        /// Address involved.
         address: String,
         #[source]
+
+        /// Underlying I/O error.
         source: std::io::Error,
     },
 
     /// Socket operation failed
     #[error("Socket operation failed: {operation} - {source}")]
     SocketError {
+        /// Operation that failed.
         operation: String,
         #[source]
+
+        /// Underlying I/O error.
         source: std::io::Error,
     },
 
@@ -93,7 +99,10 @@ pub enum TransportError {
 
     /// Invalid connection configuration
     #[error("Invalid connection configuration: {details}")]
-    InvalidConfiguration { details: String },
+    InvalidConfiguration {
+        /// Details about the problem.
+        details: String,
+    },
 
     /// Queue is full (backpressure)
     #[error("Queue is full, cannot enqueue more telegrams")]
@@ -127,27 +136,49 @@ pub enum ProtocolError {
 
     /// Invalid frame format
     #[error("Invalid frame format: {details}")]
-    InvalidFrame { details: String },
+    InvalidFrame {
+        /// Details about the problem.
+        details: String,
+    },
 
     /// Unsupported protocol version
     #[error("Unsupported protocol version: {version}")]
-    UnsupportedVersion { version: u8 },
+    UnsupportedVersion {
+        /// Protocol or format version.
+        version: u8,
+    },
 
     /// CEMI message handling error
     #[error("CEMI error: {message}")]
-    CemiError { message: String },
+    CemiError {
+        /// Error message.
+        message: String,
+    },
 
     /// Data Point Type (DPT) error
     #[error("DPT error: {dpt_type} - {details}")]
-    DptError { dpt_type: String, details: String },
+    DptError {
+        /// Datapoint type involved.
+        dpt_type: String,
+        /// Details about the problem.
+        details: String,
+    },
 
     /// Invalid address format
     #[error("Invalid address format: {address} - {reason}")]
-    InvalidAddress { address: String, reason: String },
+    InvalidAddress {
+        /// Address involved.
+        address: String,
+        /// Why the operation failed.
+        reason: String,
+    },
 
     /// Frame is not a telegram (e.g., control frame)
     #[error("Frame is not a telegram: {service_type}")]
-    NotATelegram { service_type: String },
+    NotATelegram {
+        /// Service type involved.
+        service_type: String,
+    },
 }
 
 /// Errors from communicating with a specific address on the bus (e.g. a
@@ -166,7 +197,10 @@ pub enum DeviceError {
     },
     /// Peer refused a connection-oriented transport link
     #[error("Communication refused by {device}")]
-    CommunicationRefused { device: String },
+    CommunicationRefused {
+        /// Device involved.
+        device: String,
+    },
 }
 
 /// Security layer error types
@@ -176,15 +210,26 @@ pub enum DeviceError {
 pub enum SecurityError {
     /// Authentication failed
     #[error("Authentication failed: {reason}")]
-    AuthenticationFailed { reason: String },
+    AuthenticationFailed {
+        /// Why the operation failed.
+        reason: String,
+    },
 
     /// Invalid security credentials
     #[error("Invalid security credentials: {details}")]
-    InvalidCredentials { details: String },
+    InvalidCredentials {
+        /// Details about the problem.
+        details: String,
+    },
 
     /// Encryption/decryption failed
     #[error("Cryptographic operation failed: {operation} - {reason}")]
-    CryptographicError { operation: String, reason: String },
+    CryptographicError {
+        /// Operation that failed.
+        operation: String,
+        /// Why the operation failed.
+        reason: String,
+    },
 
     /// Security session expired
     #[error("Security session expired")]
@@ -192,7 +237,10 @@ pub enum SecurityError {
 
     /// Invalid security configuration
     #[error("Invalid security configuration: {details}")]
-    InvalidConfiguration { details: String },
+    InvalidConfiguration {
+        /// Details about the problem.
+        details: String,
+    },
 }
 
 /// Configuration error types
@@ -202,23 +250,39 @@ pub enum SecurityError {
 pub enum ConfigurationError {
     /// Missing required configuration parameter
     #[error("Missing required configuration parameter: {parameter}")]
-    MissingParameter { parameter: String },
+    MissingParameter {
+        /// Name of the parameter.
+        parameter: String,
+    },
 
     /// Invalid configuration value
     #[error("Invalid configuration value for {parameter}: {value} - {reason}")]
     InvalidValue {
+        /// Name of the parameter.
         parameter: String,
+
+        /// Offending value.
         value: String,
+
+        /// Why the operation failed.
         reason: String,
     },
 
     /// Configuration file parsing failed
     #[error("Configuration file parsing failed: {file} - {reason}")]
-    ParseError { file: String, reason: String },
+    ParseError {
+        /// File involved.
+        file: String,
+        /// Why the operation failed.
+        reason: String,
+    },
 
     /// Configuration validation failed
     #[error("Configuration validation failed: {details}")]
-    ValidationError { details: String },
+    ValidationError {
+        /// Details about the problem.
+        details: String,
+    },
 }
 
 /// Discovery error types
@@ -239,7 +303,12 @@ pub enum DiscoveryError {
 
     /// Invalid discovery response
     #[error("Invalid discovery response from {addr}: {reason}")]
-    InvalidResponse { addr: String, reason: String },
+    InvalidResponse {
+        /// Address involved.
+        addr: String,
+        /// Why the operation failed.
+        reason: String,
+    },
 
     /// Network error during discovery
     #[error("Network error during discovery: {0}")]

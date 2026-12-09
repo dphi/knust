@@ -15,6 +15,7 @@ use crate::logging::LogLevel;
 
 /// Configuration for heartbeat monitoring.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct HeartbeatConfig {
     /// Interval between heartbeat requests (default: 30 seconds).
     pub interval: Duration,
