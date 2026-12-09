@@ -127,6 +127,27 @@ mod unit_tests {
         assert!(server.encrypt_frame(&[]).await.is_err());
     }
 
+    #[tokio::test]
+    async fn reinitialization_discards_the_previous_session_key() {
+        let config = SessionConfig::default();
+        let mut session = SecureSession::new(&config);
+        session.initialize().await;
+        let peer = EcdhKeyPair::generate();
+        session
+            .process_session_request(&peer.public_key, 42)
+            .await
+            .unwrap();
+        session.complete_authentication(0).await.unwrap();
+        let frame = session.encrypt_frame(&[1, 2, 3]).await.unwrap();
+
+        session.initialize().await;
+
+        assert_eq!(session.session_id(), 0);
+        assert_eq!(session.state().await, SecureSessionState::Handshaking);
+        assert!(session.encrypt_frame(&[1, 2, 3]).await.is_err());
+        assert!(session.decrypt_frame(&frame).await.is_err());
+    }
+
     #[test]
     fn test_security_key_from_hex() {
         let key = SecurityKey::from_hex("00112233445566778899aabbccddeeff").unwrap();

@@ -130,6 +130,9 @@ impl SecureSession {
 
     /// Initialize the session and generate ECDH key pair.
     pub async fn initialize(&mut self) -> Vec<u8> {
+        // A new handshake must not reuse the previous key with reset counters.
+        *self.session_key.write().await = SessionKey::default();
+        self.session_id = 0;
         let key_pair = EcdhKeyPair::generate();
         let public_key = key_pair.public_key.to_vec();
         self.key_pair = Some(key_pair);
