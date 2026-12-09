@@ -13,7 +13,7 @@ jobs:
         with: { components: "rustfmt, clippy" }
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --all-features -- -D warnings -W clippy::pedantic
+      - run: cargo clippy --all-targets --all-features -- -D warnings -W clippy::pedantic -W clippy::redundant_clone
       - run: cargo rustc --lib --all-features -- -D missing-debug-implementations
       - run: cargo test --all-features
       - name: feature matrix
