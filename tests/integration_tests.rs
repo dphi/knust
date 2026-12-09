@@ -413,6 +413,8 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     use knust::security::SessionConfig;
     use knust::transport::{SecurityConfig, TunnelServer};
 
+    let user_password = knust::security::generate_password();
+    let device_password = knust::security::generate_password();
     let server = TunnelServer::bind_secure(
         "127.0.0.1:0"
             .parse()
@@ -420,8 +422,8 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
         "1.1.240".parse()?,
         SessionConfig {
             user_id: 2,
-            user_password: "test user password".into(),
-            device_auth_password: Some("test device password".into()),
+            user_password: user_password.clone(),
+            device_auth_password: Some(device_password.clone()),
             keepalive_interval: 15,
         },
     )
@@ -430,7 +432,7 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     let knx = Knx::builder()
         .secure_tunnel(
             server.local_addr(),
-            SecurityConfig::new("test device password", "test user password").with_user_id(2)?,
+            SecurityConfig::new(device_password, user_password).with_user_id(2)?,
         )
         .timeout(Duration::from_secs(3))
         .connect()

@@ -342,9 +342,11 @@ mod debug_tests {
     #[test]
     fn builder_debug_omits_credentials() {
         let mut builder = KnxBuilder::new();
-        builder.config.security = Some(SecurityConfig::new("device-secret", "user-secret"));
+        let device_password = crate::security::generate_password();
+        let user_password = crate::security::generate_password();
+        builder.config.security = Some(SecurityConfig::new(&device_password, &user_password));
         let output = format!("{builder:?}");
-        assert!(!output.contains("device-secret"));
-        assert!(!output.contains("user-secret"));
+        assert!(!output.contains(&device_password));
+        assert!(!output.contains(&user_password));
     }
 }

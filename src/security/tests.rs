@@ -16,21 +16,23 @@ mod unit_tests {
         assert!(pair_debug.contains("public_key"));
         assert!(!pair_debug.contains("private_key"));
 
+        let user_password = crate::security::generate_password();
+        let device_auth_password = crate::security::generate_password();
         let config = SessionConfig {
-            user_password: "user-secret".to_owned(),
-            device_auth_password: Some("device-secret".to_owned()),
+            user_password: user_password.clone(),
+            device_auth_password: Some(device_auth_password.clone()),
             ..SessionConfig::default()
         };
         let config_debug = format!("{config:?}");
-        assert!(!config_debug.contains("user-secret"));
-        assert!(!config_debug.contains("device-secret"));
+        assert!(!config_debug.contains(&user_password));
+        assert!(!config_debug.contains(&device_auth_password));
 
         let session = SecureSession::new(&config);
         let session_debug = format!("{session:?}");
         assert!(!session_debug.contains("password"));
         assert!(!session_debug.contains("session_key"));
-        assert!(!session_debug.contains("user-secret"));
-        assert!(!session_debug.contains("device-secret"));
+        assert!(!session_debug.contains(&user_password));
+        assert!(!session_debug.contains(&device_auth_password));
 
         let key = SecurityKey::new(vec![17, 34, 51, 68]);
         assert!(!format!("{key:?}").contains("17, 34, 51, 68"));
@@ -621,7 +623,9 @@ fn secure_tunnel_options_reject_reserved_users_and_invalid_keepalive_intervals()
     use crate::transport::SecurityConfig;
     use std::time::Duration;
 
-    let security = SecurityConfig::new("device password", "user password");
+    let device_password = crate::security::generate_password();
+    let user_password = crate::security::generate_password();
+    let security = SecurityConfig::new(&device_password, &user_password);
     for id in [0, 128, 255] {
         assert!(security.clone().with_user_id(id).is_err());
     }

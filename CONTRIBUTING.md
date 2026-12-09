@@ -9,9 +9,12 @@ breaking change over a backwards-compatibility shim.
 ```bash
 git clone <repo-url>
 cd knust
-cargo build --all-features
-cargo test --all-features
+cargo build --workspace --all-features
+cargo test --workspace --all-features
 ```
+
+The repository is a Cargo workspace: the library at the root and the
+`knust` command in `knust-cli/`.
 
 The crate is feature-gated (see the [README](README.md#cargo-features)):
 
@@ -48,8 +51,8 @@ Run the same checks CI runs, in this order:
 
 ```bash
 cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings -W clippy::pedantic
-cargo test --all-features
+cargo clippy --workspace --all-targets --all-features -- -D warnings -W clippy::pedantic
+cargo test --workspace --all-features
 ```
 
 All three must be clean. The clippy invocation runs `clippy::pedantic` as a
@@ -63,8 +66,8 @@ feature matrix compiles:
 
 ```bash
 cargo install cargo-hack --locked
-cargo hack check --each-feature --no-dev-deps
-RUSTDOCFLAGS="-D warnings" cargo hack doc --each-feature --no-deps
+cargo hack check --workspace --each-feature --no-dev-deps
+RUSTDOCFLAGS="-D warnings" cargo hack doc --workspace --each-feature --no-deps
 ```
 
 CI additionally gates PRs on **coverage of the lines you actually changed**

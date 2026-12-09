@@ -2,10 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.4.0]
 
 ### Added
 
+- The `knust-cli` crate with the `knust` command, in a Cargo workspace with
+  the library.
+- `DptType::value_type`, `DptType::from_value_type` and
+  `DptValue::value_type` for xknx-compatible value type names.
+- `TariffActiveEnergyView` and runtime encode/parse for DPT 235.
 - Standard `From`, `TryFrom`, and `FromStr` conversions for additional
   datapoint values and encoded payloads.
 
