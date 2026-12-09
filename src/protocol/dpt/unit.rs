@@ -6,119 +6,207 @@ use std::str::FromStr;
 #[non_exhaustive]
 pub enum Unit {
     // Electrical
+    /// Display symbol: `A`.
     Ampere,
+    /// Display symbol: `mA`.
     Milliampere,
+    /// Display symbol: `mV`.
     Millivolt,
+    /// Display symbol: `V`.
     Volt,
+    /// Display symbol: `V/K`.
     VoltPerKelvin,
+    /// Display symbol: `V/m`.
     VoltPerMeter,
+    /// Display symbol: `VA`.
     VoltAmpere,
+    /// Display symbol: `VAh`.
     VoltAmpereHour,
+    /// Display symbol: `VARh`.
     VoltAmpereReactiveHour,
+    /// Display symbol: `W`.
     Watt,
+    /// Display symbol: `W/m²`.
     WattPerSquareMeter,
+    /// Display symbol: `W/mK`.
     WattPerMeterKelvin,
+    /// Display symbol: `Wh`.
     WattHour,
+    /// Display symbol: `kW`.
     Kilowatt,
+    /// Display symbol: `kWh`.
     KilowattHour,
+    /// Display symbol: `kVAh`.
     KilovoltAmpereHour,
+    /// Display symbol: `kVARh`.
     KilovoltAmpereReactiveHour,
+    /// Display symbol: `MWh`.
     MegawattHour,
+    /// Display symbol: `Ω`.
     Ohm,
+    /// Display symbol: `Ωm`.
     OhmMeter,
+    /// Display symbol: `S`.
     Siemens,
+    /// Display symbol: `S/m`.
     SiemensPerMeter,
+    /// Display symbol: `Wb`.
     Weber,
+    /// Display symbol: `T`.
     Tesla,
+    /// Display symbol: `H`.
     Henry,
+    /// Display symbol: `F`.
     Farad,
 
     // Thermal / Temperature
+    /// Display symbol: `°C`.
     DegreeCelsius,
+    /// Display symbol: `°F`.
     DegreeFahrenheit,
+    /// Display symbol: `K`.
     Kelvin,
+    /// Display symbol: `K/%`.
     KelvinPerPercent,
+    /// Display symbol: `K/h`.
     KelvinPerHour,
 
     // Mechanical / Force / Pressure
+    /// Display symbol: `N`.
     Newton,
+    /// Display symbol: `N/m`.
     NewtonPerMeter,
+    /// Display symbol: `N/s`.
     NewtonPerSecond,
+    /// Display symbol: `Nm`.
     NewtonMeter,
+    /// Display symbol: `Pa`.
     Pascal,
+    /// Display symbol: `J`.
     Joule,
+    /// Display symbol: `J/K`.
     JoulePerKelvin,
+    /// Display symbol: `J/mol`.
     JoulePerMol,
+    /// Display symbol: `J s`.
     JouleSecond,
 
     // Motion / Speed
+    /// Display symbol: `m/s`.
     MeterPerSecond,
+    /// Display symbol: `m/s²`.
     MeterPerSecondSquared,
+    /// Display symbol: `km/h`.
     KilometerPerHour,
+    /// Display symbol: `rad/s`.
     RadianPerSecond,
+    /// Display symbol: `rad/s²`.
     RadianPerSecondSquared,
 
     // Length / Area / Volume
+    /// Display symbol: `m`.
     Meter,
+    /// Display symbol: `mm`.
     Millimeter,
+    /// Display symbol: `m²`.
     SquareMeter,
+    /// Display symbol: `m²/N`.
     SquareMeterPerNewton,
+    /// Display symbol: `m³`.
     CubicMeter,
+    /// Display symbol: `m³/h`.
     CubicMeterPerHour,
+    /// Display symbol: `m³/s`.
     CubicMeterPerSecond,
+    /// Display symbol: `L`.
     Liter,
+    /// Display symbol: `L/h`.
     LiterPerHour,
+    /// Display symbol: `L/m²`.
     LiterPerSquareMeter,
+    /// Display symbol: `L/s`.
     LiterPerSecond,
 
     // Mass / Density
+    /// Display symbol: `kg`.
     Kilogram,
+    /// Display symbol: `kg/m³`.
     KilogramPerCubicMeter,
+    /// Display symbol: `kg/s`.
     KilogramPerSecond,
+    /// Display symbol: `g/m³`.
     GramPerCubicMeter,
+    /// Display symbol: `μg/m³`.
     MicrogramPerCubicMeter,
 
     // Light
+    /// Display symbol: `lx`.
     Lux,
+    /// Display symbol: `lm`.
     Lumen,
+    /// Display symbol: `lm s`.
     LumenSecond,
+    /// Display symbol: `cd`.
     Candela,
+    /// Display symbol: `cd/m²`.
     CandelaPerSquareMeter,
 
     // Time
+    /// Display symbol: `s`.
     Second,
+    /// Display symbol: `ms`.
     Millisecond,
+    /// Display symbol: `min`.
     Minute,
+    /// Display symbol: `h`.
     Hour,
 
     // Frequency
+    /// Display symbol: `Hz`.
     Hertz,
+    /// Display symbol: `s⁻¹`.
     InverseSecond,
 
     // Angular
+    /// Display symbol: `°`.
     Degree,
+    /// Display symbol: `rad`.
     Radian,
+    /// Display symbol: `sr`.
     Steradian,
 
     // Magnetic
+    /// Display symbol: `A/m`.
     AmperePerMeter,
+    /// Display symbol: `A/m²`.
     AmperePerSquareMeter,
+    /// Display symbol: `A m²`.
     AmpereSquareMeter,
 
     // Electric field / Charge
+    /// Display symbol: `C`.
     Coulomb,
+    /// Display symbol: `C/m²`.
     CoulombPerSquareMeter,
+    /// Display symbol: `C/m³`.
     CoulombPerCubicMeter,
+    /// Display symbol: `C m`.
     CoulombMeter,
 
     // Chemical / Environmental
+    /// Display symbol: `mol`.
     Mol,
+    /// Display symbol: `ppm`.
     PartsPerMillion,
+    /// Display symbol: `%`.
     Percent,
 
     // Misc / Dimensionless
+    /// Display symbol: `c`.
     SpeedOfLight,
+    /// Display symbol: `counter pulses`.
     CounterPulses,
+    /// Display symbol: `pulses`.
     Pulses,
 }
 
