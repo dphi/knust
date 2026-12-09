@@ -7,12 +7,18 @@ use std::fmt::Formatter;
 #[non_exhaustive]
 pub enum DptPayload {
     Bool(bool),
+    /// DPT 2 value and its control bit.
     BinaryControl {
+        /// Whether the control bit is set.
         control: bool,
+        /// The binary value.
         value: bool,
     },
+    /// DPT 3 relative-control direction and step code.
     Control {
+        /// The direction bit; its meaning depends on the DPT subtype.
         step: bool,
+        /// Encoded step size in the range 0–7.
         step_code: u8,
     },
     UnsignedInt(u64),
@@ -109,11 +115,16 @@ pub enum DptPayload {
         minute: u8,
         second: u8,
     },
+    /// One-based scene number, in the range 1–64.
     Scene(u8),
+    /// DPT 18 scene number and activation or learning command.
     SceneControl {
+        /// One-based scene number, in the range 1–64.
         scene: u8,
+        /// `true` stores the current settings; `false` activates the scene.
         learn: bool,
     },
+    /// Numeric value of a DPT enumeration; meaning depends on its DPT subtype.
     Enum(u8),
     ColorRGB {
         r: u8,
@@ -301,8 +312,8 @@ impl DptPayload {
     /// Decode a borrowed view into an owned payload.
     ///
     /// Some payload variants omit wire metadata, including date/time status
-    /// flags and color validity flags. Use [`DptView::raw`] to retain the wire
-    /// representation.
+    /// flags, color validity flags, and the scene-control learn bit. Use
+    /// [`DptView::raw`] to retain the wire representation.
     #[must_use]
     pub fn from_view(view: DptView<'_>) -> Self {
         match view {
