@@ -54,6 +54,7 @@ impl ControlDimming {
         })
     }
 
+    /// Return the direction bit: `true` means increase, `false` means decrease.
     #[must_use]
     pub fn control(&self) -> bool {
         (self.data[0] & 0x08) != 0
@@ -69,6 +70,7 @@ impl ControlDimming {
         }
     }
 
+    /// Return the encoded step code; zero stops and 1–7 select a relative step.
     #[must_use]
     pub fn step_code(&self) -> u8 {
         self.data[0] & 0x07
@@ -144,6 +146,7 @@ impl ControlBlinds {
         })
     }
 
+    /// Return the direction bit: `true` means down, `false` means up.
     #[must_use]
     pub fn control(&self) -> bool {
         (self.data[0] & 0x08) != 0
@@ -159,6 +162,7 @@ impl ControlBlinds {
         }
     }
 
+    /// Return the encoded step code; zero stops and 1–7 select a relative step.
     #[must_use]
     pub fn step_code(&self) -> u8 {
         self.data[0] & 0x07
