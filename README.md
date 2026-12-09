@@ -33,7 +33,7 @@ Add Knx to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-knust = "0.3"
+knust = "0.4"
 tokio = { version = "1.0", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -92,7 +92,11 @@ let knx = Knx::builder()
 
 ## Command line
 
-The `knust` command lives in the separate `knust-cli` crate. Install it with `cargo install --path knust-cli`.
+The `knust` command lives in the separate `knust-cli` crate:
+
+```sh
+cargo install knust-cli
+```
 
 ```sh
 knust scan --local-ip 192.168.1.50
@@ -397,8 +401,8 @@ software bridge endpoint, not a full line of real device addresses.
 Knx includes comprehensive test coverage with both unit tests and property-based tests:
 
 ```bash
-# Run all tests
-cargo test
+# Run all tests, including the CLI crate
+cargo test --workspace --all-features
 
 # Run property-based tests
 cargo test property_
@@ -414,10 +418,9 @@ RUST_LOG=debug cargo test
 
 Knx is designed for high performance:
 
-- **Zero-copy parsing** where possible
+- **Zero-copy parsing** where possible: `DptType::decode_ref` returns a
+  borrowed `DptView` over the received bytes
 - **Async I/O** with tokio for scalability
-- **Memory pooling** for connection management
-- **Hot path optimization** for telegram processing
 
 ## Compatibility
 
@@ -426,6 +429,22 @@ Knx is designed for high performance:
 - **KNX Standards**: KNX/IP, KNX IP Secure; KNX Data Security is experimental (see crate docs)
 - **Platforms**: Linux, macOS, Windows
 - **Async Runtime**: tokio
+
+## Upgrading from 0.3
+
+0.4 renames and removes several public items. The full list is in the
+[changelog](CHANGELOG.md); the ones most code meets are:
+
+- `knust::application` is now `knust::client`. Root re-exports such as
+  `knust::Knx` are unchanged.
+- DPT modules are grouped by family (`dpt::numeric::float16` instead of
+  `dpt::dpt9`). The types stay re-exported from `knust::protocol::dpt`.
+- `DptRegistry` is gone. Use `DptType::from_value_type("temperature")` and
+  `DptType::decode_ref`/`encode`/`parse`.
+- `auto_reconnect`, `set_protocol_events` and `set_hex_dump` take enums
+  (`AutoReconnect::Enabled`, …) instead of `bool`.
+- The `memory` module and `KnxBuilder::memory_limit_mb` are removed.
+- The `cli` feature is gone; install the command with `cargo install knust-cli`.
 
 ## Contributing
 

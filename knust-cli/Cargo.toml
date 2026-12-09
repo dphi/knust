@@ -1,11 +1,12 @@
 [package]
 name = "knust-cli"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.89"
 authors = ["Philipp Dreimann <philipp@dreimann.net>"]
 description = "Command line tool to discover KNX/IP gateways and read, write or monitor group addresses"
 license = "MIT"
+readme = "README.md"
 repository = "https://github.com/dphi/knust"
 keywords = ["knx", "home-automation", "building-automation", "cli"]
 categories = ["command-line-utilities", "network-programming"]
@@ -15,7 +16,7 @@ name = "knust"
 path = "src/main.rs"
 
 [dependencies]
-knust = { path = "..", version = "0.3.0", features = ["dpt"] }
+knust = { path = "..", version = "0.4.0", features = ["dpt"] }
 async-trait = "0.1.92"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 hex = "0.4.3"
