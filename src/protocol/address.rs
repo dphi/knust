@@ -316,6 +316,9 @@ impl RawGroupAddress {
     }
 
     /// Return the main, middle, and sub group components.
+    ///
+    /// For values created with [`Self::from_raw_unchecked`] above
+    /// [`Self::MAX_RAW`], the high bit is omitted from these components.
     #[must_use]
     pub const fn parts(&self) -> GroupAddressParts {
         GroupAddressParts {
@@ -410,9 +413,12 @@ impl TryFrom<GroupAddressParts> for RawGroupAddress {
     }
 }
 
-impl From<RawGroupAddress> for GroupAddressParts {
-    fn from(addr: RawGroupAddress) -> Self {
-        addr.parts()
+impl TryFrom<RawGroupAddress> for GroupAddressParts {
+    type Error = AddressError;
+
+    fn try_from(addr: RawGroupAddress) -> std::result::Result<Self, Self::Error> {
+        RawGroupAddress::try_from_raw(addr.raw())?;
+        Ok(addr.parts())
     }
 }
 
@@ -776,7 +782,7 @@ mod tests {
             prop_assert!(IndividualAddress::try_new(area, invalid_line, device).is_err());
 
             // Test conversion traits
-            let group_parts: GroupAddressParts = group_addr.into();
+            let group_parts = GroupAddressParts::try_from(group_addr)?;
             prop_assert_eq!(group_parts, GroupAddressParts { main, middle, sub });
             prop_assert_eq!(RawGroupAddress::try_from(group_parts)?, group_addr);
 
@@ -957,7 +963,7 @@ mod tests {
         let group_addr = RawGroupAddress::new(MainGroup::new(5), MiddleGroup::new(3), 100);
 
         // Test named component conversion
-        let parts: GroupAddressParts = group_addr.into();
+        let parts = GroupAddressParts::try_from(group_addr).unwrap();
         assert_eq!(
             parts,
             GroupAddressParts {
@@ -967,6 +973,10 @@ mod tests {
             }
         );
         assert_eq!(RawGroupAddress::try_from(parts).unwrap(), group_addr);
+        let max_address = RawGroupAddress::try_from_raw(RawGroupAddress::MAX_RAW).unwrap();
+        let max_parts = GroupAddressParts::try_from(max_address).unwrap();
+        assert_eq!(RawGroupAddress::try_from(max_parts).unwrap(), max_address);
+        assert!(GroupAddressParts::try_from(RawGroupAddress::from_raw_unchecked(0x8001)).is_err());
 
         // Test raw conversion
         let raw: u16 = group_addr.into();

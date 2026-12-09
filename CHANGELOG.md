@@ -34,6 +34,8 @@ All notable changes to this project are documented in this file.
 
 - Address component conversions use `GroupAddressParts` and
   `IndividualAddressParts` instead of unnamed three-element tuples.
+  Conversion from `RawGroupAddress` to components is checked and rejects
+  unchecked values outside the supported three-level address range.
 
 - Use `DptPayload::from_view` to decode a borrowed datapoint view. This
   replaces the `From<DptView>` conversion, which could omit wire metadata.
