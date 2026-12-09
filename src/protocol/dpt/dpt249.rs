@@ -1,6 +1,6 @@
 //! DPT 249.600 colour temperature transition.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -12,7 +12,7 @@ pub struct ColorTemperatureTransition {
     pub color_temperature: Option<u16>,
     pub brightness: Option<u8>,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "249.600".into(),
         details: "Invalid colour temperature transition".into(),

@@ -1,6 +1,6 @@
 //! DPT 243.600 xyY colour transition.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -15,7 +15,7 @@ pub struct XYYColorTransition {
     pub color: Option<(f64, f64)>,
     pub brightness: Option<u8>,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "243.600".into(),
         details: "Invalid xyY transition".into(),

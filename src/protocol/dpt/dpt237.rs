@@ -1,6 +1,6 @@
 //! DPT 237.600 DALI control gear diagnostics.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -20,7 +20,7 @@ pub struct DALIControlGearDiagnostic {
     /// Converter error flag.
     pub converter_error: bool,
 }
-fn bad(details: &str) -> crate::error::KnxError {
+fn bad(details: &str) -> KnxError {
     ProtocolError::DptError {
         dpt_type: "237.600".into(),
         details: details.into(),

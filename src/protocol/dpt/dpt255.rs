@@ -1,6 +1,6 @@
 //! DPT 255.001 geographical location.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -12,7 +12,7 @@ pub struct GeographicalLocation {
     /// Latitude from -90 to 90 degrees.
     pub latitude: f32,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "255.001".into(),
         details: "Expected longitude -180..=180 and latitude -90..=90".into(),

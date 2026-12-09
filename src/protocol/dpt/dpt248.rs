@@ -1,6 +1,6 @@
 //! DPT 248.600 fixed DALI emergency converter information.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -23,7 +23,7 @@ pub struct ConverterInfoFix {
     pub physical_selection_supported: bool,
     pub relight_in_rest_mode_supported: bool,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "248.600".into(),
         details: "Invalid converter information".into(),

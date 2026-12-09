@@ -1,9 +1,9 @@
 //! DPT 225 scaling speed and step time.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "225".into(),
         details: "Invalid time period or percentage".into(),

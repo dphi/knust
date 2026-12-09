@@ -1,6 +1,6 @@
 //! DPT 241.800 shutter and sunblind actuator status.
 use super::{CombinedPosition, DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -34,7 +34,7 @@ pub struct StatusSAB {
     /// The actuator or its drive reports a general failure.
     pub failure: bool,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "241.800".into(),
         details: "Expected height,slats and eleven status bits".into(),

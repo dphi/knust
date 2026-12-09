@@ -2,7 +2,7 @@
 
 use super::view;
 use super::{DptPayload, DptType};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 
 impl DptType {
     /// Parse a human-readable value into raw bytes for this DPT type.
@@ -27,7 +27,7 @@ impl DptType {
     }
 
     fn parse_payload(self, s: &str) -> Result<DptPayload> {
-        let bad = |details: String| -> crate::error::KnxError {
+        let bad = |details: String| -> KnxError {
             ProtocolError::DptError {
                 dpt_type: self.number_str(),
                 details,

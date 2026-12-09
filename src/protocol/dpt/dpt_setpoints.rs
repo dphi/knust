@@ -6,7 +6,7 @@
 //! without validating their wire range; the encoded types' constructors
 //! perform that validation.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// Absolute comfort, standby, and economy setpoints for DPT 222.100.
@@ -64,7 +64,7 @@ pub struct RoomTemperatureSetpointShifts4 {
     pub building_protection: Option<f64>,
 }
 
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "setpoints".into(),
         details: "Expected comma-separated numbers or none".into(),

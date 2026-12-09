@@ -1,6 +1,6 @@
 //! DPT 272.600 DALI emergency converter information.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -16,7 +16,7 @@ pub struct ConverterInfo {
     /// DALI short address, in the range 0 through 63.
     pub short_address: u8,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "272.600".into(),
         details: "Invalid converter information".into(),

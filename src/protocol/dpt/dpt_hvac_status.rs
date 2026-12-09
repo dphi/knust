@@ -1,9 +1,9 @@
 //! Combined room-control and valve actuator status bitsets.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-fn bad(number: &str) -> crate::error::KnxError {
+fn bad(number: &str) -> KnxError {
     ProtocolError::DptError {
         dpt_type: number.into(),
         details: "Invalid status bitset".into(),

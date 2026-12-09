@@ -1,6 +1,6 @@
 //! DPT 15.000 access data.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::{Debug, Formatter};
 use std::ops::RangeInclusive;
 
@@ -30,7 +30,7 @@ impl Debug for AccessData {
             .finish()
     }
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "15.000".into(),
         details: "Invalid access data".into(),

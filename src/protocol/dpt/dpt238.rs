@@ -1,6 +1,6 @@
 //! DPT 238 scene configuration and DALI diagnostics.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// Scene number and enable flags for DPT 238.001.
@@ -24,7 +24,7 @@ pub struct DALIDiagnostics {
     pub ballast_failure: bool,
 }
 
-fn error(number: &str, details: &str) -> crate::error::KnxError {
+fn error(number: &str, details: &str) -> KnxError {
     ProtocolError::DptError {
         dpt_type: number.into(),
         details: details.into(),

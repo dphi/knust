@@ -1,6 +1,6 @@
 //! DPT 245.600 DALI emergency converter test result.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -20,7 +20,7 @@ pub struct ConverterTestResult {
     /// Optional charge-level byte; wire value 255 represents `None`.
     pub partial_duration_test_charge_level: Option<u8>,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "245.600".into(),
         details: "Invalid converter test result".into(),

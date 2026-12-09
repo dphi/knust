@@ -1,6 +1,6 @@
 //! DPT 244.600 DALI emergency converter status.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::fmt::Formatter;
 use std::ops::RangeInclusive;
 
@@ -18,7 +18,7 @@ pub struct ConverterStatus {
     pub partial_duration_test_pending: u8,
     pub failure: u8,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "244.600".into(),
         details: "Invalid converter status".into(),

@@ -1,9 +1,9 @@
 //! DPT 207 actuator status and demand values.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-fn bad(number: &str) -> crate::error::KnxError {
+fn bad(number: &str) -> KnxError {
     ProtocolError::DptError {
         dpt_type: number.into(),
         details: "Invalid percentage or status fields".into(),

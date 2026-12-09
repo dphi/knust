@@ -1,6 +1,6 @@
 //! DPT 206 mode and time delay.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// Requested mode and delay for a DPT 206 mode-next value.
@@ -11,7 +11,7 @@ pub struct ModeNext {
     /// Delay; `None` encodes as zero, while `Some(0)` is invalid.
     pub delay_time: Option<u16>,
 }
-fn bad() -> crate::error::KnxError {
+fn bad() -> KnxError {
     ProtocolError::DptError {
         dpt_type: "206".into(),
         details: "Invalid mode or delay".into(),

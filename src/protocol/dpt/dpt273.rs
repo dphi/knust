@@ -1,6 +1,6 @@
 //! DPT 273 forecast values.
 use super::{DptType, DptValue, WriteValue};
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use std::ops::RangeInclusive;
 
 /// Optional delay, probability, and bounds for a DPT 273 forecast.
@@ -15,7 +15,7 @@ pub struct Forecast {
     /// Lower bound in the units of the forecast subtype, if specified.
     pub minimum_value: Option<f64>,
 }
-fn bad(details: &str) -> crate::error::KnxError {
+fn bad(details: &str) -> KnxError {
     ProtocolError::DptError {
         dpt_type: "273".into(),
         details: details.into(),
