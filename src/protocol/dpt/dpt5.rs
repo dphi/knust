@@ -4,18 +4,23 @@ use super::DptValue;
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-/// DPT 5.001 - Scaling (0-100%)
+/// DPT 5.001 scaling stored as a raw byte.
+///
+/// The wire range `0..=255` maps linearly to `0..=100%`; the constructor and
+/// [`Self::value`] use the raw byte, not a percentage.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Scaling {
     data: [u8; 1],
 }
 
 impl Scaling {
+    /// Store the raw DPT 5 byte without percentage conversion.
     #[must_use]
     pub fn new(value: u8) -> Self {
         Self { data: [value] }
     }
 
+    /// Return the raw byte in the range `0..=255`.
     #[must_use]
     pub fn value(&self) -> u8 {
         self.data[0]

@@ -4,7 +4,11 @@ use super::DptValue;
 use crate::error::{ProtocolError, Result};
 use std::ops::RangeInclusive;
 
-/// DPT 14.000 - 4-byte IEEE 754 float base type (m/s²)
+/// DPT 14.000 - 4-byte IEEE 754 float base type (m/s²).
+///
+/// [`Self::try_new`] rejects non-finite values, while decoding raw bytes
+/// preserves their bit pattern, including NaN and infinity. Use
+/// [`DptValue::validate`] to check a decoded value before sending it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dpt14Float {
     data: [u8; 4],
@@ -27,6 +31,7 @@ impl Dpt14Float {
         })
     }
 
+    /// Return the decoded IEEE 754 value, including any non-finite value.
     #[must_use]
     pub fn value(&self) -> f32 {
         f32::from_be_bytes(self.data)
