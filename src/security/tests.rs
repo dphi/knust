@@ -31,8 +31,8 @@ mod unit_tests {
         let session_debug = format!("{session:?}");
         assert!(!session_debug.contains("password"));
         assert!(!session_debug.contains("session_key"));
-        assert!(!session_debug.contains("user-secret"));
-        assert!(!session_debug.contains("device-secret"));
+        assert!(!session_debug.contains(&user_password));
+        assert!(!session_debug.contains(&device_auth_password));
 
         let key = SecurityKey::new(vec![17, 34, 51, 68]);
         assert!(!format!("{key:?}").contains("17, 34, 51, 68"));
