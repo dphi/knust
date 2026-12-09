@@ -298,11 +298,9 @@ impl Telegram {
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`]
-    /// if `T::DPT_NUMBER` has no registered runtime
-    /// [`DptType`](crate::protocol::dpt::DptType), `value` doesn't resolve
-    /// to a valid `T` (e.g. an unparseable string), or `T::validate` rejects
-    /// it.
+    /// Returns an error if `T::DPT_NUMBER` has no registered runtime
+    /// [`DptType`](crate::protocol::dpt::DptType), the input cannot be resolved,
+    /// or the resolved value fails validation or encoding.
     pub fn group_write_value<T: DptValue>(
         destination: RawGroupAddress,
         value: impl WriteValue<T>,
