@@ -10,17 +10,29 @@ use std::ops::RangeInclusive;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum MeteringValueUnit {
+    /// Energy in watt-hours.
     EnergyWh = 0,
+    /// Energy in joules.
     EnergyJ = 8,
+    /// Volume in cubic meters.
     VolumeM3 = 16,
+    /// Mass in kilograms.
     MassKg = 24,
+    /// Power in watts.
     PowerW = 40,
+    /// Power in joules per hour.
     PowerJPerHour = 48,
+    /// Volume flow in cubic meters per hour.
     VolumeFlowM3PerHour = 56,
+    /// Volume flow in cubic meters per minute.
     VolumeFlowM3PerMin = 64,
+    /// Volume flow in cubic meters per second.
     VolumeFlowM3PerSec = 72,
+    /// Mass flow in kilograms per hour.
     MassFlowKgPerHour = 80,
+    /// Meter readings expressed in HCA units.
     HcaUnits = 110,
+    /// A counter without a physical unit.
     DimensionlessCounter = 186,
 }
 fn bad() -> KnxError {
