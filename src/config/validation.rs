@@ -22,6 +22,7 @@ pub struct ValidationResult {
 /// Configuration validation error.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
+#[must_use]
 pub struct ValidationError {
     /// Error category
     pub category: ValidationCategory,

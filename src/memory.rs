@@ -559,6 +559,7 @@ pub struct PoolStats {
 /// Memory-related errors
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum MemoryError {
     /// The requested mebibyte limit cannot be represented as a byte count.
     #[error("Memory limit {memory_limit_mb} MiB exceeds the maximum representable byte count")]

@@ -16,6 +16,7 @@ pub type Result<T> = std::result::Result<T, KnxError>;
 /// Root error type for all Knx operations
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum KnxError {
     /// Transport layer errors (network connectivity, socket operations)
     #[error("Transport error: {0}")]
@@ -49,6 +50,7 @@ pub enum KnxError {
 /// Transport layer error types
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum TransportError {
     /// Network connection failed
     #[error("Connection failed to {address}: {source}")]
@@ -106,6 +108,7 @@ pub enum TransportError {
 /// Protocol layer error types
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum ProtocolError {
     /// Frame parsing failed
     #[error("Frame parsing failed at offset {offset}: {reason}")]
@@ -140,6 +143,7 @@ pub enum ProtocolError {
 /// timed-out `read_group_value`).
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum DeviceError {
     /// Communication timeout
     #[error("Communication timeout for {device} after {timeout_ms}ms")]
@@ -152,6 +156,7 @@ pub enum DeviceError {
 /// Security layer error types
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum SecurityError {
     /// Authentication failed
     #[error("Authentication failed: {reason}")]
@@ -177,6 +182,7 @@ pub enum SecurityError {
 /// Configuration error types
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum ConfigurationError {
     /// Missing required configuration parameter
     #[error("Missing required configuration parameter: {parameter}")]
@@ -202,6 +208,7 @@ pub enum ConfigurationError {
 /// Discovery error types
 #[derive(Debug, Error)]
 #[non_exhaustive]
+#[must_use]
 pub enum DiscoveryError {
     /// No gateways found during discovery
     #[error("No gateways found during discovery")]

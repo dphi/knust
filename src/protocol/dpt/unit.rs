@@ -413,6 +413,7 @@ impl Unit {
 /// An unrecognized KNX unit symbol.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("unrecognized KNX unit symbol: {symbol:?}")]
+#[must_use]
 pub struct ParseUnitError {
     symbol: String,
 }
