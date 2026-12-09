@@ -8,24 +8,43 @@ use std::ops::RangeInclusive;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum ErrorClassSystem {
+    /// Error class code `0`.
     NoFault = 0,
+    /// Error class code `1`.
     GeneralDeviceFault = 1,
+    /// Error class code `2`.
     CommunicationFault = 2,
+    /// Error class code `3`.
     ConfigurationFault = 3,
+    /// Error class code `4`.
     HardwareFault = 4,
+    /// Error class code `5`.
     SoftwareFault = 5,
+    /// Error class code `6`.
     InsufficientNonVolatileMemory = 6,
+    /// Error class code `7`.
     InsufficientVolatileMemory = 7,
+    /// Error class code `8`.
     MemoryAllocationSizeZero = 8,
+    /// Error class code `9`.
     CrcError = 9,
+    /// Error class code `10`.
     WatchdogReset = 10,
+    /// Error class code `11`.
     InvalidOpcode = 11,
+    /// Error class code `12`.
     GeneralProtectionFault = 12,
+    /// Error class code `13`.
     MaximalTableLengthExceeded = 13,
+    /// Error class code `14`.
     UndefinedLoadCommand = 14,
+    /// Error class code `15`.
     GroupAddressTableNotSorted = 15,
+    /// Error class code `16`.
     InvalidConnectionNumber = 16,
+    /// Error class code `17`.
     InvalidGroupObjectNumber = 17,
+    /// Error class code `18`.
     GroupObjectTypeTooLong = 18,
 }
 

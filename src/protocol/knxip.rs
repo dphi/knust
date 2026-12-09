@@ -13,30 +13,55 @@ use std::net::{IpAddr, SocketAddr};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u16)]
 pub enum ServiceType {
+    /// Service code `0x0201`.
     SearchRequest = 0x0201,
+    /// Service code `0x0202`.
     SearchResponse = 0x0202,
+    /// Service code `0x0203`.
     DescriptionRequest = 0x0203,
+    /// Service code `0x0204`.
     DescriptionResponse = 0x0204,
+    /// Service code `0x0205`.
     ConnectRequest = 0x0205,
+    /// Service code `0x0206`.
     ConnectResponse = 0x0206,
+    /// Service code `0x0207`.
     ConnectionstateRequest = 0x0207,
+    /// Service code `0x0208`.
     ConnectionstateResponse = 0x0208,
+    /// Service code `0x0209`.
     DisconnectRequest = 0x0209,
+    /// Service code `0x020A`.
     DisconnectResponse = 0x020A,
+    /// Service code `0x020B`.
     SearchRequestExtended = 0x020B,
+    /// Service code `0x020C`.
     SearchResponseExtended = 0x020C,
+    /// Service code `0x0310`.
     DeviceConfigurationRequest = 0x0310,
+    /// Service code `0x0311`.
     DeviceConfigurationAck = 0x0311,
+    /// Service code `0x0420`.
     TunnellingRequest = 0x0420,
+    /// Service code `0x0421`.
     TunnellingAck = 0x0421,
+    /// Service code `0x0530`.
     RoutingIndication = 0x0530,
+    /// Service code `0x0531`.
     RoutingLostMessage = 0x0531,
+    /// Service code `0x0532`.
     RoutingBusy = 0x0532,
+    /// Service code `0x0950`.
     SecureWrapper = 0x0950,
+    /// Service code `0x0951`.
     SessionRequest = 0x0951,
+    /// Service code `0x0952`.
     SessionResponse = 0x0952,
+    /// Service code `0x0953`.
     SessionAuthenticate = 0x0953,
+    /// Service code `0x0954`.
     SessionStatus = 0x0954,
+    /// Service code `0x0955`.
     TimerNotify = 0x0955,
 }
 
