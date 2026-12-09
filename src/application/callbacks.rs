@@ -1579,11 +1579,11 @@ mod tests {
                 let connection_unregister_count = std::cmp::max(1, connection_callback_count / 2);
 
                 // Unregister telegram callbacks
-                for (i, &handle) in telegram_handles
+                let telegram_callbacks_to_unregister = telegram_handles
                     .iter()
                     .enumerate()
-                    .take(telegram_unregister_count)
-                {
+                    .take(telegram_unregister_count);
+                for (i, &handle) in telegram_callbacks_to_unregister {
                     prop_assert!(
                         handler.unregister_telegram_callback(handle).await,
                         "Should successfully unregister telegram callback {}",
@@ -1592,11 +1592,11 @@ mod tests {
                 }
 
                 // Unregister connection callbacks
-                for (i, &handle) in connection_handles
+                let connection_callbacks_to_unregister = connection_handles
                     .iter()
                     .enumerate()
-                    .take(connection_unregister_count)
-                {
+                    .take(connection_unregister_count);
+                for (i, &handle) in connection_callbacks_to_unregister {
                     prop_assert!(
                         handler.unregister_connection_callback(handle).await,
                         "Should successfully unregister connection callback {}",
