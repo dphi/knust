@@ -73,6 +73,7 @@ chrono = "0.4.45"
 dotenvy = "0.15.7"
 env_logger = "0.11.12"
 anyhow = "1.0.105"
+strum = { version = "0.28.0", default-features = false }
 
 [lints]
 workspace = true

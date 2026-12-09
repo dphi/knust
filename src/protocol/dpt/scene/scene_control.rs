@@ -152,6 +152,15 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
                     .to_vec(),
             )
         }
+        // `DptPayload::from_view` yields a plain scene for an activate command.
+        DptPayload::Scene(scene) => Ok(
+            crate::protocol::dpt::scene::scene_control::SceneControl::try_new(
+                *scene,
+                crate::protocol::dpt::scene::scene_control::SceneCommand::Activate,
+            )?
+            .as_bytes()
+            .to_vec(),
+        ),
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }

@@ -33,6 +33,8 @@ All notable changes to this project are documented in this file.
 - **Breaking:** `DptValue::VALUE_TYPE` is removed. The value type name is
   stored once on `DptType`; use `DptValue::value_type()` or
   `DptType::value_type()`.
+- `DptPayload::from_view` keeps the DPT 18 learn bit, and DPT 18 encodes the
+  plain `DptPayload::Scene` it produces for an activate command.
 - DPT 235 (`TariffActiveEnergy`) decodes at runtime as its 6-byte wire value.
   Before, `DptType::decode_ref` required 8 bytes and always failed.
 - Runtime DPT dispatch comes from one table in `dpt/table.rs`. Each DPT

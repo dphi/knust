@@ -422,7 +422,7 @@ impl DptPayload {
     /// Decode a borrowed view into an owned payload.
     ///
     /// Some payload variants omit wire metadata, including date/time status
-    /// flags, color validity flags, and the scene-control learn bit. Use
+    /// flags and color validity flags. Use
     /// [`DptView::raw`] to retain the wire representation.
     #[must_use]
     pub fn from_view(view: DptView<'_>) -> Self {
@@ -527,6 +527,10 @@ impl DptPayload {
                 hour: v.hour(),
                 minute: v.minute(),
                 second: v.second(),
+            },
+            DptView::Scene(v) if v.learn() => Self::SceneControl {
+                scene: v.scene_number(),
+                learn: true,
             },
             DptView::Scene(v) => Self::Scene(v.scene_number()),
             DptView::Enum(v) => Self::Enum(v.value()),
