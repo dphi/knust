@@ -91,6 +91,7 @@ pub enum DptPayload {
     SetpointShifts3(super::dpt_setpoints::RoomTemperatureSetpointShifts3),
     SetpointShifts4(super::dpt_setpoints::RoomTemperatureSetpointShifts4),
     /// DPT 10 time; `day` is 0 for unspecified or 1–7 for Monday–Sunday.
+    /// Encoding requires hours 0–23 and minutes and seconds 0–59.
     Time {
         day: u8,
         hour: u8,
@@ -98,6 +99,9 @@ pub enum DptPayload {
         second: u8,
     },
     /// DPT 11 date with a four-digit year in 1990–2089.
+    ///
+    /// Encoding checks that the month is 1–12 and the day is 1–31, but does
+    /// not check whether that day exists in the specified month and year.
     Date {
         day: u8,
         month: u8,
@@ -105,6 +109,10 @@ pub enum DptPayload {
     },
     /// DPT 19 date and time with a four-digit year in 1900–2155.
     ///
+    /// Encoding requires day of week 0 for unspecified or 1–7 for Monday–Sunday,
+    /// hours 0–24 (with 24 allowed only at 24:00:00), and minutes and seconds
+    /// 0–59. Month must be 1–12 and day 1–31; their combination is not checked
+    /// as a calendar date.
     /// This representation omits the DPT 19 status and validity flags.
     DateTime {
         year: u16,
