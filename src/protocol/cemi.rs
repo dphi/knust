@@ -378,7 +378,8 @@ impl CemiFrame {
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] when the hop count cannot be
-    /// represented by the three-bit Ctrl2 field.
+    /// represented by the three-bit Ctrl2 field, the declared APDU length does
+    /// not match its data, or the additional-info fields exceed 255 bytes.
     pub fn serialize(&self) -> Result<Vec<u8>> {
         if self.control_field.hop_count > 7 {
             return Err(ProtocolError::InvalidFrame {
@@ -396,6 +397,15 @@ impl CemiFrame {
                     self.data_length,
                     self.apci_data.len()
                 ),
+            }
+            .into());
+        }
+        let additional_info_len = self.additional_info.iter().try_fold(0usize, |total, info| {
+            total.checked_add(info.data.len())?.checked_add(2)
+        });
+        if !matches!(additional_info_len, Some(len) if u8::try_from(len).is_ok()) {
+            return Err(ProtocolError::InvalidFrame {
+                details: "CEMI additional info exceeds the 255-byte wire limit".to_owned(),
             }
             .into());
         }
@@ -1881,5 +1891,27 @@ mod tests {
         assert_eq!(frame.additional_info[0].data, vec![0xAA, 0xBB]);
         assert_eq!(frame.data_length, 1);
         assert_eq!(frame.apci_data, vec![0x81]);
+    }
+
+    #[test]
+    fn additional_info_must_fit_the_wire_length() {
+        let wire = [0x11, 0x00, 0xbc, 0xe0, 0x12, 0x34, 0x56, 0x78, 0x00];
+        let mut frame = CemiFrame::parse(&wire).unwrap();
+        frame.additional_info = vec![AdditionalInfo::new(1, vec![0xaa; 253])];
+        let encoded = frame.serialize().unwrap();
+        assert_eq!(encoded[1], u8::MAX);
+        assert_eq!(
+            CemiFrame::parse(&encoded).unwrap().additional_info,
+            frame.additional_info
+        );
+
+        frame.additional_info[0].data.push(0xaa);
+        assert!(frame.serialize().is_err());
+
+        frame.additional_info = vec![
+            AdditionalInfo::new(1, vec![0xaa; 127]),
+            AdditionalInfo::new(2, vec![0xbb; 127]),
+        ];
+        assert!(frame.serialize().is_err());
     }
 }
