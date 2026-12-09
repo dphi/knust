@@ -867,6 +867,9 @@ impl Knx {
     /// # Errors
     ///
     /// Returns configuration, handshake or transport errors for the selected connection.
+    /// Returns [`TransportError::QueueClosed`] after processing has been stopped,
+    /// and [`TransportError::ConnectionTransitionInProgress`] while another
+    /// connection or disconnection is in progress.
     ///
     /// # Panics
     /// Panics if the connection lifecycle lock is poisoned.
@@ -943,7 +946,9 @@ impl Knx {
     /// Disconnect from the KNX/IP network and cancel automatic reconnect.
     ///
     /// # Errors
-    /// Returns the underlying connection's close error, if any.
+    /// Returns the underlying connection's close error, if any, or
+    /// [`TransportError::ConnectionTransitionInProgress`] if a disconnect is
+    /// already in progress.
     ///
     /// # Panics
     /// Panics if the connection lifecycle lock is poisoned.
@@ -1012,6 +1017,8 @@ impl Knx {
     /// Transmit a telegram and wait for its cEMI confirmation on a tunnel.
     ///
     /// On routing connections, success means the socket accepted the telegram.
+    /// A timeout does not prove that the telegram was not transmitted: a send
+    /// may already be in progress when the deadline expires.
     ///
     /// # Errors
     /// Returns queue, transport, or confirmation errors.
@@ -1106,8 +1113,9 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigurationError::ValidationError`] if [`Self::connect`]
-    /// hasn't been called yet.
+    /// Returns [`ConfigurationError::ValidationError`] if the client is not
+    /// connected, or [`TransportError::QueueClosed`] after processing has been
+    /// stopped.
     pub async fn start(&self) -> Result<()> {
         let _lifecycle = self.lifecycle_lock.lock().await;
         if self.telegram_queue.is_closed().await {
@@ -1670,6 +1678,7 @@ impl Knx {
     /// Stop processing, allowing queued work to finish within bounded deadlines.
     ///
     /// Tasks still blocked at their deadline are cancelled and joined before returning.
+    /// This permanently closes the queue; create a new client to resume processing.
     pub async fn stop(&self) {
         let _lifecycle = self.lifecycle_lock.lock().await;
         log_application!(LogLevel::Info, "Stopping Knx telegram processing");
@@ -1716,8 +1725,7 @@ impl Knx {
     ///
     /// # Errors
     ///
-    /// Returns the underlying connection's close error, if any (see
-    /// [`Self::disconnect`]).
+    /// Returns the same errors as [`Self::disconnect`].
     pub async fn shutdown(&self) -> Result<()> {
         let timer = Timer::start(Component::Application, "knx_shutdown");
         log_application!(LogLevel::Info, "Shutting down Knx library");
