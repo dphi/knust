@@ -46,6 +46,17 @@ pub struct DeviceManagementConnection {
     closed: bool,
 }
 
+impl std::fmt::Debug for DeviceManagementConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceManagementConnection")
+            .field("gateway", &self.gateway)
+            .field("data_endpoint", &self.data_endpoint)
+            .field("channel_id", &self.channel_id)
+            .field("closed", &self.closed)
+            .finish_non_exhaustive()
+    }
+}
+
 enum ManagementTransport {
     Udp(UdpSocket),
     Tcp(TcpFrameTransport),

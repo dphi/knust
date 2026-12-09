@@ -50,6 +50,14 @@ pub struct ReceiveRateLimiter {
     stats: std::sync::Mutex<ReceiveStats>,
 }
 
+impl std::fmt::Debug for ReceiveRateLimiter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReceiveRateLimiter")
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A receive rate limiter and its bounded telegram receiver.
 #[non_exhaustive]
 pub struct ReceiveLimiterChannel {
@@ -57,6 +65,14 @@ pub struct ReceiveLimiterChannel {
     pub limiter: ReceiveRateLimiter,
     /// Receives telegrams accepted by the limiter.
     pub receiver: mpsc::Receiver<Telegram>,
+}
+
+impl std::fmt::Debug for ReceiveLimiterChannel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReceiveLimiterChannel")
+            .field("limiter", &self.limiter)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ReceiveLimiterChannel {
@@ -191,6 +207,24 @@ mod tests {
     use super::*;
     use crate::protocol::address::IndividualAddress;
     use crate::protocol::telegram::TelegramType;
+
+    #[test]
+    fn debug_omits_queued_telegram_and_receiver() {
+        let channel = ReceiveLimiterChannel::new(ReceiveLimitConfig::default());
+        let address = RawGroupAddress::from_parts(1, 2, 3).unwrap();
+        let telegram = Telegram::received(
+            IndividualAddress::new(1, 1, 5),
+            address,
+            TelegramType::GroupValueWrite,
+            vec![222, 173, 190, 239],
+        );
+        assert_eq!(channel.limiter.try_send(telegram), ReceiveResult::Sent);
+
+        let debug = format!("{channel:?}");
+        assert!(debug.contains("ReceiveLimitConfig"));
+        assert!(!debug.contains("receiver"));
+        assert!(!debug.contains("222, 173, 190, 239"));
+    }
 
     #[test]
     fn test_bounded_channel_backpressure() {

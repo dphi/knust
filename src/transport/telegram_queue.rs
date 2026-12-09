@@ -33,6 +33,14 @@ pub struct TelegramQueue {
     rate_limiter: Arc<Mutex<RateLimiter>>,
 }
 
+impl std::fmt::Debug for TelegramQueue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TelegramQueue")
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Internal queue state
 struct QueueState {
     /// Priority queue for outgoing telegrams

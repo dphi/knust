@@ -56,6 +56,16 @@ pub struct RoutingConnection {
     flow_changed: Notify,
 }
 
+impl std::fmt::Debug for RoutingConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RoutingConnection")
+            .field("multicast_addr", &self.multicast_addr)
+            .field("local_addr", &self.local_addr)
+            .field("interface", &self.interface)
+            .finish_non_exhaustive()
+    }
+}
+
 impl RoutingConnection {
     /// Standard KNX/IP multicast address
     pub const MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(224, 0, 23, 12);

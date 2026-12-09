@@ -116,6 +116,17 @@ pub struct Tunnel {
     individual_address: StdMutex<Option<IndividualAddress>>,
 }
 
+impl std::fmt::Debug for Tunnel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tunnel")
+            .field("kind", &self.kind)
+            .field("gateway_addr", &self.gateway_addr)
+            .field("channel_id", &self.channel_id)
+            .field("connection_timeout", &self.connection_timeout)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Tunnel {
     /// Create a UDP tunnel to `gateway_addr` (default 5s timeout). No I/O yet.
     #[must_use]

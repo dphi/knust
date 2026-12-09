@@ -213,6 +213,15 @@ pub struct TunnelServer {
     pub(super) discovery_handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
+impl std::fmt::Debug for TunnelServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TunnelServer")
+            .field("local_addr", &self.local_addr)
+            .field("individual_address", &self.individual_address)
+            .finish_non_exhaustive()
+    }
+}
+
 impl TunnelServer {
     /// Bind a plaintext-only tunneling server (UDP + TCP) on `addr`.
     ///
