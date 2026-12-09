@@ -90,16 +90,20 @@ impl std::str::FromStr for ConverterTestResult {
     type Err = crate::error::KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
-        let function_test_result = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let duration_test_result = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let partial_duration_test_result = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let function_test_start_method = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let duration_test_start_method = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let partial_duration_test_start_method =
+        let function_test_result: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let duration_test_result: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let partial_duration_test_result: u8 =
             p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let duration_test_discharge_time = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let function_test_start_method: u8 =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let duration_test_start_method: u8 =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let partial_duration_test_start_method: u8 =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let duration_test_discharge_time: u16 =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
         let level = p.next().ok_or_else(bad)?;
-        let partial_duration_test_charge_level = if level == "none" {
+        let partial_duration_test_charge_level: Option<u8> = if level == "none" {
             None
         } else {
             Some(level.parse().map_err(|_| bad())?)

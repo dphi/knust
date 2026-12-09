@@ -57,11 +57,12 @@ impl std::str::FromStr for BatteryInfo {
     type Err = crate::error::KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
-        let battery_failure = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let battery_duration_failure = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let battery_fully_charged = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let battery_failure: bool = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let battery_duration_failure: bool =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let battery_fully_charged: bool = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
         let level = p.next().ok_or_else(bad)?;
-        let charge_level = if level == "none" {
+        let charge_level: Option<u8> = if level == "none" {
             None
         } else {
             Some(level.parse().map_err(|_| bad())?)

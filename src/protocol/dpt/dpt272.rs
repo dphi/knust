@@ -72,16 +72,17 @@ impl std::str::FromStr for ConverterInfo {
     type Err = crate::error::KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
-        let info_valid = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let lamp_emergency_time = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
-        let lamp_total_operation_time = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let info_valid: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let lamp_emergency_time: u16 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let lamp_total_operation_time: u16 =
+            p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
         let level = p.next().ok_or_else(bad)?;
-        let emergency_level = if level == "none" {
+        let emergency_level: Option<u8> = if level == "none" {
             None
         } else {
             Some(level.parse().map_err(|_| bad())?)
         };
-        let short_address = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let short_address: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
         if p.next().is_some() {
             return Err(bad());
         }

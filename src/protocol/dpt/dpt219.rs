@@ -97,9 +97,9 @@ impl std::str::FromStr for AlarmInfo {
     type Err = crate::error::KnxError;
     fn from_str(s: &str) -> Result<Self> {
         let mut p = s.split(',').map(str::trim);
-        let log_number = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
+        let log_number: u8 = p.next().ok_or_else(bad)?.parse().map_err(|_| bad())?;
         let priority = p.next().ok_or_else(bad)?;
-        let alarm_priority = if priority == "none" {
+        let alarm_priority: Option<u8> = if priority == "none" {
             None
         } else {
             Some(priority.parse().map_err(|_| bad())?)
