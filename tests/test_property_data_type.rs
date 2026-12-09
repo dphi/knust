@@ -48,14 +48,18 @@ fn property_data_types_cover_standard_codes_and_sizes() {
         (0x3f, None),
     ] {
         assert_eq!(
-            PropertyDataType::try_from(raw).unwrap().size(),
+            PropertyDataType::try_from(raw)
+                .expect("PropertyDataType::try_from(raw) should succeed")
+                .size(),
             size,
             "PDT {raw:#04x}"
         );
     }
     for raw in 0x12..0x24 {
         assert_eq!(
-            PropertyDataType::try_from(raw).unwrap().size(),
+            PropertyDataType::try_from(raw)
+                .expect("PropertyDataType::try_from(raw) should succeed")
+                .size(),
             Some(usize::from(raw - 0x10))
         );
     }

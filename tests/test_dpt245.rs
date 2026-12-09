@@ -1,20 +1,21 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    ConverterTestResult, DPTConverterTestResult, DptPayload, DptRegistry, DptType, DptValue,
+    ConverterTestResult, DPTConverterTestResult, DptPayload, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn converter_results_validate_fields_and_preserve_unknown_charge() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "245.600".parse::<DptType>().ok(),
         Some(DptType::ConverterTestResult)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("converter_test_result")
-            .unwrap(),
+        DptType::from_value_type("converter_test_result")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "245.600"
     );
     for first in 0..=u8::MAX {
@@ -30,22 +31,24 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
             assert_eq!(typed.is_ok(), valid);
             assert_eq!(view.is_ok(), valid);
             if valid {
-                let value = typed.unwrap().value();
+                let value = typed.expect("typed should succeed").value();
                 assert_eq!(value.duration_test_discharge_time, 510);
                 assert_eq!(value.partial_duration_test_charge_level, None);
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.expect("view should succeed")),
                     DptPayload::ConverterTestResult(value)
                 );
                 let canonical = [first, 0x50, methods & 0xfc, 1, 0xfe, 255];
                 assert_eq!(
-                    DPTConverterTestResult::new(value).unwrap().as_bytes(),
+                    DPTConverterTestResult::try_new(value)
+                        .expect("DPTConverterTestResult::try_new(value) should succeed")
+                        .as_bytes(),
                     canonical
                 );
                 assert_eq!(
                     DptType::ConverterTestResult
                         .parse(&value.to_string())
-                        .unwrap(),
+                        .expect("value should be present"),
                     canonical
                 );
             }
@@ -62,26 +65,38 @@ fn converter_results_validate_fields_and_preserve_unknown_charge() {
         partial_duration_test_charge_level: Some(254),
     };
     let raw = [0x12, 0x30, 0x60, 0, 42, 254];
-    assert_eq!(DPTConverterTestResult::new(value).unwrap().as_bytes(), raw);
+    assert_eq!(
+        DPTConverterTestResult::try_new(value)
+            .expect("DPTConverterTestResult::try_new(value) should succeed")
+            .as_bytes(),
+        raw
+    );
     assert_eq!(
         Telegram::group_write_value::<DPTConverterTestResult>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         raw
     );
-    assert!(registry.decode("245.600", &raw).is_ok());
     assert!(
-        DPTConverterTestResult::new(ConverterTestResult {
+        "245.600"
+            .parse::<DptType>()
+            .expect("known DPT number")
+            .decode_ref(&raw)
+            .is_ok()
+    );
+    assert!(
+        DPTConverterTestResult::try_new(ConverterTestResult {
             duration_test_discharge_time: 511,
             ..value
         })
         .is_err()
     );
     assert!(
-        DPTConverterTestResult::new(ConverterTestResult {
+        DPTConverterTestResult::try_new(ConverterTestResult {
             partial_duration_test_charge_level: Some(255),
             ..value
         })

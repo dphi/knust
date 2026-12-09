@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use knust::application::callbacks::{TelegramCallbackFn, TelegramFilter};
+use knust::client::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::{DPTOccupancy, DPTSwitch, DPTTemperature};
 use knust::protocol::telegram::{Telegram, TelegramType};
@@ -47,7 +47,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         individual_address: "1.1.240".parse()?,
         ..Default::default()
     };
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
     knx.connect().await?;
 
     // Register the addresses we care about, each with its DPT.
@@ -79,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             address: motion.address(),
         },
         TelegramFilter::GroupAddresses(vec![motion.address()]),
-        false, // don't also fire on our own outgoing telegrams
+        OutgoingTelegrams::Exclude,
     )
     .await;
 
@@ -88,8 +88,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Inspect what's registered, without touching the bus.
     println!("Registered group addresses:");
-    for (address, dpt) in knx.registered_group_addresses() {
-        println!("  {address}: DPT {}", dpt.number_str());
+    for binding in knx.registered_group_addresses() {
+        println!("  {}: DPT {}", binding.address, binding.dpt.number_str());
     }
 
     // Pull the last known value for one address — whatever the refresh

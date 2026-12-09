@@ -1,6 +1,41 @@
 //! Zero-copy view types for DPT-encoded bytes.
 
-use super::dpt_hvac_status::{
+use super::basic::binary_control::Control2View;
+use super::basic::boolean::BoolView;
+use super::basic::character::CharacterView;
+use super::basic::dimming_control::ControlView;
+use super::basic::string::StrView;
+use super::color::color_temperature_transition::ColorTemperatureTransitionView;
+use super::color::relative_color::RelativeColorView;
+use super::color::rgb::RgbView;
+use super::color::rgbw::RgbwView;
+use super::color::xyy::XyyView;
+use super::color::xyy_transition::XYYColorTransitionView;
+use super::dali::battery_info::BatteryInfoView;
+use super::dali::control_gear_diagnostic::DALIControlGearDiagnosticView;
+use super::dali::converter_info::ConverterInfoView;
+use super::dali::converter_info_fix::ConverterInfoFixView;
+use super::dali::converter_status::ConverterStatusView;
+use super::dali::converter_test_info::ConverterTestInfoView;
+use super::dali::converter_test_result::ConverterTestResultView;
+use super::dali::scene_config::{DALIDiagnosticsView, SceneConfigView};
+use super::device::access_data::AccessDataView;
+use super::device::alarm_info::AlarmInfoView;
+use super::device::channel_activation::ChannelActivation24View;
+use super::device::combined_info_on_off::CombinedInfoOnOffView;
+use super::device::combined_position::CombinedPositionView;
+use super::device::double_nibble::DoubleNibbleView;
+use super::device::forecast::ForecastView;
+use super::device::geographical_location::GeographicalLocationView;
+use super::device::knx_version::VersionView;
+use super::device::language_codes::CodeView;
+use super::device::mbus_address::MBusAddressView;
+use super::device::prioritised_mode::PrioritisedModeControlView;
+use super::device::scaling::{ScalingSpeedView, ScalingStepTimeView};
+use super::device::shutter_status::StatusSABView;
+use super::dpt_type::DptType;
+use super::hvac::actuator_status::ActuatorView;
+use super::hvac::controller_status::{
     ChannelActivation8View, ChannelActivation16View, DHWControllerStatusView, DeviceControlView,
     ForcingSignalCoolView, ForcingSignalView, FuelTypeSetView, GeneralStatusView,
     LightActuatorErrorInfoView, PhasesStatusView, RFFilterInfoView, RFModeInfoView,
@@ -9,512 +44,213 @@ use super::dpt_hvac_status::{
     StatusHVAView, StatusRTCView, StatusRTSMView, SupportedMediaView,
     VentilationControllerStatusView, VirtualDryContactView,
 };
-use super::dpt_relative_color::RelativeColorView;
-use super::dpt_setpoints::{Setpoints3View, Setpoints4View};
-use super::dpt_type::DptType;
-use super::dpt4::CharacterView;
-use super::dpt15::AccessDataView;
-use super::dpt16::StrView;
-use super::dpt25::DoubleNibbleView;
-use super::dpt26::SceneInfoView;
-use super::dpt27::CombinedInfoOnOffView;
-use super::dpt30::ChannelActivation24View;
-use super::dpt206::ModeNextView;
-use super::dpt207::ActuatorView;
-use super::dpt217::VersionView;
-use super::dpt219::AlarmInfoView;
-use super::dpt225::ScalingTimeView;
-use super::dpt229::MeteringValueView;
-use super::dpt230::MBusAddressView;
-use super::dpt234::CodeView;
-use super::dpt236::PrioritisedModeControlView;
-use super::dpt237::DALIControlGearDiagnosticView;
-use super::dpt238::{DALIDiagnosticsView, SceneConfigView};
-use super::dpt240::CombinedPositionView;
-use super::dpt241::StatusSABView;
-use super::dpt243::XYYColorTransitionView;
-use super::dpt244::ConverterStatusView;
-use super::dpt245::ConverterTestResultView;
-use super::dpt246::BatteryInfoView;
-use super::dpt247::ConverterTestInfoView;
-use super::dpt248::ConverterInfoFixView;
-use super::dpt249::ColorTemperatureTransitionView;
-use super::dpt255::GeographicalLocationView;
-use super::dpt272::ConverterInfoView;
-use super::dpt273::ForecastView;
-
-#[derive(Debug, Clone, Copy)]
-pub struct BoolView<'a>(pub(crate) &'a [u8]);
-impl<'a> BoolView<'a> {
-    #[must_use]
-    pub fn value(&self) -> bool {
-        (self.0[0] & 0x01) != 0
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ControlView<'a>(pub(crate) &'a [u8]);
-impl<'a> ControlView<'a> {
-    #[must_use]
-    pub fn step(&self) -> bool {
-        (self.0[0] & 0x08) != 0
-    }
-    #[must_use]
-    pub fn step_code(&self) -> u8 {
-        self.0[0] & 0x07
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Control2View<'a>(pub(crate) &'a [u8]);
-impl<'a> Control2View<'a> {
-    #[must_use]
-    pub fn control(&self) -> bool {
-        (self.0[0] & 0x02) != 0
-    }
-    #[must_use]
-    pub fn value(&self) -> bool {
-        (self.0[0] & 0x01) != 0
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct U8View<'a>(pub(crate) &'a [u8]);
-impl<'a> U8View<'a> {
-    #[must_use]
-    pub fn value(&self) -> u8 {
-        self.0[0]
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.0[0])
-    }
-    #[must_use]
-    pub fn scaled_percent(&self) -> f64 {
-        f64::from(self.0[0]) * 100.0 / 255.0
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct I8View<'a>(pub(crate) &'a [u8]);
-impl<'a> I8View<'a> {
-    #[must_use]
-    pub fn value(&self) -> i8 {
-        self.0[0] as i8
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct U16View<'a>(pub(crate) &'a [u8]);
-impl<'a> U16View<'a> {
-    #[must_use]
-    pub fn value(&self) -> u16 {
-        u16::from_be_bytes([self.0[0], self.0[1]])
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct I16View<'a>(pub(crate) &'a [u8]);
-impl<'a> I16View<'a> {
-    #[must_use]
-    pub fn value(&self) -> i16 {
-        i16::from_be_bytes([self.0[0], self.0[1]])
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Float2ByteView<'a>(pub(crate) &'a [u8]);
-impl<'a> Float2ByteView<'a> {
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        let b = self.0;
-        let raw = (u16::from(b[0]) << 8) | u16::from(b[1]);
-        let m = raw & 0x07FF;
-        let m = if raw & 0x8000 != 0 {
-            (m as i16) - 2048
-        } else {
-            m as i16
-        };
-        let e = u32::from((raw >> 11) & 0x0F);
-        0.01 * f64::from(m) * f64::from(1u32 << e)
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct U32View<'a>(pub(crate) &'a [u8]);
-impl<'a> U32View<'a> {
-    #[must_use]
-    pub fn value(&self) -> u32 {
-        u32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct I32View<'a>(pub(crate) &'a [u8]);
-impl<'a> I32View<'a> {
-    #[must_use]
-    pub fn value(&self) -> i32 {
-        i32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        f64::from(self.value())
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Float4ByteView<'a>(pub(crate) &'a [u8]);
-impl<'a> Float4ByteView<'a> {
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        let bytes = [self.0[0], self.0[1], self.0[2], self.0[3]];
-        f64::from(f32::from_be_bytes(bytes))
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct I64View<'a>(pub(crate) &'a [u8]);
-impl<'a> I64View<'a> {
-    #[must_use]
-    pub fn value(&self) -> i64 {
-        i64::from_be_bytes([
-            self.0[0], self.0[1], self.0[2], self.0[3], self.0[4], self.0[5], self.0[6], self.0[7],
-        ])
-    }
-    #[must_use]
-    pub fn as_f64(&self) -> f64 {
-        self.value() as f64
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct TimeView<'a>(pub(crate) &'a [u8]);
-impl<'a> TimeView<'a> {
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        (self.0[0] >> 5) & 0x07
-    }
-    #[must_use]
-    pub fn hour(&self) -> u8 {
-        self.0[0] & 0x1F
-    }
-    #[must_use]
-    pub fn minute(&self) -> u8 {
-        self.0[1] & 0x3F
-    }
-    #[must_use]
-    pub fn second(&self) -> u8 {
-        self.0[2] & 0x3F
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct DateView<'a>(pub(crate) &'a [u8]);
-impl<'a> DateView<'a> {
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        self.0[0] & 0x1F
-    }
-    #[must_use]
-    pub fn month(&self) -> u8 {
-        self.0[1] & 0x0F
-    }
-    #[must_use]
-    pub fn year(&self) -> u16 {
-        let y = u16::from(self.0[2] & 0x7F);
-        if y >= 90 { 1900 + y } else { 2000 + y }
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct DateTimeView<'a>(pub(crate) &'a [u8]);
-impl<'a> DateTimeView<'a> {
-    #[must_use]
-    pub fn year(&self) -> u16 {
-        u16::from(self.0[0]) + 1900
-    }
-    #[must_use]
-    pub fn month(&self) -> u8 {
-        self.0[1] & 0x0F
-    }
-    #[must_use]
-    pub fn day(&self) -> u8 {
-        self.0[2] & 0x1F
-    }
-    #[must_use]
-    pub fn day_of_week(&self) -> u8 {
-        (self.0[3] >> 5) & 0x07
-    }
-    #[must_use]
-    pub fn hour(&self) -> u8 {
-        self.0[3] & 0x1F
-    }
-    #[must_use]
-    pub fn minute(&self) -> u8 {
-        self.0[4] & 0x3F
-    }
-    #[must_use]
-    pub fn second(&self) -> u8 {
-        self.0[5] & 0x3F
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct SceneView<'a>(pub(crate) &'a [u8]);
-impl<'a> SceneView<'a> {
-    #[must_use]
-    pub fn scene_number(&self) -> u8 {
-        (self.0[0] & 0x3F) + 1
-    }
-    #[must_use]
-    pub fn learn(&self) -> bool {
-        (self.0[0] & 0x80) != 0
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct EnumView<'a>(pub(crate) &'a [u8]);
-impl<'a> EnumView<'a> {
-    #[must_use]
-    pub fn value(&self) -> u8 {
-        self.0[0]
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct RgbView<'a>(pub(crate) &'a [u8]);
-impl<'a> RgbView<'a> {
-    #[must_use]
-    pub fn r(&self) -> u8 {
-        self.0[0]
-    }
-    #[must_use]
-    pub fn g(&self) -> u8 {
-        self.0[1]
-    }
-    #[must_use]
-    pub fn b(&self) -> u8 {
-        self.0[2]
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct RgbwView<'a>(pub(crate) &'a [u8]);
-impl<'a> RgbwView<'a> {
-    #[must_use]
-    pub fn r(&self) -> u8 {
-        self.0[0]
-    }
-    #[must_use]
-    pub fn g(&self) -> u8 {
-        self.0[1]
-    }
-    #[must_use]
-    pub fn b(&self) -> u8 {
-        self.0[2]
-    }
-    #[must_use]
-    pub fn w(&self) -> u8 {
-        self.0[3]
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct XyyView<'a>(pub(crate) &'a [u8]);
-impl<'a> XyyView<'a> {
-    #[must_use]
-    pub fn x(&self) -> f32 {
-        f32::from(u16::from_be_bytes([self.0[0], self.0[1]])) / 65535.0
-    }
-    #[must_use]
-    pub fn y(&self) -> f32 {
-        f32::from(u16::from_be_bytes([self.0[2], self.0[3]])) / 65535.0
-    }
-    #[must_use]
-    pub fn brightness(&self) -> u8 {
-        self.0[4]
-    }
-    #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
-        self.0
-    }
-}
+use super::hvac::hvac_mode::EnumView;
+use super::hvac::mode_next::ModeNextView;
+use super::hvac::setpoints::{
+    SetpointShifts3View, SetpointShifts4View, Setpoints3View, Setpoints4View,
+};
+use super::metering::metering_value::MeteringValueView;
+use super::metering::tariff_energy::TariffActiveEnergyView;
+use super::numeric::float16::Float2ByteView;
+use super::numeric::float32::Float4ByteView;
+use super::numeric::signed8::I8View;
+use super::numeric::signed16::I16View;
+use super::numeric::signed32::I32View;
+use super::numeric::signed64::I64View;
+use super::numeric::unsigned8::U8View;
+use super::numeric::unsigned16::U16View;
+use super::numeric::unsigned32::U32View;
+use super::scene::scene_info::SceneInfoView;
+use super::scene::scene_number::SceneView;
+use super::time::date::DateView;
+use super::time::date_time::DateTimeView;
+use super::time::time_of_day::TimeView;
 
 /// Zero-copy view into DPT-encoded bytes.
+///
+/// The view borrows the payload supplied to [`DptType::decode_ref`], so the
+/// bytes must outlive the view. Use [`Self::raw`] to access that same slice.
+///
+/// ```
+/// # fn main() -> Result<(), knust::KnxError> {
+/// use knust::protocol::dpt::DptType;
+///
+/// let payload = [1];
+/// let view = DptType::Switch.decode_ref(&payload)?;
+/// assert_eq!(view.as_bool(), Some(true));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, Copy)]
-pub enum DptView<'a> {
-    Bool(BoolView<'a>),
-    Control2(Control2View<'a>),
-    Control(ControlView<'a>),
-    U8(U8View<'a>),
-    I8(I8View<'a>),
-    U16(U16View<'a>),
-    I16(I16View<'a>),
-    Float2Byte(Float2ByteView<'a>),
-    U32(U32View<'a>),
-    I32(I32View<'a>),
-    Float4Byte(Float4ByteView<'a>),
-    I64(I64View<'a>),
-    Str(StrView<'a>),
-    Character(CharacterView<'a>),
-    Version(VersionView<'a>),
-    DoubleNibble(DoubleNibbleView<'a>),
-    SceneInfo(SceneInfoView<'a>),
-    CombinedInfoOnOff(CombinedInfoOnOffView<'a>),
-    ChannelActivation24(ChannelActivation24View<'a>),
-    MBusAddress(MBusAddressView<'a>),
-    PrioritisedModeControl(PrioritisedModeControlView<'a>),
-    SceneConfig(SceneConfigView<'a>),
-    DALIDiagnostics(DALIDiagnosticsView<'a>),
-    DALIControlGearDiagnostic(DALIControlGearDiagnosticView<'a>),
-    GeographicalLocation(GeographicalLocationView<'a>),
-    CombinedPosition(CombinedPositionView<'a>),
-    StatusSAB(StatusSABView<'a>),
-    AccessData(AccessDataView<'a>),
-    ModeNext(ModeNextView<'a>),
-    ScalingTime(ScalingTimeView<'a>),
-    Actuator(ActuatorView<'a>),
-    MeteringValue(MeteringValueView<'a>),
-    AlarmInfo(AlarmInfoView<'a>),
-    BatteryInfo(BatteryInfoView<'a>),
-    ConverterStatus(ConverterStatusView<'a>),
-    ConverterInfoFix(ConverterInfoFixView<'a>),
-    ConverterInfo(ConverterInfoView<'a>),
-    ConverterTestResult(ConverterTestResultView<'a>),
-    ConverterTestInfo(ConverterTestInfoView<'a>),
-    ColorTemperatureTransition(ColorTemperatureTransitionView<'a>),
-    RelativeColor(RelativeColorView<'a>),
-    XYYColorTransition(XYYColorTransitionView<'a>),
-    ForcingSignal(ForcingSignalView<'a>),
-    ForcingSignalCool(ForcingSignalCoolView<'a>),
-    RoomHeatingControllerStatus(RoomHeatingControllerStatusView<'a>),
-    SolarDHWControllerStatus(SolarDHWControllerStatusView<'a>),
-    FuelTypeSet(FuelTypeSetView<'a>),
-    RoomCoolingControllerStatus(RoomCoolingControllerStatusView<'a>),
-    VentilationControllerStatus(VentilationControllerStatusView<'a>),
-    LightActuatorErrorInfo(LightActuatorErrorInfoView<'a>),
-    RFFilterInfo(RFFilterInfoView<'a>),
-    SecurityReport(SecurityReportView<'a>),
-    ChannelActivation8(ChannelActivation8View<'a>),
-    VirtualDryContact(VirtualDryContactView<'a>),
-    PhasesStatus(PhasesStatusView<'a>),
-    RFModeInfo(RFModeInfoView<'a>),
-    StatusRTSM(StatusRTSMView<'a>),
-    GeneralStatus(GeneralStatusView<'a>),
-    DeviceControl(DeviceControlView<'a>),
-    DHWControllerStatus(DHWControllerStatusView<'a>),
-    SupportedMedia(SupportedMediaView<'a>),
-    ChannelActivation16(ChannelActivation16View<'a>),
-    RoomHeatingCoolingControllerStatus(RoomHeatingCoolingControllerStatusView<'a>),
-    StatusHVA(StatusHVAView<'a>),
-    StatusRTC(StatusRTCView<'a>),
-    Forecast(ForecastView<'a>),
-    Setpoints3(Setpoints3View<'a>),
-    Setpoints4(Setpoints4View<'a>),
-    Code(CodeView<'a>),
-    Time(TimeView<'a>),
-    Date(DateView<'a>),
-    DateTime(DateTimeView<'a>),
-    Scene(SceneView<'a>),
-    Enum(EnumView<'a>),
-    Rgb(RgbView<'a>),
-    Rgbw(RgbwView<'a>),
-    Xyy(XyyView<'a>),
+#[non_exhaustive]
+pub enum DptView<'payload> {
+    /// A borrowed [`BoolView`].
+    Bool(BoolView<'payload>),
+    /// A borrowed [`Control2View`].
+    Control2(Control2View<'payload>),
+    /// A borrowed [`ControlView`].
+    Control(ControlView<'payload>),
+    /// A borrowed [`U8View`].
+    U8(U8View<'payload>),
+    /// A borrowed [`I8View`].
+    I8(I8View<'payload>),
+    /// A borrowed [`U16View`].
+    U16(U16View<'payload>),
+    /// A borrowed [`I16View`].
+    I16(I16View<'payload>),
+    /// A borrowed [`Float2ByteView`].
+    Float2Byte(Float2ByteView<'payload>),
+    /// A borrowed [`U32View`].
+    U32(U32View<'payload>),
+    /// A borrowed [`I32View`].
+    I32(I32View<'payload>),
+    /// A borrowed [`Float4ByteView`].
+    Float4Byte(Float4ByteView<'payload>),
+    /// A borrowed [`I64View`].
+    I64(I64View<'payload>),
+    /// A borrowed [`StrView`].
+    Str(StrView<'payload>),
+    /// A borrowed [`CharacterView`].
+    Character(CharacterView<'payload>),
+    /// A borrowed [`VersionView`].
+    Version(VersionView<'payload>),
+    /// A borrowed [`DoubleNibbleView`].
+    DoubleNibble(DoubleNibbleView<'payload>),
+    /// A borrowed [`SceneInfoView`].
+    SceneInfo(SceneInfoView<'payload>),
+    /// A borrowed [`CombinedInfoOnOffView`].
+    CombinedInfoOnOff(CombinedInfoOnOffView<'payload>),
+    /// A borrowed [`ChannelActivation24View`].
+    ChannelActivation24(ChannelActivation24View<'payload>),
+    /// A borrowed [`MBusAddressView`].
+    MBusAddress(MBusAddressView<'payload>),
+    /// A borrowed [`PrioritisedModeControlView`].
+    PrioritisedModeControl(PrioritisedModeControlView<'payload>),
+    /// A borrowed [`SceneConfigView`].
+    SceneConfig(SceneConfigView<'payload>),
+    /// A borrowed [`DALIDiagnosticsView`].
+    DALIDiagnostics(DALIDiagnosticsView<'payload>),
+    /// A borrowed [`DALIControlGearDiagnosticView`].
+    DALIControlGearDiagnostic(DALIControlGearDiagnosticView<'payload>),
+    /// A borrowed [`GeographicalLocationView`].
+    GeographicalLocation(GeographicalLocationView<'payload>),
+    /// A borrowed [`CombinedPositionView`].
+    CombinedPosition(CombinedPositionView<'payload>),
+    /// A borrowed [`StatusSABView`].
+    StatusSAB(StatusSABView<'payload>),
+    /// A borrowed [`AccessDataView`].
+    AccessData(AccessDataView<'payload>),
+    /// A borrowed [`ModeNextView`].
+    ModeNext(ModeNextView<'payload>),
+    /// A borrowed [`ScalingSpeedView`].
+    ScalingSpeed(ScalingSpeedView<'payload>),
+    /// A borrowed [`ScalingStepTimeView`].
+    ScalingStepTime(ScalingStepTimeView<'payload>),
+    /// A borrowed [`ActuatorView`].
+    Actuator(ActuatorView<'payload>),
+    /// A borrowed [`MeteringValueView`].
+    MeteringValue(MeteringValueView<'payload>),
+    /// A borrowed [`AlarmInfoView`].
+    AlarmInfo(AlarmInfoView<'payload>),
+    /// A borrowed [`BatteryInfoView`].
+    BatteryInfo(BatteryInfoView<'payload>),
+    /// A borrowed [`TariffActiveEnergyView`].
+    TariffActiveEnergy(TariffActiveEnergyView<'payload>),
+    /// A borrowed [`ConverterStatusView`].
+    ConverterStatus(ConverterStatusView<'payload>),
+    /// A borrowed [`ConverterInfoFixView`].
+    ConverterInfoFix(ConverterInfoFixView<'payload>),
+    /// A borrowed [`ConverterInfoView`].
+    ConverterInfo(ConverterInfoView<'payload>),
+    /// A borrowed [`ConverterTestResultView`].
+    ConverterTestResult(ConverterTestResultView<'payload>),
+    /// A borrowed [`ConverterTestInfoView`].
+    ConverterTestInfo(ConverterTestInfoView<'payload>),
+    /// A borrowed [`ColorTemperatureTransitionView`].
+    ColorTemperatureTransition(ColorTemperatureTransitionView<'payload>),
+    /// A borrowed [`RelativeColorView`].
+    RelativeColor(RelativeColorView<'payload>),
+    /// A borrowed [`XYYColorTransitionView`].
+    XYYColorTransition(XYYColorTransitionView<'payload>),
+    /// A borrowed [`ForcingSignalView`].
+    ForcingSignal(ForcingSignalView<'payload>),
+    /// A borrowed [`ForcingSignalCoolView`].
+    ForcingSignalCool(ForcingSignalCoolView<'payload>),
+    /// A borrowed [`RoomHeatingControllerStatusView`].
+    RoomHeatingControllerStatus(RoomHeatingControllerStatusView<'payload>),
+    /// A borrowed [`SolarDHWControllerStatusView`].
+    SolarDHWControllerStatus(SolarDHWControllerStatusView<'payload>),
+    /// A borrowed [`FuelTypeSetView`].
+    FuelTypeSet(FuelTypeSetView<'payload>),
+    /// A borrowed [`RoomCoolingControllerStatusView`].
+    RoomCoolingControllerStatus(RoomCoolingControllerStatusView<'payload>),
+    /// A borrowed [`VentilationControllerStatusView`].
+    VentilationControllerStatus(VentilationControllerStatusView<'payload>),
+    /// A borrowed [`LightActuatorErrorInfoView`].
+    LightActuatorErrorInfo(LightActuatorErrorInfoView<'payload>),
+    /// A borrowed [`RFFilterInfoView`].
+    RFFilterInfo(RFFilterInfoView<'payload>),
+    /// A borrowed [`SecurityReportView`].
+    SecurityReport(SecurityReportView<'payload>),
+    /// A borrowed [`ChannelActivation8View`].
+    ChannelActivation8(ChannelActivation8View<'payload>),
+    /// A borrowed [`VirtualDryContactView`].
+    VirtualDryContact(VirtualDryContactView<'payload>),
+    /// A borrowed [`PhasesStatusView`].
+    PhasesStatus(PhasesStatusView<'payload>),
+    /// A borrowed [`RFModeInfoView`].
+    RFModeInfo(RFModeInfoView<'payload>),
+    /// A borrowed [`StatusRTSMView`].
+    StatusRTSM(StatusRTSMView<'payload>),
+    /// A borrowed [`GeneralStatusView`].
+    GeneralStatus(GeneralStatusView<'payload>),
+    /// A borrowed [`DeviceControlView`].
+    DeviceControl(DeviceControlView<'payload>),
+    /// A borrowed [`DHWControllerStatusView`].
+    DHWControllerStatus(DHWControllerStatusView<'payload>),
+    /// A borrowed [`SupportedMediaView`].
+    SupportedMedia(SupportedMediaView<'payload>),
+    /// A borrowed [`ChannelActivation16View`].
+    ChannelActivation16(ChannelActivation16View<'payload>),
+    /// A borrowed [`RoomHeatingCoolingControllerStatusView`].
+    RoomHeatingCoolingControllerStatus(RoomHeatingCoolingControllerStatusView<'payload>),
+    /// A borrowed [`StatusHVAView`].
+    StatusHVA(StatusHVAView<'payload>),
+    /// A borrowed [`StatusRTCView`].
+    StatusRTC(StatusRTCView<'payload>),
+    /// A borrowed [`ForecastView`].
+    Forecast(ForecastView<'payload>),
+    /// A borrowed [`Setpoints3View`].
+    Setpoints3(Setpoints3View<'payload>),
+    /// A borrowed [`Setpoints4View`].
+    Setpoints4(Setpoints4View<'payload>),
+    /// A borrowed [`SetpointShifts3View`].
+    SetpointShifts3(SetpointShifts3View<'payload>),
+    /// A borrowed [`SetpointShifts4View`].
+    SetpointShifts4(SetpointShifts4View<'payload>),
+    /// A borrowed [`CodeView`].
+    Code(CodeView<'payload>),
+    /// A borrowed [`TimeView`].
+    Time(TimeView<'payload>),
+    /// A borrowed [`DateView`].
+    Date(DateView<'payload>),
+    /// A borrowed [`DateTimeView`].
+    DateTime(DateTimeView<'payload>),
+    /// A borrowed [`SceneView`].
+    Scene(SceneView<'payload>),
+    /// A borrowed [`EnumView`].
+    Enum(EnumView<'payload>),
+    /// A borrowed [`RgbView`].
+    Rgb(RgbView<'payload>),
+    /// A borrowed [`RgbwView`].
+    Rgbw(RgbwView<'payload>),
+    /// A borrowed [`XyyView`].
+    Xyy(XyyView<'payload>),
 }
 
-impl<'a> DptView<'a> {
+impl<'payload> DptView<'payload> {
+    /// Returns a numeric representation when this variant supports one.
+    /// Large signed 64-bit values can lose precision when converted to `f64`.
     #[must_use]
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -529,6 +265,10 @@ impl<'a> DptView<'a> {
             Self::Float4Byte(v) => Some(v.as_f64()),
             Self::I64(v) => Some(v.as_f64()),
             Self::Scene(v) => Some(f64::from(v.scene_number())),
+            Self::TariffActiveEnergy(v) => {
+                let value = v.value();
+                value.energy_valid.then(|| f64::from(value.energy))
+            }
             Self::Enum(v) => Some(f64::from(v.value())),
             Self::Control(_)
             | Self::Control2(_)
@@ -549,7 +289,8 @@ impl<'a> DptView<'a> {
             | Self::StatusSAB(_)
             | Self::AccessData(_)
             | Self::ModeNext(_)
-            | Self::ScalingTime(_)
+            | Self::ScalingSpeed(_)
+            | Self::ScalingStepTime(_)
             | Self::Actuator(_)
             | Self::MeteringValue(_)
             | Self::AlarmInfo(_)
@@ -588,6 +329,8 @@ impl<'a> DptView<'a> {
             | Self::Forecast(_)
             | Self::Setpoints3(_)
             | Self::Setpoints4(_)
+            | Self::SetpointShifts3(_)
+            | Self::SetpointShifts4(_)
             | Self::Code(_)
             | Self::Time(_)
             | Self::Date(_)
@@ -598,16 +341,19 @@ impl<'a> DptView<'a> {
         }
     }
 
+    /// Returns the value for a boolean view, or `None` for other variants.
     #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
-        match self {
-            Self::Bool(v) => Some(v.value()),
-            _ => None,
+        if let Self::Bool(value) = self {
+            Some(value.value())
+        } else {
+            None
         }
     }
 
+    /// Returns the original payload bytes without copying.
     #[must_use]
-    pub fn raw(&self) -> &'a [u8] {
+    pub fn raw(&self) -> &'payload [u8] {
         match self {
             Self::Bool(v) => v.raw(),
             Self::Control2(v) => v.raw(),
@@ -638,11 +384,13 @@ impl<'a> DptView<'a> {
             Self::StatusSAB(v) => v.raw(),
             Self::AccessData(v) => v.raw(),
             Self::ModeNext(v) => v.raw(),
-            Self::ScalingTime(v) => v.raw(),
+            Self::ScalingSpeed(v) => v.raw(),
+            Self::ScalingStepTime(v) => v.raw(),
             Self::Actuator(v) => v.raw(),
             Self::MeteringValue(v) => v.raw(),
             Self::AlarmInfo(v) => v.raw(),
             Self::BatteryInfo(v) => v.raw(),
+            Self::TariffActiveEnergy(v) => v.raw(),
             Self::ConverterStatus(v) => v.raw(),
             Self::ConverterInfoFix(v) => v.raw(),
             Self::ConverterInfo(v) => v.raw(),
@@ -677,6 +425,8 @@ impl<'a> DptView<'a> {
             Self::Forecast(v) => v.raw(),
             Self::Setpoints3(v) => v.raw(),
             Self::Setpoints4(v) => v.raw(),
+            Self::SetpointShifts3(v) => v.raw(),
+            Self::SetpointShifts4(v) => v.raw(),
             Self::Code(v) => v.raw(),
             Self::Time(v) => v.raw(),
             Self::Date(v) => v.raw(),
@@ -717,8 +467,8 @@ impl DptView<'_> {
             Self::I32(v) => format_numeric(v.as_f64(), dpt),
             Self::Float4Byte(v) => format_numeric(v.as_f64(), dpt),
             Self::I64(v) => format_numeric(v.as_f64(), dpt),
-            Self::Str(v) => v.as_string(),
-            Self::Character(v) => v.as_string(),
+            Self::Str(v) => v.to_text(),
+            Self::Character(v) => v.to_text(),
             Self::Version(v) => v.value().to_string(),
             Self::DoubleNibble(v) => v.value().to_string(),
             Self::SceneInfo(v) => v.value().to_string(),
@@ -734,11 +484,13 @@ impl DptView<'_> {
             Self::StatusSAB(v) => v.value().to_string(),
             Self::AccessData(v) => v.value().to_string(),
             Self::ModeNext(v) => v.value().to_string(),
-            Self::ScalingTime(v) => v.value().to_string(),
+            Self::ScalingSpeed(v) => v.value().to_string(),
+            Self::ScalingStepTime(v) => v.value().to_string(),
             Self::Actuator(v) => v.value().formatted(None),
             Self::MeteringValue(v) => v.value().to_string(),
             Self::AlarmInfo(v) => v.value().to_string(),
             Self::BatteryInfo(v) => v.value().to_string(),
+            Self::TariffActiveEnergy(v) => v.value().to_string(),
             Self::ConverterStatus(v) => v.value().to_string(),
             Self::ConverterInfoFix(v) => v.value().to_string(),
             Self::ConverterInfo(v) => v.value().to_string(),
@@ -773,6 +525,8 @@ impl DptView<'_> {
             Self::Forecast(v) => v.value().to_string(),
             Self::Setpoints3(v) => v.value().to_string(),
             Self::Setpoints4(v) => v.value().to_string(),
+            Self::SetpointShifts3(v) => v.value().to_string(),
+            Self::SetpointShifts4(v) => v.value().to_string(),
             Self::Code(v) => v.value(),
             Self::Time(v) => {
                 let base = format!("{:02}:{:02}:{:02}", v.hour(), v.minute(), v.second());
@@ -797,14 +551,17 @@ impl DptView<'_> {
                     None => base,
                 }
             }
-            Self::Scene(v) => match dpt {
-                DptType::SceneControl => format!(
-                    "Scene {} ({})",
-                    v.scene_number(),
-                    if v.learn() { "learn" } else { "activate" }
-                ),
-                _ => format!("Scene {}", v.scene_number()),
-            },
+            Self::Scene(v) => {
+                if dpt == DptType::SceneControl {
+                    format!(
+                        "Scene {} ({})",
+                        v.scene_number(),
+                        if v.learn() { "learn" } else { "activate" }
+                    )
+                } else {
+                    format!("Scene {}", v.scene_number())
+                }
+            }
             Self::Enum(v) => format_enum(v.value(), dpt),
             Self::Rgb(v) => format!("RGB({}, {}, {})", v.r(), v.g(), v.b()),
             Self::Rgbw(v) => format!("RGBW({}, {}, {}, {})", v.r(), v.g(), v.b(), v.w()),

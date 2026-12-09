@@ -1,18 +1,19 @@
 #![cfg(feature = "dpt")]
-use knust::protocol::dpt::{
-    DPTMBusAddress, DptPayload, DptRegistry, DptType, DptValue, MBusAddress,
-};
-use knust::protocol::{Telegram, address::RawGroupAddress};
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
+use knust::protocol::dpt::{DPTMBusAddress, DptPayload, DptType, DptValue, MBusAddress};
 
 #[test]
 fn mbus_address_fields_round_trip_and_preserve_unknown_media() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "230.1000".parse::<DptType>().ok(),
         Some(DptType::MBusAddress)
     );
     assert_eq!(
-        registry.dpt_number_for_value_type("mbus_address").unwrap(),
+        DptType::from_value_type("mbus_address")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "230.1000"
     );
     for medium in 0..=u8::MAX {
@@ -25,16 +26,35 @@ fn mbus_address_fields_round_trip_and_preserve_unknown_media() {
         let raw = [0x12, 0x34, 0x89, 0xab, 0xcd, 0xef, 0x56, medium];
         let typed = DPTMBusAddress::new(value);
         assert_eq!(typed.as_bytes(), raw);
-        assert_eq!(DPTMBusAddress::decode(&raw).unwrap().value(), value);
-        let view = DptType::MBusAddress.decode_ref(&raw).unwrap();
-        assert_eq!(DptPayload::from(view), DptPayload::MBusAddress(value));
-        assert_eq!(DptType::MBusAddress.parse(&value.to_string()).unwrap(), raw);
-        assert!(registry.decode("230.1000", &raw).is_ok());
+        assert_eq!(
+            DPTMBusAddress::decode(&raw)
+                .expect("DPTMBusAddress::decode(&raw) should succeed")
+                .value(),
+            value
+        );
+        let view = DptType::MBusAddress
+            .decode_ref(&raw)
+            .expect("DptType::MBusAddress.decode_ref(&raw) should succeed");
+        assert_eq!(DptPayload::from_view(view), DptPayload::MBusAddress(value));
+        assert_eq!(
+            DptType::MBusAddress
+                .parse(&value.to_string())
+                .expect("test value should be available"),
+            raw
+        );
+        assert!(
+            "230.1000"
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&raw)
+                .is_ok()
+        );
         let telegram = Telegram::group_write_value::<DPTMBusAddress>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value,
         )
-        .unwrap();
+        .expect("Telegram::group_write_value::<DPTMBusAddress>( ... should succeed");
         assert_eq!(telegram.payload, raw);
     }
     assert!(DPTMBusAddress::decode(&[0; 7]).is_err());

@@ -1,19 +1,21 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DPTColorXYYTransition, DptPayload, DptRegistry, DptType, DptValue, XYYColorTransition,
+    DPTColorXYYTransition, DptPayload, DptType, DptValue, XYYColorTransition,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn xyy_transition_validity_rounding_and_bounds() {
-    let reg = DptRegistry::new();
     assert_eq!(
         "243.600".parse::<DptType>().ok(),
         Some(DptType::XYYColorTransition)
     );
     assert_eq!(
-        reg.dpt_number_for_value_type("color_xyy_transition")
-            .unwrap(),
+        DptType::from_value_type("color_xyy_transition")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "243.600"
     );
     for flags in 0..=u8::MAX {
@@ -23,18 +25,26 @@ fn xyy_transition_validity_rounding_and_bounds() {
             color: (flags & 2 != 0).then_some((0.0, 1.0)),
             brightness: (flags & 1 != 0).then_some(200),
         };
-        assert_eq!(DPTColorXYYTransition::decode(&raw).unwrap().value(), value);
-        let view = DptType::XYYColorTransition.decode_ref(&raw).unwrap();
         assert_eq!(
-            DptPayload::from(view),
+            DPTColorXYYTransition::decode(&raw)
+                .expect("DPTColorXYYTransition::decode(&raw) should succeed")
+                .value(),
+            value
+        );
+        let view = DptType::XYYColorTransition
+            .decode_ref(&raw)
+            .expect("DptType::XYYColorTransition.decode_ref(&raw) should succeed");
+        assert_eq!(
+            DptPayload::from_view(view),
             DptPayload::XYYColorTransition(value)
         );
-        let canonical = DPTColorXYYTransition::new(value).unwrap();
+        let canonical = DPTColorXYYTransition::try_new(value)
+            .expect("DPTColorXYYTransition::try_new(value) should succeed");
         assert_eq!(canonical.as_bytes()[7], flags & 3);
         assert_eq!(
             DptType::XYYColorTransition
                 .parse(&value.to_string())
-                .unwrap(),
+                .expect("value should be present"),
             canonical.as_bytes()
         );
     }
@@ -44,15 +54,18 @@ fn xyy_transition_validity_rounding_and_bounds() {
         brightness: Some(255),
     };
     assert_eq!(
-        DPTColorXYYTransition::new(value).unwrap().as_bytes(),
+        DPTColorXYYTransition::try_new(value)
+            .expect("DPTColorXYYTransition::try_new(value) should succeed")
+            .as_bytes(),
         [0, 2, 128, 0, 255, 255, 255, 3]
     );
     assert_eq!(
         Telegram::group_write_value::<DPTColorXYYTransition>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [0, 2, 128, 0, 255, 255, 255, 3]
     );
@@ -74,7 +87,7 @@ fn xyy_transition_validity_rounding_and_bounds() {
             ..value
         },
     ] {
-        assert!(DPTColorXYYTransition::new(invalid).is_err());
+        assert!(DPTColorXYYTransition::try_new(invalid).is_err());
     }
     assert!(
         DptType::XYYColorTransition

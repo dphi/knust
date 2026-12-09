@@ -11,7 +11,7 @@ async fn main() -> Result<(), knust::KnxError> {
     println!("Starting KNX/IP gateway discovery...");
 
     // Create gateway scanner
-    let scanner = GatewayScanner::new().await?;
+    let scanner = GatewayScanner::try_new().await?;
 
     // Discover gateways with 10 second timeout
     let gateways = scanner.discover(Duration::from_secs(10)).await?;

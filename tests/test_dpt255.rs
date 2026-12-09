@@ -1,20 +1,21 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DPTGeographicalLocation, DptPayload, DptRegistry, DptType, DptValue, GeographicalLocation,
+    DPTGeographicalLocation, DptPayload, DptType, DptValue, GeographicalLocation,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn coordinates_validate_and_round_trip_wire_values() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "255.001".parse::<DptType>().ok(),
         Some(DptType::GeographicalLocation)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("geographical_location")
-            .unwrap(),
+        DptType::from_value_type("geographical_location")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "255.001"
     );
     for (longitude, latitude) in [(0.0, 0.0), (-180.0, -90.0), (180.0, 90.0), (13.405, 52.52)] {
@@ -22,31 +23,43 @@ fn coordinates_validate_and_round_trip_wire_values() {
             longitude,
             latitude,
         };
-        let typed = DPTGeographicalLocation::new(value).unwrap();
+        let typed = DPTGeographicalLocation::try_new(value)
+            .expect("DPTGeographicalLocation::try_new(value) should succeed");
         let mut raw = longitude.to_be_bytes().to_vec();
         raw.extend(latitude.to_be_bytes());
         assert_eq!(typed.as_bytes(), raw);
         assert_eq!(
-            DPTGeographicalLocation::decode(&raw).unwrap().value(),
+            DPTGeographicalLocation::decode(&raw)
+                .expect("DPTGeographicalLocation::decode(&raw) should succeed")
+                .value(),
             value
         );
-        let view = DptType::GeographicalLocation.decode_ref(&raw).unwrap();
+        let view = DptType::GeographicalLocation
+            .decode_ref(&raw)
+            .expect("DptType::GeographicalLocation.decode_ref(&raw) should succeed");
         assert_eq!(
-            DptPayload::from(view),
+            DptPayload::from_view(view),
             DptPayload::GeographicalLocation(value)
         );
         assert_eq!(
             DptType::GeographicalLocation
                 .parse(&value.to_string())
-                .unwrap(),
+                .expect("value should be present"),
             raw
         );
-        assert!(registry.decode("255.001", &raw).is_ok());
+        assert!(
+            "255.001"
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&raw)
+                .is_ok()
+        );
         let telegram = Telegram::group_write_value::<DPTGeographicalLocation>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value,
         )
-        .unwrap();
+        .expect("Telegram::group_write_value::<DPTGeographicalLo... should succeed");
         assert_eq!(telegram.payload, raw);
     }
     for value in [
@@ -67,7 +80,7 @@ fn coordinates_validate_and_round_trip_wire_values() {
             latitude: -91.0,
         },
     ] {
-        assert!(DPTGeographicalLocation::new(value).is_err());
+        assert!(DPTGeographicalLocation::try_new(value).is_err());
         let mut raw = value.longitude.to_be_bytes().to_vec();
         raw.extend(value.latitude.to_be_bytes());
         assert!(DptType::GeographicalLocation.decode_ref(&raw).is_err());

@@ -26,7 +26,9 @@ async fn main() -> Result<(), KnxError> {
         .and_then(|addr| addr.parse().ok())
         .unwrap_or_else(|| {
             println!("No KNX_GATEWAY configured in .env.test, using default 192.168.1.100");
-            "192.168.1.100".parse().unwrap()
+            "192.168.1.100"
+                .parse()
+                .expect("example gateway IP is valid")
         });
 
     let gateway_port = std::env::var("KNX_GATEWAY_PORT")
@@ -49,7 +51,7 @@ async fn main() -> Result<(), KnxError> {
     };
 
     println!("Creating Knx instance with TCP connection...");
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     println!("Attempting to connect to gateway...");
     match knx.connect().await {

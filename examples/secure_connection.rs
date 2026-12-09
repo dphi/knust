@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_component_level(Component::Security, LogLevel::Debug);
     logging_config.set_component_level(Component::Transport, LogLevel::Info);
     logging_config.set_component_level(Component::Application, LogLevel::Info);
-    logging_config.set_protocol_events(true);
+    logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
 
     // Example 1: Basic secure tunneling connection
     println!("\n📡 Example 1: Secure Tunneling Connection");
@@ -38,7 +38,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let secure_config = knust::ConnectionConfig {
         connection_type: ConnectionType::SecureTunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         individual_address: "1.1.240".parse()?,
         security: Some(security_config),
         timeout: std::time::Duration::from_secs(10),
@@ -54,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Auto-reconnect: Enabled");
 
     // Create Knx instance with secure configuration
-    let secure_knx = Knx::new(secure_config).await?;
+    let secure_knx = Knx::try_new(secure_config).await?;
 
     // Attempt secure connection
     println!("\n🔐 Attempting secure connection...");

@@ -15,7 +15,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Creating tunneling connection to {gateway_addr}...");
 
     // Create tunneling connection
-    let mut connection = Tunnel::new_udp(gateway_addr);
+    let mut connection = Tunnel::new_with_udp(gateway_addr);
 
     println!("Connection created successfully!");
     println!("Initial state: {:?}", connection.state());

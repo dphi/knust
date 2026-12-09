@@ -1,20 +1,19 @@
 #![cfg(feature = "dpt")]
-use knust::protocol::dpt::{
-    ConverterInfoFix, DPTConverterInfoFix, DptPayload, DptRegistry, DptType, DptValue,
-};
-use knust::protocol::{Telegram, address::RawGroupAddress};
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
+use knust::protocol::dpt::{ConverterInfoFix, DPTConverterInfoFix, DptPayload, DptType, DptValue};
 
 #[test]
 fn fixed_converter_info_validity_levels_and_feature_bits() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "248.600".parse::<DptType>().ok(),
         Some(DptType::ConverterInfoFix)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("converter_info_fix")
-            .unwrap(),
+        DptType::from_value_type("converter_info_fix")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "248.600"
     );
     for validity in 0..=u8::MAX {
@@ -29,32 +28,48 @@ fn fixed_converter_info_validity_levels_and_feature_bits() {
                 assert_eq!(value.emergency_min_level, None);
                 assert_eq!(value.emergency_max_level, Some(254));
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.expect("view should succeed")),
                     DptPayload::ConverterInfoFix(value)
                 );
-                assert_eq!(DPTConverterInfoFix::new(value).unwrap().as_bytes(), raw);
                 assert_eq!(
-                    DptType::ConverterInfoFix.parse(&value.to_string()).unwrap(),
+                    DPTConverterInfoFix::try_new(value)
+                        .expect("DPTConverterInfoFix::try_new(value) should succeed")
+                        .as_bytes(),
+                    raw
+                );
+                assert_eq!(
+                    DptType::ConverterInfoFix
+                        .parse(&value.to_string())
+                        .expect("test value should be available"),
                     raw
                 );
             }
         }
     }
     let raw = [1, 0, 255, 2, 0x81];
-    let value = DPTConverterInfoFix::decode(&raw).unwrap().value();
+    let value = DPTConverterInfoFix::decode(&raw)
+        .expect("DPTConverterInfoFix::decode(&raw) should succeed")
+        .value();
     assert!(value.integral_emergency_control_gear && value.relight_in_rest_mode_supported);
     assert_eq!(
         Telegram::group_write_value::<DPTConverterInfoFix>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         raw
     );
-    assert!(registry.decode("248.600", &raw).is_ok());
     assert!(
-        DPTConverterInfoFix::new(ConverterInfoFix {
+        "248.600"
+            .parse::<DptType>()
+            .expect("known DPT number")
+            .decode_ref(&raw)
+            .is_ok()
+    );
+    assert!(
+        DPTConverterInfoFix::try_new(ConverterInfoFix {
             emergency_min_level: Some(255),
             ..value
         })

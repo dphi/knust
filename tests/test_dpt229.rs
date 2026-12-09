@@ -1,20 +1,21 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    DPTMeteringValue, DptPayload, DptRegistry, DptType, DptValue, MeteringValue, MeteringValueUnit,
+    DPTMeteringValue, DptPayload, DptType, DptValue, MeteringValue, MeteringValueUnit,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn metering_values_validate_unit_codes_and_status_flags() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "229.001".parse::<DptType>().ok(),
         Some(DptType::MeteringValue)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("metering_value")
-            .unwrap(),
+        DptType::from_value_type("metering_value")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "229.001"
     );
     for code in 0..=u8::MAX {
@@ -26,20 +27,33 @@ fn metering_values_validate_unit_codes_and_status_flags() {
             assert_eq!(typed.is_ok(), valid);
             assert_eq!(view.is_ok(), valid);
             if valid {
-                let value = typed.unwrap().value();
+                let value = typed.expect("typed should succeed").value();
                 assert_eq!(value.counter_value, i32::MIN + 1);
                 assert_eq!(value.fault, flags & 2 != 0);
                 let canonical = [0x80, 0, 0, 1, code, flags & 31];
-                assert_eq!(DPTMeteringValue::new(value).unwrap().as_bytes(), canonical);
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DPTMeteringValue::try_new(value)
+                        .expect("DPTMeteringValue::try_new(value) should succeed")
+                        .as_bytes(),
+                    canonical
+                );
+                assert_eq!(
+                    DptPayload::from_view(view.expect("view should succeed")),
                     DptPayload::MeteringValue(value)
                 );
                 assert_eq!(
-                    DptType::MeteringValue.parse(&value.to_string()).unwrap(),
+                    DptType::MeteringValue
+                        .parse(&value.to_string())
+                        .expect("test value should be available"),
                     canonical
                 );
-                assert!(registry.decode("229.001", &raw).is_ok());
+                assert!(
+                    "229.001"
+                        .parse::<DptType>()
+                        .expect("known DPT number")
+                        .decode_ref(&raw)
+                        .is_ok()
+                );
             }
         }
     }
@@ -54,20 +68,23 @@ fn metering_values_validate_unit_codes_and_status_flags() {
         alarm_un_ack: false,
     };
     assert_eq!(
-        DPTMeteringValue::new(value).unwrap().as_bytes(),
+        DPTMeteringValue::try_new(value)
+            .expect("DPTMeteringValue::try_new(value) should succeed")
+            .as_bytes(),
         [0, 0, 0, 123, 0, 0]
     );
     assert_eq!(
         Telegram::group_write_value::<DPTMeteringValue>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [0, 0, 0, 123, 0, 0]
     );
     assert!(
-        DPTMeteringValue::new(MeteringValue {
+        DPTMeteringValue::try_new(MeteringValue {
             exponent: 7,
             ..value
         })

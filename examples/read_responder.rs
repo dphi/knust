@@ -14,7 +14,7 @@
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use knust::application::callbacks::{TelegramCallbackFn, TelegramFilter};
+use knust::client::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::DPTTemperature;
 use knust::protocol::telegram::{Telegram, TelegramType};
@@ -33,7 +33,7 @@ impl TelegramCallbackFn for Responder {
     async fn call(&self, telegram: &Telegram) {
         // Only react to an actual read request — a write or another
         // device's response for the same address must not trigger one of
-        // our own. (`include_outgoing: false` below already keeps this from
+        // our own. (`OutgoingTelegrams::Exclude` below already keeps this from
         // seeing our own response; this check is the second, independent
         // guard against ever answering the wrong thing.)
         if telegram.telegram_type != TelegramType::GroupValueRead {
@@ -64,7 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         individual_address: "1.1.240".parse()?,
         ..Default::default()
     };
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
     knx.connect().await?;
     knx.start().await?;
 
@@ -80,7 +80,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             current: current.clone(),
         },
         TelegramFilter::GroupAddresses(vec![address]),
-        false, // never react to our own outgoing telegrams
+        OutgoingTelegrams::Exclude,
     )
     .await;
 

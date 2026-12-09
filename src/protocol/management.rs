@@ -1,7 +1,7 @@
 //! Management APCI helpers for KNX device-addressed communication.
 //!
 //! The management services are carried over the connection-oriented transport
-//! layer (`T_Data_Connected`, see [`crate::protocol::tpci`]). They are used by
+//! layer (`T_Data_Connected`, see [`crate::protocol::tpci_frame`]). They are used by
 //! the bus probe to interrogate a device: the probe sends an
 //! [`DeviceDescriptorRead`] and waits for the device to answer with a
 //! [`DeviceDescriptorResponse`].
@@ -18,9 +18,11 @@
 //! `A_DeviceDescriptor_Response` has the APCI code `0x0340`. The low six data
 //! bits of the second byte carry the descriptor type.
 
-use crate::error::{ProtocolError, Result};
+use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
+use crate::protocol::IndividualAddress;
+use std::fmt::{Debug, Formatter};
 
 /// KNX free-access key used when a device has no configured access key.
 pub const FREE_ACCESS_KEY: u32 = 0xFFFF_FFFF;
@@ -110,10 +112,12 @@ const APCI_INDIVIDUAL_ADDRESS_SERIAL_RESPONSE: [u8; 2] = [0x03, 0xDD];
 /// `A_IndividualAddressSerial_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialRead {
+    /// Six-byte serial number identifying the device.
     pub serial: [u8; 6],
 }
 
 impl IndividualAddressSerialRead {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         [APCI_INDIVIDUAL_ADDRESS_SERIAL_READ.as_slice(), &self.serial].concat()
@@ -123,11 +127,14 @@ impl IndividualAddressSerialRead {
 /// `A_IndividualAddressSerial_Response` response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialResponse {
+    /// Six-byte serial number echoed by the device.
     pub serial: [u8; 6],
-    pub address: crate::protocol::IndividualAddress,
+    /// Individual address reported for the serial number.
+    pub address: IndividualAddress,
 }
 
 impl IndividualAddressSerialResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         [
@@ -139,10 +146,12 @@ impl IndividualAddressSerialResponse {
         .concat()
     }
 
+    /// Decode an individual-address serial response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 12 bytes
+    /// long or its service code is not `0x03DD`.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() != 12 || apci_bytes[..2] != APCI_INDIVIDUAL_ADDRESS_SERIAL_RESPONSE {
             return Err(ProtocolError::InvalidFrame {
@@ -162,7 +171,7 @@ impl IndividualAddressSerialResponse {
                 apci_bytes[6],
                 apci_bytes[7],
             ],
-            address: crate::protocol::IndividualAddress::from_raw(u16::from_be_bytes([
+            address: IndividualAddress::from_raw(u16::from_be_bytes([
                 apci_bytes[8],
                 apci_bytes[9],
             ])),
@@ -175,11 +184,14 @@ const APCI_INDIVIDUAL_ADDRESS_SERIAL_WRITE: [u8; 2] = [0x03, 0xDE];
 /// `A_IndividualAddressSerial_Write` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IndividualAddressSerialWrite {
+    /// Six-byte serial number identifying the target device.
     pub serial: [u8; 6],
-    pub address: crate::protocol::IndividualAddress,
+    /// Individual address to assign to the device.
+    pub address: IndividualAddress,
 }
 
 impl IndividualAddressSerialWrite {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         let mut apdu = APCI_INDIVIDUAL_ADDRESS_SERIAL_WRITE.to_vec();
@@ -190,67 +202,97 @@ impl IndividualAddressSerialWrite {
     }
 }
 
-/// Function-specific state response; None is the KNX negative response without a return code.
+/// Function-property command carrying function-specific parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyCommand {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function-specific command parameters.
     pub data: Vec<u8>,
 }
 
 /// Function-property state read request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyStateRead {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function-specific state-read parameters.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtCommand {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Function-specific command parameters.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property state read request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtStateRead {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Function-specific state-read parameters.
     pub data: Vec<u8>,
 }
 
 /// Function-specific state response; None is the KNX negative response without a return code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyStateResponse {
+    /// Index of the addressed interface object.
     pub object_index: u8,
+    /// Function property identifier.
     pub property_id: u8,
+    /// Function return code, or `None` for a negative response with no code.
     pub return_code: Option<u8>,
+    /// Function-specific response data; must be empty when `return_code` is `None`.
     pub data: Vec<u8>,
 }
 
 /// Extended function-property response. Return codes stay raw because functions may define codes outside the generic enum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionPropertyExtStateResponse {
+    /// Type of the addressed interface object.
     pub interface_object_type: u16,
+    /// Object instance, encoded in twelve bits (`0..=4095`).
     pub object_instance: u16,
+    /// Property identifier, encoded in twelve bits (`0..=4095`).
     pub property_id: u16,
+    /// Raw function-specific return code.
     pub return_code: u8,
+    /// Function-specific response data.
     pub data: Vec<u8>,
 }
 
 /// One of the standard or extended function-property APDU services.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FunctionPropertyService {
+    /// Standard function-property command.
     Command(FunctionPropertyCommand),
+    /// Standard function-property state read.
     StateRead(FunctionPropertyStateRead),
+    /// Standard function-property state response.
     StateResponse(FunctionPropertyStateResponse),
+    /// Extended function-property command.
     ExtCommand(FunctionPropertyExtCommand),
+    /// Extended function-property state read.
     ExtStateRead(FunctionPropertyExtStateRead),
+    /// Extended function-property state response.
     ExtStateResponse(FunctionPropertyExtStateResponse),
 }
 
@@ -259,7 +301,8 @@ impl FunctionPropertyService {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is unknown
+    /// or the selected function-property header is truncated.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         match apci_bytes.get(..2) {
             Some(code) if code == APCI_FUNCTION_PROPERTY_COMMAND => {
@@ -294,120 +337,173 @@ impl FunctionPropertyService {
 /// and access bits remain available to callers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyDescriptionResponse {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Property identifier within the object.
     pub property_id: u8,
+    /// Index of the property within the object’s property list.
     pub property_index: u8,
+    /// Raw property data type and writable flag octet.
     pub type_: u8,
+    /// Maximum element count; only the low twelve bits are encoded.
     pub max_count: u16,
+    /// Raw access octet containing read and write access levels.
     pub access: u8,
 }
 
 /// `A_PropertyDescription_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyDescriptionRead {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Property identifier, or zero to address a property by its index.
     pub property_id: u8,
+    /// Index of the property within the object’s property list.
     pub property_index: u8,
 }
 
 /// `A_PropertyValue_Read` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PropertyValueRead {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
 }
 
 /// `A_PropertyValue_Response` response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyValueResponse {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
+    /// Encoded property element data.
     pub data: Vec<u8>,
 }
 
 /// `A_PropertyValue_Write` request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyValueWrite {
+    /// Index of the interface object on the device.
     pub object_index: u8,
+    /// Identifier of the property within the object.
     pub property_id: u8,
+    /// Number of elements, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// First element index, encoded in twelve bits (`0..=4095`).
     pub start_index: u16,
+    /// Encoded property element data.
     pub data: Vec<u8>,
 }
 
 /// `A_Authorize_Request` carrying a device access key.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AuthorizeRequest {
+    /// Device access key; use [`FREE_ACCESS_KEY`] for free access.
     pub key: u32,
+}
+
+impl Debug for AuthorizeRequest {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthorizeRequest")
+            .field("key", &"[REDACTED]")
+            .finish()
+    }
 }
 
 /// `A_Authorize_Response` reporting the granted access level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthorizeResponse {
+    /// Access level returned by the device; lower values grant greater access.
     pub level: u8,
 }
 
 /// `A_Restart_Master_Reset` request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RestartMasterReset {
+    /// Erase operation code for the master reset.
     pub erase_code: u8,
+    /// Channel targeted by the reset operation.
     pub channel_number: u8,
 }
 
 /// `A_Restart_Response` confirming a Master Reset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RestartMasterResetResponse {
+    /// Device-reported result code; zero indicates success.
     pub error_code: u8,
+    /// Processing time reported by the device.
     pub process_time: u16,
 }
 
 /// `A_Memory_Read` request for the 64 KiB memory address space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryRead {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Requested byte count, encoded in six bits (`0..=63`).
     pub count: u8,
 }
 
 /// `A_Memory_Response` from the 64 KiB memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryResponse {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Reported byte count, encoded in six bits (`0..=63`).
     pub count: u8,
+    /// Returned bytes; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_Memory_Write` request for the 64 KiB memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryWrite {
+    /// First address in the standard 16-bit memory space.
     pub address: u16,
+    /// Byte count, encoded in six bits (`0..=63`).
     pub count: u8,
+    /// Bytes to write; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_UserMemory_Read` request for the 1 MiB user-memory address space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UserMemoryRead {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Requested byte count, encoded in four bits (`0..=15`).
     pub count: u8,
 }
 
 /// `A_UserMemory_Response` from the 1 MiB user-memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserMemoryResponse {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Reported byte count, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// Returned bytes; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
 /// `A_UserMemory_Write` request for the 1 MiB user-memory address space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserMemoryWrite {
+    /// First address in the 20-bit user-memory space.
     pub address: u32,
+    /// Byte count, encoded in four bits (`0..=15`).
     pub count: u8,
+    /// Bytes to write; the codec does not check their length against `count`.
     pub data: Vec<u8>,
 }
 
@@ -634,6 +730,7 @@ fn decode_user_memory(apdu: &[u8], service: u8, read: bool) -> Result<(u32, u8, 
 }
 
 impl AuthorizeRequest {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut apdu = vec![0x03, 0xD1, 0];
@@ -641,10 +738,12 @@ impl AuthorizeRequest {
         apdu
     }
 
+    /// Decode an authorization request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 7 bytes
+    /// long or its service code is not `0x03D1`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 7 || apdu[..2] != [0x03, 0xD1] {
             return Err(ProtocolError::InvalidFrame {
@@ -659,15 +758,18 @@ impl AuthorizeRequest {
 }
 
 impl AuthorizeResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![0x03, 0xD2, self.level]
     }
 
+    /// Decode an authorization response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 3 bytes
+    /// long or its service code is not `0x03D2`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 3 || apdu[..2] != [0x03, 0xD2] {
             return Err(ProtocolError::InvalidFrame {
@@ -680,15 +782,18 @@ impl AuthorizeResponse {
 }
 
 impl RestartMasterReset {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![0x03, 0x81, self.erase_code, self.channel_number]
     }
 
+    /// Decode a master-reset request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 4 bytes
+    /// long or its service code is not `0x0381`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 4 || apdu[..2] != [0x03, 0x81] {
             return Err(ProtocolError::InvalidFrame {
@@ -704,6 +809,7 @@ impl RestartMasterReset {
 }
 
 impl RestartMasterResetResponse {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(self) -> Vec<u8> {
         vec![
@@ -715,10 +821,12 @@ impl RestartMasterResetResponse {
         ]
     }
 
+    /// Decode a master-reset response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the APDU is not 5 bytes
+    /// long or its service code is not `0x03A1`.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
         if apdu.len() != 5 || apdu[..2] != [0x03, 0xA1] {
             return Err(ProtocolError::InvalidFrame {
@@ -734,39 +842,46 @@ impl RestartMasterResetResponse {
 }
 
 impl MemoryRead {
+    /// Encode this memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_READ, self.address, self.count, &[])
     }
 
+    /// Decode this memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is not exactly 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, _) = decode_memory(apdu, APCI_MEMORY_READ, true)?;
+        let (address, count, _) = decode_memory(apdu, APCI_MEMORY_READ, /* read */ true)?;
         Ok(Self { address, count })
     }
 }
 
 impl MemoryResponse {
+    /// Encode this memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_RESPONSE, self.address, self.count, &self.data)
     }
 
+    /// Decode this memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_RESPONSE, false)?;
+        let (address, count, data) =
+            decode_memory(apdu, APCI_MEMORY_RESPONSE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -776,20 +891,23 @@ impl MemoryResponse {
 }
 
 impl MemoryWrite {
+    /// Encode this memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 63.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_memory(APCI_MEMORY_WRITE, self.address, self.count, &self.data)
     }
 
+    /// Decode this memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_WRITE, false)?;
+        let (address, count, data) = decode_memory(apdu, APCI_MEMORY_WRITE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -799,29 +917,35 @@ impl MemoryWrite {
 }
 
 impl UserMemoryRead {
+    /// Encode this user-memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits or the count exceeds 15.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_user_memory(APCI_USER_MEMORY_READ, self.address, self.count, &[])
     }
 
+    /// Decode this user-memory read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is not exactly 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, _) = decode_user_memory(apdu, APCI_USER_MEMORY_READ, true)?;
+        let (address, count, _) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_READ, /* read */ true)?;
         Ok(Self { address, count })
     }
 }
 
 impl UserMemoryResponse {
+    /// Encode a user-memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits
+    /// or the count exceeds 15.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_user_memory(
             APCI_USER_MEMORY_RESPONSE,
@@ -831,12 +955,15 @@ impl UserMemoryResponse {
         )
     }
 
+    /// Decode a user-memory response.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than five bytes.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_RESPONSE, false)?;
+        let (address, count, data) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_RESPONSE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -846,20 +973,24 @@ impl UserMemoryResponse {
 }
 
 impl UserMemoryWrite {
+    /// Encode this user-memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the address exceeds 20 bits or the count exceeds 15.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_user_memory(APCI_USER_MEMORY_WRITE, self.address, self.count, &self.data)
     }
 
+    /// Decode this user-memory write request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 5 bytes long.
     pub fn decode(apdu: &[u8]) -> Result<Self> {
-        let (address, count, data) = decode_user_memory(apdu, APCI_USER_MEMORY_WRITE, false)?;
+        let (address, count, data) =
+            decode_user_memory(apdu, APCI_USER_MEMORY_WRITE, /* read */ false)?;
         Ok(Self {
             address,
             count,
@@ -924,7 +1055,8 @@ impl PropertyValueRead {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_READ,
@@ -940,7 +1072,8 @@ impl PropertyValueRead {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong,
+    /// the header is incomplete, or trailing data is present.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_READ)?;
@@ -964,7 +1097,8 @@ impl PropertyValueResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_RESPONSE,
@@ -980,7 +1114,8 @@ impl PropertyValueResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong or
+    /// the six-byte header is incomplete.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_RESPONSE)?;
@@ -999,7 +1134,8 @@ impl PropertyValueWrite {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the count exceeds 15 or the
+    /// start index exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         encode_property_value(
             APCI_PROPERTY_VALUE_WRITE,
@@ -1015,7 +1151,8 @@ impl PropertyValueWrite {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong or
+    /// the six-byte header is incomplete.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         let (object_index, property_id, count, start_index, data) =
             decode_property_value(apci_bytes, APCI_PROPERTY_VALUE_WRITE)?;
@@ -1030,6 +1167,7 @@ impl PropertyValueWrite {
 }
 
 impl FunctionPropertyCommand {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut result = APCI_FUNCTION_PROPERTY_COMMAND.to_vec();
@@ -1038,10 +1176,12 @@ impl FunctionPropertyCommand {
         result
     }
 
+    /// Decode a function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_COMMAND {
             return Err(ProtocolError::InvalidFrame {
@@ -1061,6 +1201,7 @@ impl FunctionPropertyCommand {
 }
 
 impl FunctionPropertyStateRead {
+    /// Encode this management message as an APDU.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut result = APCI_FUNCTION_PROPERTY_STATE_READ.to_vec();
@@ -1069,10 +1210,12 @@ impl FunctionPropertyStateRead {
         result
     }
 
+    /// Decode a function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 4 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_STATE_READ {
             return Err(ProtocolError::InvalidFrame {
@@ -1092,10 +1235,12 @@ impl FunctionPropertyStateRead {
 }
 
 impl FunctionPropertyExtCommand {
+    /// Encode an extended function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1108,10 +1253,12 @@ impl FunctionPropertyExtCommand {
         Ok(result)
     }
 
+    /// Decode an extended function-property command.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 7 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 7 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_COMMAND {
             return Err(ProtocolError::InvalidFrame {
@@ -1134,10 +1281,12 @@ impl FunctionPropertyExtCommand {
 }
 
 impl FunctionPropertyExtStateRead {
+    /// Encode an extended function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1150,10 +1299,12 @@ impl FunctionPropertyExtStateRead {
         Ok(result)
     }
 
+    /// Decode an extended function-property state-read request.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than 7 bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 7 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_STATE_READ {
             return Err(ProtocolError::InvalidFrame {
@@ -1180,7 +1331,8 @@ impl FunctionPropertyStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if data is present without a
+    /// return code.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let Some(return_code) = self.return_code else {
             if !self.data.is_empty() {
@@ -1211,7 +1363,8 @@ impl FunctionPropertyStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than four bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 4 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_STATE_RESPONSE {
             return Err(ProtocolError::InvalidFrame {
@@ -1241,7 +1394,8 @@ impl FunctionPropertyExtStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the object instance or
+    /// property ID exceeds 4095.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = encode_function_property_ext_header(
             self.interface_object_type,
@@ -1259,7 +1413,8 @@ impl FunctionPropertyExtStateResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if the input is malformed or cannot be represented on the wire.
+    /// Returns [`ProtocolError::InvalidFrame`] if the service code is wrong
+    /// or the APDU is shorter than eight bytes.
     pub fn decode(apci_bytes: &[u8]) -> Result<Self> {
         if apci_bytes.len() < 8 || apci_bytes[..2] != APCI_FUNCTION_PROPERTY_EXT_STATE_RESPONSE {
             return Err(ProtocolError::InvalidFrame {
@@ -1319,510 +1474,197 @@ impl PropertyDescriptionRead {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{
-        AuthorizeRequest, AuthorizeResponse, DeviceDescriptorRead, DeviceDescriptorResponse,
-        FunctionPropertyCommand, FunctionPropertyExtCommand, FunctionPropertyExtStateRead,
-        FunctionPropertyExtStateResponse, FunctionPropertyService, FunctionPropertyStateRead,
-        FunctionPropertyStateResponse, IndividualAddressSerialRead,
-        IndividualAddressSerialResponse, IndividualAddressSerialWrite, MemoryRead, MemoryResponse,
-        MemoryWrite, PropertyDescriptionRead, PropertyDescriptionResponse, PropertyValueRead,
-        PropertyValueResponse, PropertyValueWrite, RestartMasterReset, RestartMasterResetResponse,
-        UserMemoryRead, UserMemoryResponse, UserMemoryWrite,
-    };
+impl TryFrom<&[u8]> for IndividualAddressSerialResponse {
+    type Error = KnxError;
 
-    #[test]
-    fn function_property_service_dispatches_all_six_apci_codes() {
-        for (apdu, expected) in [
-            (&[0x02, 0xC7, 1, 2][..], 0),
-            (&[0x02, 0xC8, 1, 2][..], 1),
-            (&[0x02, 0xC9, 1, 2][..], 2),
-            (&[0x01, 0xD4, 0, 1, 0, 0, 2][..], 3),
-            (&[0x01, 0xD5, 0, 1, 0, 0, 2][..], 4),
-            (&[0x01, 0xD6, 0, 1, 0, 0, 2, 0x42][..], 5),
-        ] {
-            let service = FunctionPropertyService::decode(apdu).unwrap();
-            let actual = match service {
-                FunctionPropertyService::Command(_) => 0,
-                FunctionPropertyService::StateRead(_) => 1,
-                FunctionPropertyService::StateResponse(_) => 2,
-                FunctionPropertyService::ExtCommand(_) => 3,
-                FunctionPropertyService::ExtStateRead(_) => 4,
-                FunctionPropertyService::ExtStateResponse(_) => 5,
-            };
-            assert_eq!(actual, expected);
-        }
-        assert!(FunctionPropertyService::decode(&[]).is_err());
-        assert!(FunctionPropertyService::decode(&[0x01, 0xD7]).is_err());
-    }
-
-    #[test]
-    fn function_property_request_codecs_round_trip_standard_and_extended_services() {
-        let command = FunctionPropertyCommand {
-            object_index: 2,
-            property_id: 7,
-            data: vec![0xAA],
-        };
-        assert_eq!(command.encode(), [0x02, 0xC7, 2, 7, 0xAA]);
-        assert_eq!(
-            FunctionPropertyCommand::decode(&command.encode()).unwrap(),
-            command
-        );
-
-        let read = FunctionPropertyStateRead {
-            object_index: 2,
-            property_id: 7,
-            data: vec![0xBB],
-        };
-        assert_eq!(read.encode(), [0x02, 0xC8, 2, 7, 0xBB]);
-        assert_eq!(
-            FunctionPropertyStateRead::decode(&read.encode()).unwrap(),
-            read
-        );
-
-        let command = FunctionPropertyExtCommand {
-            interface_object_type: 0x1234,
-            object_instance: 0xABC,
-            property_id: 0xDEF,
-            data: vec![0x55],
-        };
-        assert_eq!(
-            command.encode().unwrap(),
-            [0x01, 0xD4, 0x12, 0x34, 0xAB, 0xCD, 0xEF, 0x55]
-        );
-        assert_eq!(
-            FunctionPropertyExtCommand::decode(&command.encode().unwrap()).unwrap(),
-            command
-        );
-
-        let read = FunctionPropertyExtStateRead {
-            interface_object_type: 0x1234,
-            object_instance: 0xABC,
-            property_id: 0xDEF,
-            data: vec![0x66],
-        };
-        assert_eq!(
-            read.encode().unwrap(),
-            [0x01, 0xD5, 0x12, 0x34, 0xAB, 0xCD, 0xEF, 0x66]
-        );
-        assert_eq!(
-            FunctionPropertyExtStateRead::decode(&read.encode().unwrap()).unwrap(),
-            read
-        );
-
-        assert!(FunctionPropertyCommand::decode(&[0x02, 0xC7, 1]).is_err());
-        assert!(FunctionPropertyStateRead::decode(&[0x02, 0xC7, 1, 2]).is_err());
-        assert!(FunctionPropertyExtCommand::decode(&[0x01, 0xD4, 1, 2, 3, 4]).is_err());
-        assert!(FunctionPropertyExtStateRead::decode(&[0x01, 0xD4, 1, 2, 3, 4, 5]).is_err());
-    }
-
-    #[test]
-    fn function_property_state_response_distinguishes_missing_and_zero_return_codes() {
-        let negative = FunctionPropertyStateResponse {
-            object_index: 2,
-            property_id: 7,
-            return_code: None,
-            data: vec![],
-        };
-        assert_eq!(negative.encode().unwrap(), [0x02, 0xC9, 2, 7]);
-        assert_eq!(
-            FunctionPropertyStateResponse::decode(&negative.encode().unwrap()).unwrap(),
-            negative
-        );
-
-        let success = FunctionPropertyStateResponse {
-            return_code: Some(0),
-            data: vec![0xAA],
-            ..negative
-        };
-        assert_eq!(success.encode().unwrap(), [0x02, 0xC9, 2, 7, 0, 0xAA]);
-        assert_eq!(
-            FunctionPropertyStateResponse::decode(&success.encode().unwrap()).unwrap(),
-            success
-        );
-        assert!(
-            FunctionPropertyStateResponse {
-                return_code: None,
-                data: vec![1],
-                ..success.clone()
-            }
-            .encode()
-            .is_err()
-        );
-        assert!(FunctionPropertyStateResponse::decode(&[0x02, 0xC9, 1]).is_err());
-        assert!(FunctionPropertyStateResponse::decode(&[0x02, 0xC8, 1, 2]).is_err());
-    }
-
-    #[test]
-    fn function_property_ext_response_preserves_unknown_codes_and_checks_header() {
-        let response = FunctionPropertyExtStateResponse {
-            interface_object_type: 0x1234,
-            object_instance: 0xABC,
-            property_id: 0xDEF,
-            return_code: 0x42,
-            data: vec![0x10, 0x20],
-        };
-        let encoded = response.encode().unwrap();
-        assert_eq!(
-            encoded,
-            [0x01, 0xD6, 0x12, 0x34, 0xAB, 0xCD, 0xEF, 0x42, 0x10, 0x20]
-        );
-        assert_eq!(
-            FunctionPropertyExtStateResponse::decode(&encoded).unwrap(),
-            response
-        );
-        assert!(FunctionPropertyExtStateResponse::decode(&[0x01, 0xD6, 0, 1, 2, 3, 4]).is_err());
-        assert!(
-            FunctionPropertyExtStateResponse {
-                object_instance: 0x1000,
-                ..response
-            }
-            .encode()
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn device_descriptor_read_encodes_to_apci_0x0300() {
-        assert_eq!(
-            DeviceDescriptorRead { descriptor: 0 }.encode(),
-            vec![0x03, 0x00]
-        );
-        assert_eq!(
-            DeviceDescriptorRead { descriptor: 0x3F }.encode(),
-            vec![0x03, 0x3F]
-        );
-    }
-
-    #[test]
-    fn device_descriptor_read_masks_descriptor_to_six_bits() {
-        assert_eq!(
-            DeviceDescriptorRead { descriptor: 0xFF }.encode(),
-            vec![0x03, 0x3F]
-        );
-    }
-
-    #[test]
-    fn device_descriptor_response_round_trip() {
-        let response = DeviceDescriptorResponse {
-            descriptor: 0,
-            data: vec![0x07, 0xB0],
-        };
-        let encoded = response.encode();
-        assert_eq!(encoded, vec![0x03, 0x40, 0x07, 0xB0]);
-        assert_eq!(
-            DeviceDescriptorResponse::decode(&encoded).unwrap(),
-            response
-        );
-    }
-
-    #[test]
-    fn device_descriptor_response_decodes_known_bytes() {
-        let decoded = DeviceDescriptorResponse::decode(&[0x03, 0x40, 0x07, 0xB0]).unwrap();
-        assert_eq!(decoded.descriptor, 0);
-        assert_eq!(decoded.data, vec![0x07, 0xB0]);
-    }
-
-    #[test]
-    fn device_descriptor_response_preserves_descriptor_bits() {
-        let decoded = DeviceDescriptorResponse::decode(&[0x03, 0x42]).unwrap();
-        assert_eq!(decoded.descriptor, 0x02);
-        assert_eq!(decoded.data, [] as [u8; 0]);
-    }
-
-    #[test]
-    fn device_descriptor_response_rejects_non_0x0340_pattern() {
-        assert!(DeviceDescriptorResponse::decode(&[0x03, 0x00]).is_err());
-        assert!(DeviceDescriptorResponse::decode(&[0x00, 0x40]).is_err());
-    }
-
-    #[test]
-    fn device_descriptor_response_rejects_short_input() {
-        assert!(DeviceDescriptorResponse::decode(&[]).is_err());
-        assert!(DeviceDescriptorResponse::decode(&[0x03]).is_err());
-    }
-
-    #[test]
-    fn property_description_response_round_trip_and_accessors() {
-        let response = PropertyDescriptionResponse {
-            object_index: 1,
-            property_id: 2,
-            property_index: 3,
-            type_: 0xB5,
-            max_count: 0x123,
-            access: 0xA7,
-        };
-        let encoded = response.encode();
-        assert_eq!(encoded, [0x03, 0xD9, 1, 2, 3, 0xB5, 0x01, 0x23, 0xA7]);
-        assert_eq!(
-            PropertyDescriptionResponse::decode(&encoded).unwrap(),
-            response
-        );
-        assert!(response.writable());
-        assert_eq!(response.pdt(), 0x35);
-        assert_eq!(response.read_level(), 0x0A);
-        assert_eq!(response.write_level(), 0x07);
-    }
-
-    #[test]
-    fn property_description_response_masks_count_and_preserves_unknown_pdt() {
-        let encoded = [0x03, 0xD9, 0, 1, 2, 0xFF, 0xF1, 0x23, 0x4D];
-        let decoded = PropertyDescriptionResponse::decode(&encoded).unwrap();
-        assert_eq!(decoded.max_count, 0x0123);
-        assert_eq!(decoded.pdt(), 0x3F);
-        assert_eq!(decoded.type_, 0xFF);
-        assert_eq!(
-            decoded.encode(),
-            [0x03, 0xD9, 0, 1, 2, 0xFF, 0x01, 0x23, 0x4D]
-        );
-    }
-
-    #[test]
-    fn property_description_response_rejects_wrong_service_and_length() {
-        assert!(PropertyDescriptionResponse::decode(&[0x03, 0xD8, 0, 1, 2, 3, 0, 1, 0]).is_err());
-        assert!(PropertyDescriptionResponse::decode(&[0x03, 0xD9]).is_err());
-        assert!(
-            PropertyDescriptionResponse::decode(&[0x03, 0xD9, 0, 1, 2, 3, 0, 1, 0, 0]).is_err()
-        );
-    }
-
-    #[test]
-    fn property_description_read_round_trip_and_validation() {
-        let read = PropertyDescriptionRead {
-            object_index: 1,
-            property_id: 2,
-            property_index: 3,
-        };
-        let encoded = read.encode();
-        assert_eq!(encoded, [0x03, 0xD8, 1, 2, 3]);
-        assert_eq!(PropertyDescriptionRead::decode(&encoded).unwrap(), read);
-        assert!(PropertyDescriptionRead::decode(&[0x03, 0xD9, 1, 2, 3]).is_err());
-        assert!(PropertyDescriptionRead::decode(&[0x03, 0xD8, 1, 2]).is_err());
-        assert!(PropertyDescriptionRead::decode(&[0x03, 0xD8, 1, 2, 3, 4]).is_err());
-    }
-
-    #[test]
-    fn property_value_read_encodes_count_and_full_12_bit_index() {
-        let read = PropertyValueRead {
-            object_index: 1,
-            property_id: 2,
-            count: 15,
-            start_index: 0x0FFF,
-        };
-        let encoded = read.encode().unwrap();
-        assert_eq!(encoded, [0x03, 0xD5, 1, 2, 0xFF, 0xFF]);
-        assert_eq!(PropertyValueRead::decode(&encoded).unwrap(), read);
-        assert!(PropertyValueRead::decode(&[0x03, 0xD5, 1, 2, 0xFF, 0xFF, 0]).is_err());
-    }
-
-    #[test]
-    fn property_value_response_and_write_round_trip() {
-        let response = PropertyValueResponse {
-            object_index: 1,
-            property_id: 2,
-            count: 2,
-            start_index: 0x123,
-            data: vec![0xAA, 0xBB],
-        };
-        let encoded_response = response.encode().unwrap();
-        assert_eq!(encoded_response, [0x03, 0xD6, 1, 2, 0x21, 0x23, 0xAA, 0xBB]);
-        assert_eq!(
-            PropertyValueResponse::decode(&encoded_response).unwrap(),
-            response
-        );
-
-        let write = PropertyValueWrite {
-            object_index: 3,
-            property_id: 4,
-            count: 1,
-            start_index: 0xABC,
-            data: vec![0x55],
-        };
-        let encoded_write = write.encode().unwrap();
-        assert_eq!(encoded_write, [0x03, 0xD7, 3, 4, 0x1A, 0xBC, 0x55]);
-        assert_eq!(PropertyValueWrite::decode(&encoded_write).unwrap(), write);
-    }
-
-    #[test]
-    fn authorize_apci_codecs_match_wire_vectors_without_debugging_the_key() {
-        let request = AuthorizeRequest { key: 0x1234_5678 };
-        let encoded = request.encode();
-        assert_eq!(encoded, [0x03, 0xD1, 0, 0x12, 0x34, 0x56, 0x78]);
-        assert_eq!(AuthorizeRequest::decode(&encoded).unwrap().key, request.key);
-
-        let response = AuthorizeResponse { level: 2 };
-        assert_eq!(response.encode(), [0x03, 0xD2, 2]);
-        assert_eq!(
-            AuthorizeResponse::decode(&response.encode()).unwrap(),
-            response
-        );
-        assert!(AuthorizeRequest::decode(&[0x03, 0xD1]).is_err());
-        assert!(AuthorizeResponse::decode(&[0x03, 0xD1, 2]).is_err());
-    }
-
-    #[test]
-    fn master_reset_apci_codecs_match_wire_vectors() {
-        let request = RestartMasterReset {
-            erase_code: 1,
-            channel_number: 7,
-        };
-        assert_eq!(request.encode(), [0x03, 0x81, 1, 7]);
-        assert_eq!(
-            RestartMasterReset::decode(&[0x03, 0x81, 1, 7]).unwrap(),
-            request
-        );
-
-        let response = RestartMasterResetResponse {
-            error_code: 0,
-            process_time: 0x1234,
-        };
-        assert_eq!(response.encode(), [0x03, 0xA1, 0, 0x12, 0x34]);
-        assert_eq!(
-            RestartMasterResetResponse::decode(&response.encode()).unwrap(),
-            response
-        );
-        assert!(RestartMasterReset::decode(&[0x03, 0x80]).is_err());
-        assert!(RestartMasterResetResponse::decode(&[0x03, 0xA1]).is_err());
-    }
-
-    #[test]
-    fn memory_and_user_memory_apci_codecs_match_wire_vectors() {
-        let read = MemoryRead {
-            address: 0x1234,
-            count: 3,
-        };
-        assert_eq!(read.encode().unwrap(), [0x02, 0x03, 0x12, 0x34]);
-        assert_eq!(MemoryRead::decode(&[0x02, 0x03, 0x12, 0x34]).unwrap(), read);
-        let response = MemoryResponse {
-            address: 0x1234,
-            count: 2,
-            data: vec![0xAA, 0xBB],
-        };
-        let encoded = response.encode().unwrap();
-        assert_eq!(encoded, [0x02, 0x42, 0x12, 0x34, 0xAA, 0xBB]);
-        assert_eq!(MemoryResponse::decode(&encoded).unwrap(), response);
-        let write = MemoryWrite {
-            address: 0x1234,
-            count: 2,
-            data: vec![0xAA, 0xBB],
-        };
-        let encoded = write.encode().unwrap();
-        assert_eq!(encoded, [0x02, 0x82, 0x12, 0x34, 0xAA, 0xBB]);
-        assert_eq!(MemoryWrite::decode(&encoded).unwrap(), write);
-
-        let user_read = UserMemoryRead {
-            address: 0xABCDE,
-            count: 3,
-        };
-        let encoded = user_read.encode().unwrap();
-        assert_eq!(encoded, [0x02, 0xC0, 0xA3, 0xBC, 0xDE]);
-        assert_eq!(UserMemoryRead::decode(&encoded).unwrap(), user_read);
-        let user_response = UserMemoryResponse {
-            address: 0xABCDE,
-            count: 2,
-            data: vec![0xAA, 0xBB],
-        };
-        let encoded = user_response.encode().unwrap();
-        assert_eq!(encoded, [0x02, 0xC1, 0xA2, 0xBC, 0xDE, 0xAA, 0xBB]);
-        assert_eq!(UserMemoryResponse::decode(&encoded).unwrap(), user_response);
-        let user_write = UserMemoryWrite {
-            address: 0xABCDE,
-            count: 2,
-            data: vec![0xAA, 0xBB],
-        };
-        let encoded = user_write.encode().unwrap();
-        assert_eq!(encoded, [0x02, 0xC2, 0xA2, 0xBC, 0xDE, 0xAA, 0xBB]);
-        assert_eq!(UserMemoryWrite::decode(&encoded).unwrap(), user_write);
-    }
-
-    #[test]
-    fn memory_codecs_reject_invalid_services_lengths_and_fields() {
-        assert!(MemoryRead::decode(&[0x02, 0x03, 0x12]).is_err());
-        assert!(MemoryRead::decode(&[0x02, 0x43, 0x12, 0x34]).is_err());
-        assert!(MemoryResponse::decode(&[0x02, 0x02, 0x12, 0x34]).is_err());
-        assert!(
-            MemoryRead {
-                address: 0,
-                count: 64
-            }
-            .encode()
-            .is_err()
-        );
-        assert!(UserMemoryRead::decode(&[0x02, 0xC1, 0, 0, 0]).is_err());
-        assert!(
-            UserMemoryRead {
-                address: 0x10_0000,
-                count: 1,
-            }
-            .encode()
-            .is_err()
-        );
-        assert!(
-            UserMemoryRead {
-                address: 0,
-                count: 16,
-            }
-            .encode()
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn property_value_codecs_reject_out_of_range_fields_and_malformed_frames() {
-        assert!(
-            PropertyValueRead {
-                object_index: 0,
-                property_id: 1,
-                count: 16,
-                start_index: 0,
-            }
-            .encode()
-            .is_err()
-        );
-        assert!(
-            PropertyValueRead {
-                object_index: 0,
-                property_id: 1,
-                count: 1,
-                start_index: 4096,
-            }
-            .encode()
-            .is_err()
-        );
-        assert!(PropertyValueResponse::decode(&[0x03, 0xD5, 0, 1, 0x10, 0]).is_err());
-        assert!(PropertyValueWrite::decode(&[0x03, 0xD7, 0, 1, 0x10]).is_err());
-    }
-
-    #[test]
-    fn individual_address_serial_read_and_response_match_wire_layout() {
-        let serial = [1, 2, 3, 4, 5, 6];
-        assert_eq!(
-            IndividualAddressSerialRead { serial }.encode(),
-            [0x03, 0xDC, 1, 2, 3, 4, 5, 6]
-        );
-        let response = IndividualAddressSerialResponse {
-            serial,
-            address: crate::protocol::IndividualAddress::new(1, 2, 3),
-        };
-        let encoded = [0x03, 0xDD, 1, 2, 3, 4, 5, 6, 0x12, 0x03, 0, 0];
-        assert_eq!(response.encode(), encoded);
-        assert_eq!(
-            IndividualAddressSerialResponse::decode(&encoded).unwrap(),
-            response
-        );
-        assert!(IndividualAddressSerialResponse::decode(&encoded[..11]).is_err());
-    }
-
-    #[test]
-    fn individual_address_serial_write_matches_wire_layout() {
-        let request = IndividualAddressSerialWrite {
-            serial: [1, 2, 3, 4, 5, 6],
-            address: crate::protocol::IndividualAddress::new(1, 2, 3),
-        };
-        assert_eq!(
-            request.encode(),
-            [0x03, 0xDE, 1, 2, 3, 4, 5, 6, 0x12, 0x03, 0, 0, 0, 0]
-        );
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
     }
 }
+
+impl TryFrom<&[u8]> for FunctionPropertyService {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for DeviceDescriptorResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyDescriptionResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for AuthorizeRequest {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for AuthorizeResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for RestartMasterReset {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for RestartMasterResetResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for MemoryWrite {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for UserMemoryWrite {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyValueWrite {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyCommand {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyStateRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtCommand {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtStateRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyStateResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for FunctionPropertyExtStateResponse {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+impl TryFrom<&[u8]> for PropertyDescriptionRead {
+    type Error = KnxError;
+
+    fn try_from(bytes: &[u8]) -> Result<Self> {
+        Self::decode(bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests;

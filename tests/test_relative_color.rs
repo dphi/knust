@@ -1,13 +1,13 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    ColorTemperatureControl, ControlDimming, DPTColorTemperatureControl, DptPayload, DptRegistry,
-    DptType, DptValue,
+    ColorTemperatureControl, ControlDimming, DPTColorTemperatureControl, DptPayload, DptType,
+    DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
-    let registry = DptRegistry::new();
     for (dpt, number, len, masked) in [
         (DptType::ColorTemperatureControl, "250.600", 3, true),
         (DptType::RelativeControlRGBW, "252.600", 5, true),
@@ -22,12 +22,23 @@ fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
                 if masked {
                     raw[len - 1] = flags;
                 }
-                let view = dpt.decode_ref(&raw).unwrap();
-                let payload = DptPayload::from(view);
-                let canonical = dpt.encode(&payload).unwrap();
-                assert_eq!(dpt.parse(&payload.formatted(None)).unwrap(), canonical);
+                let view = dpt
+                    .decode_ref(&raw)
+                    .expect("dpt.decode_ref(&raw) should succeed");
+                let payload = DptPayload::from_view(view);
+                let canonical = dpt
+                    .encode(&payload)
+                    .expect("dpt.encode(&payload) should succeed");
                 assert_eq!(
-                    DptPayload::from(dpt.decode_ref(&canonical).unwrap()),
+                    dpt.parse(&payload.formatted(None))
+                        .expect("test value should be available"),
+                    canonical
+                );
+                assert_eq!(
+                    DptPayload::from_view(
+                        dpt.decode_ref(&canonical)
+                            .expect("dpt.decode_ref(&canonical) should succeed")
+                    ),
                     payload
                 );
                 if !masked {
@@ -36,26 +47,36 @@ fn relative_color_components_apply_validity_and_ignore_reserved_bits() {
             }
         }
         assert!(dpt.decode_ref(&vec![0; len - 1]).is_err());
-        assert!(registry.decode(number, &vec![0; len]).is_ok());
+        assert!(
+            number
+                .parse::<DptType>()
+                .expect("known DPT number")
+                .decode_ref(&vec![0; len])
+                .is_ok()
+        );
     }
     let value = ColorTemperatureControl {
-        color_temperature: Some(ControlDimming::new(true, 3).unwrap()),
+        color_temperature: Some(
+            ControlDimming::try_new(knust::protocol::dpt::DimmingDirection::Increase, 3)
+                .expect("ControlDimming::try_new(knust::protocol::dpt::D... should succeed"),
+        ),
         brightness: None,
     };
     let typed = DPTColorTemperatureControl::new(value.clone());
     assert_eq!(typed.as_bytes(), [11, 0, 2]);
     assert_eq!(
         DPTColorTemperatureControl::decode(typed.as_bytes())
-            .unwrap()
+            .expect("value should be present")
             .value(),
         value
     );
     assert_eq!(
         Telegram::group_write_value::<DPTColorTemperatureControl>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [11, 0, 2]
     );

@@ -23,7 +23,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let basic_config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         local_ip: None, // Auto-detect
         individual_address: "1.1.240".parse()?,
         security: None,
@@ -39,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Timeout: {:?}", basic_config.timeout);
     println!("   Auto-reconnect: {}", basic_config.auto_reconnect);
 
-    let _basic_knx = Knx::new(basic_config).await?;
+    let _basic_knx = Knx::try_new(basic_config).await?;
     println!("✅ Basic Knx instance created");
 
     // Example 2: Routing Configuration
@@ -49,7 +53,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let routing_config = ConnectionConfig {
         connection_type: ConnectionType::Routing,
         gateway: None,
-        local_ip: Some("192.168.1.50".parse().unwrap()), // Specify interface
+        local_ip: Some(
+            "192.168.1.50"
+                .parse()
+                .expect("example interface address is valid"),
+        ), // Specify interface
         individual_address: "1.1.241".parse()?,
         security: None,
         timeout: std::time::Duration::from_millis(3000),
@@ -66,7 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("   Auto-reconnect: {}", routing_config.auto_reconnect);
 
-    let _routing_knx = Knx::new(routing_config).await?;
+    let _routing_knx = Knx::try_new(routing_config).await?;
     println!("✅ Routing Knx instance created");
 
     // Example 3: Advanced Configuration with Custom Backoff
@@ -82,8 +90,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let advanced_config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
-        local_ip: Some("192.168.1.50".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
+        local_ip: Some(
+            "192.168.1.50"
+                .parse()
+                .expect("example interface address is valid"),
+        ),
         individual_address: "1.1.242".parse()?,
         security: None,
         timeout: std::time::Duration::from_millis(8000),
@@ -110,7 +126,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         advanced_config.reconnect_backoff.max_attempts
     );
 
-    let _advanced_knx = Knx::new(advanced_config).await?;
+    let _advanced_knx = Knx::try_new(advanced_config).await?;
     println!("✅ Advanced Knx instance created");
 
     // Example 4: Secure Configuration
@@ -122,7 +138,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let secure_config = ConnectionConfig {
         connection_type: ConnectionType::SecureTunneling,
-        gateway: Some("192.168.1.100:3671".parse().unwrap()),
+        gateway: Some(
+            "192.168.1.100:3671"
+                .parse()
+                .expect("example gateway address is valid"),
+        ),
         local_ip: None,
         individual_address: "1.1.243".parse()?,
         security: Some(security_config),
@@ -141,7 +161,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Security: Enabled");
     println!("   Extended timeout: {:?}", secure_config.timeout);
 
-    let _secure_knx = Knx::new(secure_config).await?;
+    let _secure_knx = Knx::try_new(secure_config).await?;
     println!("✅ Secure Knx instance created");
 
     // Example 5: Group Address Layout
@@ -198,8 +218,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     logging_config.set_component_level(Component::Application, LogLevel::Info);
 
     // Enable advanced logging features
-    logging_config.set_protocol_events(true);
-    logging_config.set_hex_dump(true);
+    logging_config.set_protocol_events(knust::ProtocolEventLogging::Enabled);
+    logging_config.set_hex_dump(knust::HexDumpLogging::Enabled);
     logging_config.set_max_hex_dump_size(128);
 
     println!("📋 Logging Configuration:");
@@ -220,7 +240,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .gateway("192.168.1.100:3671".parse()?)
         .individual_address("1.1.244".parse()?)
         .timeout(std::time::Duration::from_millis(7000))
-        .auto_reconnect(true)
+        .auto_reconnect(knust::AutoReconnect::Enabled)
         .build()
         .await?;
 

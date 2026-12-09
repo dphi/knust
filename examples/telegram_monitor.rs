@@ -3,11 +3,10 @@
 //! Listen to telegrams on the KNX bus and print them.
 
 use std::env;
-use std::str::FromStr;
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
-use knust::application::callbacks::TelegramCallbackFn;
+use knust::client::callbacks::TelegramCallbackFn;
 use knust::protocol::address::IndividualAddress;
 use knust::protocol::telegram::Telegram;
 use knust::{ConnectionConfig, ConnectionType, Knx};
@@ -68,7 +67,7 @@ async fn monitor(
     };
 
     // Create Knx instance in daemon mode
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // Register telegram callback
     let _callback_handle = knx.register_telegram_callback(TelegramPrinter).await;
@@ -81,12 +80,14 @@ async fn monitor(
 
     // Keep running until interrupted; telegrams are printed by the callback.
     loop {
-        sleep(Duration::from_secs(1)).await;
+        time::sleep(Duration::from_secs(1)).await;
     }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::str::FromStr;
+
     // Initialize logging
     env_logger::init();
 

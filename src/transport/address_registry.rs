@@ -174,7 +174,7 @@ mod tests {
         let a = addr(1, 1, 12);
 
         assert!(!registry.is_claimed(a));
-        registry.claim(a).unwrap();
+        registry.claim(a).expect("registry.claim(a) should succeed");
         assert!(registry.is_claimed(a));
         registry.release(a);
         assert!(!registry.is_claimed(a));
@@ -199,7 +199,9 @@ mod tests {
         let claimed = addr(1, 1, 15);
         let occupied = addr(1, 1, 16);
 
-        registry.claim(claimed).unwrap();
+        registry
+            .claim(claimed)
+            .expect("registry.claim(claimed) should succeed");
         registry.add_known_occupied(occupied);
 
         // Available only when neither claimed nor known-occupied.
@@ -215,7 +217,7 @@ mod tests {
         let a = addr(1, 1, 17);
 
         // Claiming through one handle is visible through the other (shared Arc).
-        registry.claim(a).unwrap();
+        registry.claim(a).expect("registry.claim(a) should succeed");
         assert!(clone.is_claimed(a));
         assert!(clone.claim(a).is_err());
     }

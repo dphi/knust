@@ -10,14 +10,14 @@
 //! [`FrameTransport`] hides that difference so a single `Tunnel` implementation
 //! can drive both.
 
+use std::fmt::{Debug, Formatter};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpSocket, TcpStream, UdpSocket};
-use tokio::time::timeout;
+use tokio::time;
 
 use crate::error::{Result, TransportError};
 use crate::log_transport;
@@ -25,8 +25,11 @@ use crate::logging::LogLevel;
 
 /// The kind of byte transport backing a tunnel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TransportKind {
+    /// UDP datagrams.
     Udp,
+    /// A TCP byte stream.
     Tcp,
 }
 
@@ -40,6 +43,7 @@ pub trait FrameTransport: Send + Sync {
     async fn recv_frame(&self) -> Result<Vec<u8>>;
 
     /// Which transport this is.
+    #[must_use]
     fn kind(&self) -> TransportKind;
 }
 
@@ -66,7 +70,18 @@ pub(crate) fn try_extract_frame(buf: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
     Ok(Some(buf.drain(..total_length).collect()))
 }
 
+/// A connected frame transport and the local socket address it uses.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct ConnectedFrameTransport<T> {
+    /// Connected transport.
+    pub transport: T,
+    /// Local address selected for the connection.
+    pub local_addr: SocketAddr,
+}
+
 /// UDP frame transport over a socket connected to the gateway.
+#[derive(Debug)]
 pub struct UdpFrameTransport {
     socket: std::sync::Arc<UdpSocket>,
 }
@@ -82,14 +97,14 @@ impl UdpFrameTransport {
     ///
     /// Returns [`TransportError::SocketError`] if binding, connecting, or
     /// querying the local address of the UDP socket fails.
-    pub async fn connect(gateway_addr: SocketAddr) -> Result<(Self, SocketAddr)> {
+    pub async fn connect(gateway_addr: SocketAddr) -> Result<ConnectedFrameTransport<Self>> {
         Self::connect_from(gateway_addr, None).await
     }
 
     pub(super) async fn connect_from(
         gateway_addr: SocketAddr,
         local_ip: Option<IpAddr>,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         let local_ip = local_ip.unwrap_or_else(|| match gateway_addr {
             SocketAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
             SocketAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
@@ -113,12 +128,12 @@ impl UdpFrameTransport {
                 operation: "get_local_addr".to_string(),
                 source: e,
             })?;
-        Ok((
-            Self {
+        Ok(ConnectedFrameTransport {
+            transport: Self {
                 socket: std::sync::Arc::new(socket),
             },
             local_addr,
-        ))
+        })
     }
 }
 
@@ -136,7 +151,9 @@ impl FrameTransport for UdpFrameTransport {
     }
 
     async fn recv_frame(&self) -> Result<Vec<u8>> {
-        let mut buf = vec![0u8; 1024];
+        // A KNX/IP frame length is encoded in 16 bits. Reserve enough space
+        // for the largest possible datagram so the socket cannot truncate it.
+        let mut buf = vec![0u8; usize::from(u16::MAX)];
         let len = self
             .socket
             .recv(&mut buf)
@@ -145,8 +162,7 @@ impl FrameTransport for UdpFrameTransport {
                 operation: "recv".to_string(),
                 source: e,
             })?;
-        buf.truncate(len);
-        Ok(buf)
+        Ok(buf[..len].to_vec())
     }
 
     fn kind(&self) -> TransportKind {
@@ -165,6 +181,12 @@ pub struct TcpFrameTransport {
     read: tokio::sync::Mutex<TcpReader>,
 }
 
+impl Debug for TcpFrameTransport {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TcpFrameTransport").finish_non_exhaustive()
+    }
+}
+
 impl TcpFrameTransport {
     /// Connect a TCP stream to the gateway (with timeout) and split it for
     /// concurrent send/recv. Returns the transport and the local address.
@@ -177,7 +199,7 @@ impl TcpFrameTransport {
     pub async fn connect(
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         Self::connect_from(gateway_addr, connect_timeout, None).await
     }
 
@@ -185,7 +207,7 @@ impl TcpFrameTransport {
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
         local_ip: Option<IpAddr>,
-    ) -> Result<(Self, SocketAddr)> {
+    ) -> Result<ConnectedFrameTransport<Self>> {
         let socket = match gateway_addr {
             SocketAddr::V4(_) => TcpSocket::new_v4(),
             SocketAddr::V6(_) => TcpSocket::new_v6(),
@@ -200,7 +222,7 @@ impl TcpFrameTransport {
             operation: "bind".to_owned(),
             source,
         })?;
-        let stream = timeout(connect_timeout, socket.connect(gateway_addr))
+        let stream = time::timeout(connect_timeout, socket.connect(gateway_addr))
             .await
             .map_err(|_| TransportError::Timeout {
                 timeout_ms: connect_timeout.as_millis() as u64,
@@ -216,8 +238,8 @@ impl TcpFrameTransport {
                 source: e,
             })?;
         let (read_half, write_half) = stream.into_split();
-        Ok((
-            Self {
+        Ok(ConnectedFrameTransport {
+            transport: Self {
                 write: tokio::sync::Mutex::new(write_half),
                 read: tokio::sync::Mutex::new(TcpReader {
                     half: read_half,
@@ -225,11 +247,12 @@ impl TcpFrameTransport {
                 }),
             },
             local_addr,
-        ))
+        })
     }
 
     /// Wrap an already-accepted TCP stream (server side of a connection),
     /// as opposed to `connect`, which dials out.
+    #[must_use]
     pub fn from_accepted_stream(stream: TcpStream) -> Self {
         let (read_half, write_half) = stream.into_split();
         Self {
@@ -242,9 +265,17 @@ impl TcpFrameTransport {
     }
 }
 
+impl From<TcpStream> for TcpFrameTransport {
+    fn from(stream: TcpStream) -> Self {
+        Self::from_accepted_stream(stream)
+    }
+}
+
 #[async_trait]
 impl FrameTransport for TcpFrameTransport {
     async fn send_frame(&self, frame: &[u8]) -> Result<()> {
+        use tokio::io::AsyncWriteExt;
+
         let mut w = self.write.lock().await;
         w.write_all(frame)
             .await
@@ -260,6 +291,8 @@ impl FrameTransport for TcpFrameTransport {
     }
 
     async fn recv_frame(&self) -> Result<Vec<u8>> {
+        use tokio::io::AsyncReadExt;
+
         let mut r = self.read.lock().await;
         loop {
             if let Some(frame) = try_extract_frame(&mut r.buf)? {
@@ -297,10 +330,70 @@ mod tests {
         f
     }
 
+    #[tokio::test]
+    async fn udp_receives_frames_larger_than_one_kibibyte() {
+        let gateway = UdpSocket::bind("127.0.0.1:0")
+            .await
+            .expect("UdpSocket::bind(\"127.0.0.1:0\").await should succeed");
+        let connected = UdpFrameTransport::connect(
+            gateway
+                .local_addr()
+                .expect("gateway.local_addr() should succeed"),
+        )
+        .await
+        .expect("UdpFrameTransport::connect(gateway.local_addr()... should succeed");
+        let sent = frame(2048);
+        gateway
+            .send_to(&sent, connected.local_addr)
+            .await
+            .expect("gateway.send_to(&sent, connected.local_addr).await should succeed");
+        let received = connected
+            .transport
+            .recv_frame()
+            .await
+            .expect("connected.transport.recv_frame().await should succeed");
+        assert_eq!(received, sent);
+    }
+
+    #[tokio::test]
+    async fn tcp_stream_conversion_preserves_frame_transport() {
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("TcpListener::bind(\"127.0.0.1:0\").await should succeed");
+        let client = TcpStream::connect(
+            listener
+                .local_addr()
+                .expect("listener.local_addr() should succeed"),
+        )
+        .await
+        .expect("TcpStream::connect(listener.local_addr().expect... should succeed");
+        let (server, _) = listener
+            .accept()
+            .await
+            .expect("listener.accept().await should succeed");
+        let client = TcpFrameTransport::from(client);
+        let server = TcpFrameTransport::from_accepted_stream(server);
+        let sent = frame(12);
+        client
+            .send_frame(&sent)
+            .await
+            .expect("client.send_frame(&sent).await should succeed");
+        assert_eq!(
+            server.recv_frame().await.expect("await should succeed"),
+            sent
+        );
+    }
+
     #[test]
     fn extract_returns_none_for_partial_header() {
         let mut buf = vec![0x06, 0x10, 0x02];
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
         assert_eq!(buf.len(), 3, "buffer must be left intact");
     }
 
@@ -308,7 +401,11 @@ mod tests {
     fn extract_returns_none_for_partial_body() {
         let full = frame(10);
         let mut buf = full[..8].to_vec(); // header says 10, only 8 present
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
         assert_eq!(buf.len(), 8);
     }
 
@@ -316,7 +413,9 @@ mod tests {
     fn extract_returns_exact_frame() {
         let full = frame(10);
         let mut buf = full.clone();
-        let extracted = try_extract_frame(&mut buf).unwrap().expect("a frame");
+        let extracted = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("a frame");
         assert_eq!(extracted, full);
         assert!(buf.is_empty(), "frame should be consumed");
     }
@@ -328,12 +427,20 @@ mod tests {
         let mut buf = a.clone();
         buf.extend_from_slice(&b);
 
-        let first = try_extract_frame(&mut buf).unwrap().expect("first frame");
+        let first = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("first frame");
         assert_eq!(first, a);
-        let second = try_extract_frame(&mut buf).unwrap().expect("second frame");
+        let second = try_extract_frame(&mut buf)
+            .expect("try_extract_frame(&mut buf) should succeed")
+            .expect("second frame");
         assert_eq!(second, b);
         assert_eq!(buf, [] as [u8; 0]);
-        assert!(try_extract_frame(&mut buf).unwrap().is_none());
+        assert!(
+            try_extract_frame(&mut buf)
+                .expect("try_extract_frame(&mut buf) should succeed")
+                .is_none()
+        );
     }
 
     #[test]
@@ -345,11 +452,14 @@ mod tests {
         buf.extend_from_slice(&next);
 
         let first = try_extract_frame(&mut buf)
-            .unwrap()
+            .expect("try_extract_frame(&mut buf) should succeed")
             .expect("malformed frame is bounded");
         assert_eq!(first, malformed);
         assert!(crate::protocol::knxip::KnxIpFrame::parse(&first).is_err());
-        assert_eq!(try_extract_frame(&mut buf).unwrap(), Some(next));
+        assert_eq!(
+            try_extract_frame(&mut buf).expect("try_extract_frame(&mut buf) should succeed"),
+            Some(next)
+        );
         assert_eq!(buf, [] as [u8; 0]);
     }
 

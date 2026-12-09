@@ -19,7 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create a tunneling connection (not actually connected for this demo)
     let gateway_addr: SocketAddr = "192.168.1.100:3671".parse()?;
-    let connection = Tunnel::new_udp(gateway_addr);
+    let connection = Tunnel::new_with_udp(gateway_addr);
 
     println!("📡 Created tunneling connection to {gateway_addr}");
     println!(
@@ -121,7 +121,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     // Create TunnellingRequest
-    let request = TunnellingRequest::new(1, 42, sample_cemi.clone());
+    let request = TunnellingRequest::new(1, 42, sample_cemi);
     println!("  Created TunnellingRequest:");
     println!("    Channel ID: {}", request.communication_channel_id);
     println!("    Sequence: {}", request.sequence_counter);
@@ -134,8 +134,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("    Total frame size: {} bytes", frame_data.len());
 
     // Create TunnellingAck responses
-    let ack_ok = TunnellingAck::new_ok(1, 42);
-    let ack_error = TunnellingAck::new_sequence_error(1, 42);
+    let ack_ok = TunnellingAck::new_with_ok_status(1, 42);
+    let ack_error = TunnellingAck::new_with_sequence_error(1, 42);
 
     println!("\n  TunnellingAck (OK):");
     println!("    Channel ID: {}", ack_ok.communication_channel_id);

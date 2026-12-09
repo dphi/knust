@@ -7,8 +7,10 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use crate::protocol::address::IndividualAddress;
 use crate::transport::connection::{Connection, TransportState};
-use crate::transport::{BackoffConfig, ConnectionConfig, ConnectionType};
-use crate::transport::{GatewayScanner, RoutingConnection, ServiceFamily, Tunnel};
+use crate::transport::{
+    BackoffConfig, ConnectionConfig, ConnectionType, GatewayScanner, RoutingConnection,
+    ServiceFamily, Tunnel,
+};
 
 #[cfg(test)]
 use crate::test_config::TestConfig;
@@ -107,7 +109,7 @@ proptest! {
     /// in the correct connection type and connected state.
     #[test]
     fn test_connection_establishment_consistency(config in arb_connection_config()) {
-        let rt = tokio::runtime::Runtime::new().unwrap();
+        let rt = tokio::runtime::Runtime::new().expect("tokio::runtime::Runtime::new() should succeed");
 
         rt.block_on(async {
             match config.connection_type {
@@ -119,7 +121,7 @@ proptest! {
                         // Note: This will fail in test environment without actual gateway,
                         // but we're testing the consistency of the API and initial state
                         let short_timeout = std::time::Duration::from_millis(100); // Very short timeout for tests
-                        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, short_timeout);
+                        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, short_timeout);
                         // Connection should start in Disconnected state
                         let initial_state = conn.state();
                         prop_assert_eq!(
@@ -155,7 +157,7 @@ proptest! {
                         // Note: This will fail in test environment without actual gateway,
                         // but we're testing the consistency of the API and initial state
                         let short_timeout = std::time::Duration::from_millis(100); // Very short timeout for tests
-                        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, short_timeout);
+                        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, short_timeout);
                         // Connection should start in Disconnected state
                         let initial_state = conn.state();
                         prop_assert_eq!(
@@ -185,7 +187,7 @@ proptest! {
                 },
                 ConnectionType::Routing => {
                     // Test that routing connection can be created
-                    match RoutingConnection::new(config.local_ip).await {
+                    match RoutingConnection::try_new(config.local_ip).await {
                         Ok(conn) => {
                             // Routing connection should be immediately connected
                             let state = conn.state();
@@ -247,7 +249,7 @@ proptest! {
         supports_device_mgmt in any::<bool>(),
         serial_suffix in 0x1000u16..=0xFFFFu16,
     ) {
-        let rt = tokio::runtime::Runtime::new().unwrap();
+        let rt = tokio::runtime::Runtime::new().expect("tokio::runtime::Runtime::new() should succeed");
 
         rt.block_on(async {
             // Create a mock discovery response frame
@@ -260,23 +262,23 @@ proptest! {
             );
 
             // Create scanner for testing
-            let Ok(scanner) = GatewayScanner::new().await else {
+            let Ok(scanner) = GatewayScanner::try_new().await else {
                 // Skip test if we can't create scanner (network issues in test environment)
                 return Ok(());
             };
 
-            let gateway = scanner.parse_discovery_response(&response_frame, addr).unwrap();
+            let gateway = scanner.parse_discovery_response(&response_frame, addr).expect("scanner.parse_discovery_response(&response_fram... should succeed");
             prop_assert_eq!(gateway.name, device_name);
             prop_assert_eq!(gateway.individual_address, Some(IndividualAddress::new(1, 0, 1)));
             prop_assert_eq!(gateway.core_version, 1);
             prop_assert!(gateway.tunneling_info.is_none());
-            prop_assert_eq!(gateway.addr, "192.168.1.100:3671".parse::<SocketAddr>().unwrap());
+            prop_assert_eq!(gateway.addr, "192.168.1.100:3671".parse::<SocketAddr>().expect("test value should be available"));
             prop_assert_eq!(gateway.device_serial, format!("SN00000000{serial_suffix:04X}"));
             prop_assert_eq!(gateway.mac_address.as_deref(), Some("02:10:20:30:40:50"));
             prop_assert_eq!(gateway.capabilities.supports_tunneling, supports_tunneling);
             prop_assert_eq!(gateway.capabilities.supports_device_management, supports_device_mgmt);
             prop_assert_eq!(gateway.capabilities.supports_routing, supports_routing);
-            prop_assert_eq!(gateway.multicast_addr, supports_routing.then(|| "224.0.23.14:3671".parse().unwrap()));
+            prop_assert_eq!(gateway.multicast_addr, supports_routing.then(|| "224.0.23.14:3671".parse().expect("parse() should succeed")));
             prop_assert!(gateway.supported_families.contains(&ServiceFamily::Core));
             Ok(())
         })?;
@@ -322,11 +324,13 @@ mod unit_tests {
             addr
         } else {
             println!("No gateway configured, using mock address for API testing");
-            "192.0.2.1:3671".parse().unwrap() // RFC 5737 test address
+            "192.0.2.1:3671"
+                .parse()
+                .expect("\"192.0.2.1:3671\".parse() should succeed") // RFC 5737 test address
         };
 
         // Test connection creation
-        let mut conn = Tunnel::new_tcp_with_timeout(gateway_addr, test_config.test_timeout());
+        let mut conn = Tunnel::new_with_tcp_and_timeout(gateway_addr, test_config.test_timeout());
 
         // Test initial state
         assert_eq!(conn.state(), TransportState::Disconnected);
@@ -377,11 +381,13 @@ mod unit_tests {
             addr
         } else {
             println!("No gateway configured, using mock address for API testing");
-            "192.0.2.1:3671".parse().unwrap() // RFC 5737 test address
+            "192.0.2.1:3671"
+                .parse()
+                .expect("\"192.0.2.1:3671\".parse() should succeed") // RFC 5737 test address
         };
 
         // Test connection creation
-        let mut conn = Tunnel::new_udp_with_timeout(gateway_addr, test_config.test_timeout());
+        let mut conn = Tunnel::new_with_udp_and_timeout(gateway_addr, test_config.test_timeout());
 
         // Test initial state
         assert_eq!(conn.state(), TransportState::Disconnected);

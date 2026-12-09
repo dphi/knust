@@ -20,14 +20,17 @@ jobs:
           TAG_VERSION_RAW: ${{ github.ref_name }}
         run: |
           export TAG_VERSION="${TAG_VERSION_RAW#v}"
-          perl -i -pe 's/^version = ".*"$/version = "$ENV{TAG_VERSION}"/' Cargo.toml
+          perl -i -pe 's/^version = ".*"$/version = "$ENV{TAG_VERSION}"/' Cargo.toml knust-cli/Cargo.toml
+          perl -i -pe 's/^(knust = \{ path = "\.\.", version = )"[^"]*"/$1"$ENV{TAG_VERSION}"/' knust-cli/Cargo.toml
       # The tagged commit is expected to already have passed ci.yml (fmt,
       # clippy, tests, feature matrix, audit) via its PR. This is a safety
       # net, not a substitute.
-      - run: cargo test --all-features
+      - run: cargo test --workspace --all-features
       - name: Publish to crates.io
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         # --allow-dirty: the version rewrite above is intentionally left
         # uncommitted (see "Set version from tag").
-        run: cargo publish --all-features --allow-dirty
+        run: |
+          cargo publish -p knust --all-features --allow-dirty
+          cargo publish -p knust-cli --allow-dirty

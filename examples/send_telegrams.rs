@@ -11,7 +11,7 @@
 //! elsewhere and want no DPT involved at all.
 
 use std::time::Duration;
-use tokio::time::sleep;
+use tokio::time;
 
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::{DPTScaling, DPTSwitch};
@@ -32,7 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     // Create Knx instance
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // Connect to KNX network
     knx.connect().await?;
@@ -51,12 +51,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Switching on ({})...", switch.address());
     switch.write(true).await?;
 
-    sleep(Duration::from_secs(2)).await;
+    time::sleep(Duration::from_secs(2)).await;
 
     println!("Switching off ({})...", switch.address());
     switch.write(false).await?;
 
-    sleep(Duration::from_secs(1)).await;
+    time::sleep(Duration::from_secs(1)).await;
 
     // Same story for DPT 5.001 (Scaling) — `write` also accepts a parsed
     // string (`switch.write("on")`) for config/CLI-driven callers.

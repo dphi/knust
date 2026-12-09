@@ -1,20 +1,21 @@
 #![cfg(feature = "dpt")]
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
 use knust::protocol::dpt::{
-    CombinedInfoOnOff, DPTCombinedInfoOnOff, DptPayload, DptRegistry, DptType, DptValue,
+    CombinedInfoOnOff, DPTCombinedInfoOnOff, DptPayload, DptType, DptValue,
 };
-use knust::protocol::{Telegram, address::RawGroupAddress};
 
 #[test]
 fn output_masks_and_states_round_trip() {
-    let registry = DptRegistry::new();
     assert_eq!(
         "27.001".parse::<DptType>().ok(),
         Some(DptType::CombinedInfoOnOff)
     );
     assert_eq!(
-        registry
-            .dpt_number_for_value_type("combined_info_on_off")
-            .unwrap(),
+        DptType::from_value_type("combined_info_on_off")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("value should be present"),
         "27.001"
     );
     for bit in 0..16 {
@@ -32,31 +33,43 @@ fn output_masks_and_states_round_trip() {
             assert_eq!(typed.as_bytes(), (mask | bits).to_be_bytes());
             assert_eq!(
                 DPTCombinedInfoOnOff::decode(typed.as_bytes())
-                    .unwrap()
+                    .expect("value should be present")
                     .value(),
                 value
             );
             let view = DptType::CombinedInfoOnOff
                 .decode_ref(typed.as_bytes())
-                .unwrap();
-            assert_eq!(DptPayload::from(view), DptPayload::CombinedInfoOnOff(value));
+                .expect("DptType::CombinedInfoOnOff .decode_ref(typed.as... should succeed");
+            assert_eq!(
+                DptPayload::from_view(view),
+                DptPayload::CombinedInfoOnOff(value)
+            );
             assert_eq!(
                 DptType::CombinedInfoOnOff
                     .parse(&value.to_string())
-                    .unwrap(),
+                    .expect("value should be present"),
                 typed.as_bytes()
             );
-            assert!(registry.decode("27.001", typed.as_bytes()).is_ok());
+            assert!(
+                "27.001"
+                    .parse::<DptType>()
+                    .expect("known DPT number")
+                    .decode_ref(typed.as_bytes())
+                    .is_ok()
+            );
             let telegram = Telegram::group_write_value::<DPTCombinedInfoOnOff>(
-                RawGroupAddress::try_from_raw(1).unwrap(),
+                RawGroupAddress::try_from_raw(1)
+                    .expect("RawGroupAddress::try_from_raw(1) should succeed"),
                 value,
             )
-            .unwrap();
+            .expect("Telegram::group_write_value::<DPTCombinedInfoOn... should succeed");
             assert_eq!(telegram.payload, typed.as_bytes());
         }
     }
     let raw = [0, 0, 255, 255];
-    let value = DPTCombinedInfoOnOff::decode(&raw).unwrap().value();
+    let value = DPTCombinedInfoOnOff::decode(&raw)
+        .expect("DPTCombinedInfoOnOff::decode(&raw) should succeed")
+        .value();
     assert_eq!(value.outputs, [None; 16]);
     assert_eq!(DPTCombinedInfoOnOff::new(value).as_bytes(), [0; 4]);
     assert!(DPTCombinedInfoOnOff::decode(&[0; 3]).is_err());

@@ -1,19 +1,22 @@
 #![cfg(feature = "dpt")]
-use knust::protocol::dpt::{DPTStatusSAB, DptPayload, DptRegistry, DptType, DptValue};
-use knust::protocol::{Telegram, address::RawGroupAddress};
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
+use knust::protocol::dpt::{DPTStatusSAB, DptPayload, DptType, DptValue};
 
 #[test]
 fn shutter_status_bits_and_position_validity_round_trip() {
-    let registry = DptRegistry::new();
     assert_eq!("241.800".parse::<DptType>().ok(), Some(DptType::StatusSAB));
     assert_eq!(
-        registry.dpt_number_for_value_type("status_sab").unwrap(),
+        DptType::from_value_type("status_sab")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "241.800"
     );
     for bits in 0..=u16::MAX {
         let [hi, lo] = bits.to_be_bytes();
         let raw = [128, 255, hi, lo];
-        let typed = DPTStatusSAB::decode(&raw).unwrap();
+        let typed = DPTStatusSAB::decode(&raw).expect("DPTStatusSAB::decode(&raw) should succeed");
         let value = typed.value();
         assert_eq!(value.height_position, (bits & 0x4000 != 0).then_some(50));
         assert_eq!(value.slats_position, (bits & 0x8000 != 0).then_some(100));
@@ -33,24 +36,38 @@ fn shutter_status_bits_and_position_validity_round_trip() {
         for (bit, flag) in flags.into_iter().enumerate() {
             assert_eq!(flag, bits & (1 << bit) != 0);
         }
-        let encoded = DPTStatusSAB::new(value).unwrap();
+        let encoded =
+            DPTStatusSAB::try_new(value).expect("DPTStatusSAB::try_new(value) should succeed");
         assert_eq!(&encoded.as_bytes()[2..], &(bits & 0xc7ff).to_be_bytes());
-        let view = DptType::StatusSAB.decode_ref(&raw).unwrap();
-        assert_eq!(DptPayload::from(view), DptPayload::StatusSAB(value));
+        let view = DptType::StatusSAB
+            .decode_ref(&raw)
+            .expect("DptType::StatusSAB.decode_ref(&raw) should succeed");
+        assert_eq!(DptPayload::from_view(view), DptPayload::StatusSAB(value));
         assert_eq!(
-            DptType::StatusSAB.parse(&value.to_string()).unwrap(),
+            DptType::StatusSAB
+                .parse(&value.to_string())
+                .expect("test value should be available"),
             encoded.as_bytes()
         );
     }
     let raw = [128, 255, 0xc0, 0];
-    assert!(registry.decode("241.800", &raw).is_ok());
-    let value = DPTStatusSAB::decode(&raw).unwrap().value();
+    assert!(
+        "241.800"
+            .parse::<DptType>()
+            .expect("known DPT number")
+            .decode_ref(&raw)
+            .is_ok()
+    );
+    let value = DPTStatusSAB::decode(&raw)
+        .expect("DPTStatusSAB::decode(&raw) should succeed")
+        .value();
     assert_eq!(
         Telegram::group_write_value::<DPTStatusSAB>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         raw
     );

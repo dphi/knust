@@ -9,7 +9,7 @@ use crate::protocol::address::Address;
 use crate::protocol::cemi::{AddressType, CemiFrame};
 
 use super::keys::KeyRing;
-use super::primitives::{calculate_mac_cbc, decrypt_ctr, encrypt_ctr};
+use super::primitives;
 
 /// MAC length in the secured payload (truncated).
 const MAC_LENGTH: usize = 4;
@@ -99,12 +99,11 @@ fn encrypt_group_payload(
         .into());
     }
 
-    let key =
-        keyring
-            .get_group_key(&destination)
-            .ok_or_else(|| SecurityError::InvalidCredentials {
-                details: format!("No group key for {destination}"),
-            })?;
+    let key = keyring
+        .group_key(&destination)
+        .ok_or_else(|| SecurityError::InvalidCredentials {
+            details: format!("No group key for {destination}"),
+        })?;
 
     let address_fields = [
         (frame.source_addr.raw() >> 8) as u8,
@@ -116,9 +115,11 @@ fn encrypt_group_payload(
     let block_0 = build_block_0(seq_bytes, frame, address_fields, payload.len())?;
     let counter_0 = build_counter_0(seq_bytes, address_fields);
 
-    let mac = calculate_mac_cbc(key.as_bytes(), &[0x10], payload, &block_0)?;
-    let (encrypted_payload, encrypted_mac) =
-        encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
+    let mac = primitives::calculate_mac_cbc(key.as_bytes(), &[0x10], payload, &block_0)?;
+    let primitives::CtrOutput {
+        payload: encrypted_payload,
+        mac: encrypted_mac,
+    } = primitives::encrypt_ctr(key.as_bytes(), &counter_0, &mac[..MAC_LENGTH], payload)?;
 
     let mut result = Vec::with_capacity(SEQ_LENGTH + encrypted_payload.len() + MAC_LENGTH);
     result.extend_from_slice(&seq_bytes);
@@ -164,12 +165,11 @@ fn decrypt_group_payload(
         .into());
     };
 
-    let key =
-        keyring
-            .get_group_key(&destination)
-            .ok_or_else(|| SecurityError::InvalidCredentials {
-                details: format!("No group key for {destination}"),
-            })?;
+    let key = keyring
+        .group_key(&destination)
+        .ok_or_else(|| SecurityError::InvalidCredentials {
+            details: format!("No group key for {destination}"),
+        })?;
 
     let seq_bytes: [u8; 6] = secured_payload[..SEQ_LENGTH]
         .try_into()
@@ -184,11 +184,14 @@ fn decrypt_group_payload(
         destination.raw() as u8,
     ];
     let counter_0 = build_counter_0(seq_bytes, address_fields);
-    let (decrypted_payload, decrypted_mac) =
-        decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
+    let primitives::CtrOutput {
+        payload: decrypted_payload,
+        mac: decrypted_mac,
+    } = primitives::decrypt_ctr(key.as_bytes(), &counter_0, encrypted_mac, encrypted_data)?;
 
     let block_0 = build_block_0(seq_bytes, frame, address_fields, decrypted_payload.len())?;
-    let expected_mac = calculate_mac_cbc(key.as_bytes(), &[0x10], &decrypted_payload, &block_0)?;
+    let expected_mac =
+        primitives::calculate_mac_cbc(key.as_bytes(), &[0x10], &decrypted_payload, &block_0)?;
 
     if expected_mac[..MAC_LENGTH] != decrypted_mac {
         return Err(SecurityError::CryptographicError {
@@ -220,9 +223,17 @@ fn decrypt_group_payload(
 
 /// Build the secure APDU fields for a group CEMI frame.
 ///
+/// The caller must supply a unique, increasing sequence number for each sender,
+/// including across restarts. This function does not maintain the sequence. Reuse
+/// compromises encryption security, and receivers reject non-increasing values.
+///
 /// # Errors
 ///
-/// Returns an error if the frame or security parameters are invalid or encryption fails.
+/// Returns [`SecurityError::InvalidCredentials`] if the group key is missing or
+/// invalid. Returns [`SecurityError::CryptographicError`] if the destination is
+/// not a group, the APDU length or frame format is invalid, the sequence exceeds
+/// 48 bits, or the secured APDU exceeds the cEMI length field. Encryption can
+/// also return an error.
 pub fn encrypt_group_frame(
     keyring: &KeyRing,
     frame: &CemiFrame,
@@ -302,18 +313,27 @@ mod tests {
     fn reference_frame() -> CemiFrame {
         CemiFrame::new(
             MessageCode::LDataReq,
-            "5.0.1".parse::<IndividualAddress>().unwrap(),
-            Address::Group("0/4/0".parse::<RawGroupAddress>().unwrap()),
+            "5.0.1"
+                .parse::<IndividualAddress>()
+                .expect("\"5.0.1\".parse::<IndividualAddress>() should succeed"),
+            Address::Group(
+                "0/4/0"
+                    .parse::<RawGroupAddress>()
+                    .expect("\"0/4/0\".parse::<RawGroupAddress>() should succeed"),
+            ),
             vec![0x00, 0x00],
         )
     }
 
     fn reference_keyring() -> KeyRing {
-        let destination = "0/4/0".parse::<RawGroupAddress>().unwrap();
+        let destination = "0/4/0"
+            .parse::<RawGroupAddress>()
+            .expect("\"0/4/0\".parse::<RawGroupAddress>() should succeed");
         let mut keyring = KeyRing::default();
         keyring.add_group_key(
             destination,
-            super::super::keys::SecurityKey::from_hex("dfdf23a59fbb40404091d1c162087e8b").unwrap(),
+            super::super::keys::SecurityKey::from_hex("dfdf23a59fbb40404091d1c162087e8b")
+                .expect("super::super::keys::SecurityKey::from_hex(\"dfdf... should succeed"),
         );
         keyring
     }
@@ -326,7 +346,7 @@ mod tests {
             &[0x00, 0x00],
             160_170_101_607,
         )
-        .unwrap();
+        .expect("encrypt_group_payload( &reference_keyring(), &r... should succeed");
 
         assert_eq!(&secured[..6], &[0x00, 0x25, 0x4a, 0xe1, 0xcb, 0x67]);
         assert_eq!(&secured[6..8], &[0xcd, 0x18]);
@@ -337,13 +357,20 @@ mod tests {
     fn wraps_and_restores_secure_cemi_apdu() {
         let plain = CemiFrame::new(
             MessageCode::LDataReq,
-            "5.0.1".parse::<IndividualAddress>().unwrap(),
-            Address::Group("0/4/0".parse::<RawGroupAddress>().unwrap()),
+            "5.0.1"
+                .parse::<IndividualAddress>()
+                .expect("\"5.0.1\".parse::<IndividualAddress>() should succeed"),
+            Address::Group(
+                "0/4/0"
+                    .parse::<RawGroupAddress>()
+                    .expect("\"0/4/0\".parse::<RawGroupAddress>() should succeed"),
+            ),
             vec![0x00],
         );
         let mut keyring = reference_keyring();
         let sequence = 160_170_101_607;
-        let secure = encrypt_group_frame(&keyring, &plain, sequence).unwrap();
+        let secure = encrypt_group_frame(&keyring, &plain, sequence)
+            .expect("encrypt_group_frame(&keyring, &plain, sequence) should succeed");
 
         assert_eq!(secure.tpci, 0x03);
         assert_eq!(secure.data_length, 14);
@@ -357,18 +384,16 @@ mod tests {
         tampered.apci_data[8] ^= 1;
         assert!(decrypt_group_frame(&mut keyring, &tampered).is_err());
         assert_eq!(
-            keyring.get_sequence_number(&plain.source_addr),
+            keyring.sequence_number(&plain.source_addr),
             Some(sequence - 1)
         );
 
-        let restored = decrypt_group_frame(&mut keyring, &secure).unwrap();
+        let restored = decrypt_group_frame(&mut keyring, &secure)
+            .expect("decrypt_group_frame(&mut keyring, &secure) should succeed");
         assert_eq!(restored.tpci, plain.tpci);
         assert_eq!(restored.apci_data, plain.apci_data);
         assert_eq!(restored.data_length, plain.data_length);
-        assert_eq!(
-            keyring.get_sequence_number(&plain.source_addr),
-            Some(sequence)
-        );
+        assert_eq!(keyring.sequence_number(&plain.source_addr), Some(sequence));
         assert!(decrypt_group_frame(&mut keyring, &secure).is_err());
     }
 
@@ -381,7 +406,8 @@ mod tests {
         let frame = reference_frame();
 
         assert_eq!(
-            decrypt_group_payload(&keyring, &frame, &secured).unwrap(),
+            decrypt_group_payload(&keyring, &frame, &secured)
+                .expect("decrypt_group_payload(&keyring, &frame, &secured) should succeed"),
             (vec![0x00, 0x00], 160_170_101_607)
         );
 

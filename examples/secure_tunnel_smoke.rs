@@ -38,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
     let user_password = args.next().unwrap_or_else(|| device_auth_password.clone());
 
     println!("→ Connecting (TCP, secure) to {addr} ...");
-    let mut tunnel = Tunnel::new_tcp(addr);
+    let mut tunnel = Tunnel::new_with_tcp(addr);
     let user_id = args
         .next()
         .map(|value| value.parse())

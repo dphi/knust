@@ -1,10 +1,18 @@
 //! KNX telegram representation and handling.
 
+use super::apci::GroupValueServiceRef;
+use super::{CemiFrame, GroupValueService, PayloadEncoding, TpciFrame};
+use crate::error::{ProtocolError, Result};
 use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
-use std::time::Duration;
+#[cfg(feature = "dpt")]
+use crate::protocol::dpt::{DptValue, WriteValue};
+use std::cmp::Ordering;
+use std::fmt::{Display, Formatter};
+use std::time::{Duration, SystemTime};
 
-/// APCI service type — what kind of group message this is
+/// Classification of a decoded group or individual telegram.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TelegramType {
     /// `A_GroupValue_Read` — requesting current value (no payload)
     GroupValueRead,
@@ -18,8 +26,8 @@ pub enum TelegramType {
     IndividualControl,
 }
 
-impl std::fmt::Display for TelegramType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for TelegramType {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::GroupValueRead => write!(f, "GroupValueRead"),
             Self::GroupValueResponse => write!(f, "GroupValueResponse"),
@@ -59,7 +67,7 @@ pub struct Telegram {
     pub telegram_type: TelegramType,
 
     /// Timestamp when telegram was created/received
-    pub timestamp: std::time::SystemTime,
+    pub timestamp: SystemTime,
 }
 
 impl Telegram {
@@ -67,7 +75,7 @@ impl Telegram {
     ///
     /// `source` is left as [`IndividualAddress::default`] (`0.0.0`) —
     /// sending this via
-    /// [`Knx::send_telegram`](crate::application::Knx::send_telegram) fills
+    /// [`Knx::send_telegram`](crate::client::Knx::send_telegram) fills
     /// it in with the bus's own configured individual address, so callers
     /// never need to know or pass it themselves.
     #[must_use]
@@ -81,7 +89,7 @@ impl Telegram {
             telegram_type: TelegramType::GroupValueRead,
             compact_payload: true,
             tpci: 0,
-            timestamp: std::time::SystemTime::now(),
+            timestamp: SystemTime::now(),
         }
     }
 
@@ -102,38 +110,38 @@ impl Telegram {
             telegram_type: TelegramType::GroupValueWrite,
             compact_payload: true,
             tpci: 0,
-            timestamp: std::time::SystemTime::now(),
+            timestamp: SystemTime::now(),
         }
     }
 
-    pub(crate) fn from_cemi_frame(frame: super::CemiFrame) -> crate::Result<Self> {
+    pub(crate) fn from_cemi_frame(frame: CemiFrame) -> Result<Self> {
         let individual = matches!(frame.dest_addr, Address::Individual(_));
-        let tpci = super::TpciFrame::decode(frame.tpci);
+        let tpci = TpciFrame::decode(frame.tpci);
         let individual_data = individual
             && matches!(
                 tpci,
-                super::TpciFrame::DataUnconnected | super::TpciFrame::DataConnected { .. }
+                TpciFrame::DataUnconnected | TpciFrame::DataConnected { .. }
             );
         let individual_control = individual
             && matches!(
                 tpci,
-                super::TpciFrame::Connect
-                    | super::TpciFrame::Disconnect
-                    | super::TpciFrame::Ack { .. }
-                    | super::TpciFrame::Nak { .. }
+                TpciFrame::Connect
+                    | TpciFrame::Disconnect
+                    | TpciFrame::Ack { .. }
+                    | TpciFrame::Nak { .. }
             );
         if (individual_data && frame.apci_data.is_empty())
             || (individual_control && !frame.apci_data.is_empty())
             || (individual && !individual_data && !individual_control)
         {
-            return Err(crate::error::ProtocolError::InvalidFrame {
+            return Err(ProtocolError::InvalidFrame {
                 details: "Unsupported or malformed individual-address frame".to_owned(),
             }
             .into());
         }
 
         let service = (!individual_data && !individual_control)
-            .then(|| super::GroupValueService::decode(frame.tpci, &frame.apci_data).ok())
+            .then(|| GroupValueService::decode(frame.tpci, &frame.apci_data).ok())
             .flatten();
         let payload = if individual_data {
             frame.apci_data.clone()
@@ -149,9 +157,9 @@ impl Telegram {
             TelegramType::IndividualControl
         } else {
             match &service {
-                Some(super::GroupValueService::Read) => TelegramType::GroupValueRead,
-                Some(super::GroupValueService::Response(_)) => TelegramType::GroupValueResponse,
-                Some(super::GroupValueService::Write(_)) | None => TelegramType::GroupValueWrite,
+                Some(GroupValueService::Read) => TelegramType::GroupValueRead,
+                Some(GroupValueService::Response(_)) => TelegramType::GroupValueResponse,
+                Some(GroupValueService::Write(_)) | None => TelegramType::GroupValueWrite,
             }
         };
         Ok(Self {
@@ -163,13 +171,12 @@ impl Telegram {
             telegram_type,
             compact_payload: frame.apci_data.len() == 1,
             tpci: frame.tpci,
-            timestamp: std::time::SystemTime::now(),
+            timestamp: SystemTime::now(),
         })
     }
 
     /// Encode the raw individual APDU or a group-value service with its payload format.
     pub(crate) fn encode_apdu(&self) -> Vec<u8> {
-        use super::GroupValueService;
         if matches!(
             self.telegram_type,
             TelegramType::IndividualData | TelegramType::IndividualControl
@@ -177,14 +184,19 @@ impl Telegram {
             return self.payload.clone();
         }
         let service = match self.telegram_type {
-            TelegramType::GroupValueRead => GroupValueService::Read,
-            TelegramType::GroupValueResponse => GroupValueService::Response(self.payload.clone()),
-            TelegramType::GroupValueWrite => GroupValueService::Write(self.payload.clone()),
+            TelegramType::GroupValueRead => GroupValueServiceRef::Read,
+            TelegramType::GroupValueResponse => GroupValueServiceRef::Response(&self.payload),
+            TelegramType::GroupValueWrite => GroupValueServiceRef::Write(&self.payload),
             TelegramType::IndividualData | TelegramType::IndividualControl => {
                 unreachable!("handled above")
             }
         };
-        service.encode_with_compact_payload(self.compact_payload)
+        let encoding = if self.compact_payload {
+            PayloadEncoding::Compact
+        } else {
+            PayloadEncoding::Separate
+        };
+        service.encode(encoding)
     }
 
     /// Build an outgoing connectionless APDU for an individual address.
@@ -200,7 +212,7 @@ impl Telegram {
             telegram_type: TelegramType::IndividualData,
             compact_payload: false,
             tpci: 0,
-            timestamp: std::time::SystemTime::now(),
+            timestamp: SystemTime::now(),
         }
     }
 
@@ -226,7 +238,7 @@ impl Telegram {
             telegram_type,
             compact_payload: true,
             tpci: 0,
-            timestamp: std::time::SystemTime::now(),
+            timestamp: SystemTime::now(),
         }
     }
 
@@ -274,27 +286,25 @@ impl Telegram {
 #[cfg(feature = "dpt")]
 impl Telegram {
     /// Build an outgoing `GroupValueWrite` for `destination` from a
-    /// [`DptValue`](crate::protocol::dpt::DptValue) instead of an
+    /// [`DptValue`] instead of an
     /// already-encoded byte payload — accepts `T` itself, its plain inner
     /// value (`true` for a
     /// [`dpt_alias`](crate::dpt_alias)-generated switch DPT, etc.), or a
     /// human string (`"on"`); see
-    /// [`WriteValue`](crate::protocol::dpt::WriteValue). This is the same
-    /// resolve/validate/encode [`Knx::group_address`](crate::application::Knx::group_address)'s
+    /// [`WriteValue`]. This is the same
+    /// resolve/validate/encode [`Knx::group_address`](crate::client::Knx::group_address)'s
     /// typed `write` uses — reach for this directly when you want that
     /// ergonomics without registering the address first.
     ///
     /// # Errors
     ///
-    /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
-    /// if `T::DPT_NUMBER` has no registered runtime
-    /// [`DptType`](crate::protocol::dpt::DptType), `value` doesn't resolve
-    /// to a valid `T` (e.g. an unparseable string), or `T::validate` rejects
-    /// it.
-    pub fn group_write_value<T: crate::protocol::dpt::DptValue>(
+    /// Returns an error if `T::DPT_NUMBER` has no registered runtime
+    /// [`DptType`](crate::protocol::dpt::DptType), the input cannot be resolved,
+    /// or the resolved value fails validation or encoding.
+    pub fn group_write_value<T: DptValue>(
         destination: RawGroupAddress,
-        value: impl crate::protocol::dpt::WriteValue<T>,
-    ) -> crate::error::Result<Self> {
+        value: impl WriteValue<T>,
+    ) -> Result<Self> {
         let dpt = T::dpt_type()?;
         let value: T = value.resolve(dpt)?;
         value.validate()?;
@@ -304,7 +314,7 @@ impl Telegram {
     }
 
     /// Build an outgoing `GroupValueResponse` for `destination` from a
-    /// [`DptValue`](crate::protocol::dpt::DptValue) — same value-shape
+    /// [`DptValue`] — same value-shape
     /// ergonomics as [`Self::group_write_value`], for answering a
     /// `GroupValueRead` with the address's current value.
     ///
@@ -316,10 +326,10 @@ impl Telegram {
     /// # Errors
     ///
     /// Same as [`Self::group_write_value`].
-    pub fn group_response_value<T: crate::protocol::dpt::DptValue>(
+    pub fn group_response_value<T: DptValue>(
         destination: RawGroupAddress,
-        value: impl crate::protocol::dpt::WriteValue<T>,
-    ) -> crate::error::Result<Self> {
+        value: impl WriteValue<T>,
+    ) -> Result<Self> {
         let mut telegram = Self::group_write_value(destination, value)?;
         telegram.telegram_type = TelegramType::GroupValueResponse;
         Ok(telegram)
@@ -344,13 +354,13 @@ pub enum Priority {
 }
 
 impl PartialOrd for Priority {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for Priority {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         // Lower numeric values have higher priority
         // System (0) > Urgent (2) > Normal (1) > Low (3)
         let self_priority = match self {
@@ -372,7 +382,7 @@ impl Ord for Priority {
 }
 
 impl Priority {
-    /// Convert from u8 value
+    /// Decode the two low priority bits, ignoring the other bits of `value`.
     #[must_use]
     pub fn from_u8(value: u8) -> Self {
         match value & 0x03 {
@@ -390,6 +400,12 @@ impl Priority {
     }
 }
 
+impl From<Priority> for u8 {
+    fn from(value: Priority) -> Self {
+        value.to_u8()
+    }
+}
+
 /// Telegram direction
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -400,8 +416,8 @@ pub enum Direction {
     Outgoing,
 }
 
-impl std::fmt::Display for Direction {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for Direction {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Direction::Incoming => write!(f, "incoming"),
             Direction::Outgoing => write!(f, "outgoing"),
@@ -414,8 +430,51 @@ mod staleness_tests {
     use super::*;
     use crate::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 
+    #[test]
+    fn priority_byte_conversion_preserves_wire_values() {
+        for priority in [
+            Priority::System,
+            Priority::Normal,
+            Priority::Urgent,
+            Priority::Low,
+        ] {
+            let byte = u8::from(priority);
+            assert_eq!(Priority::from_u8(byte), priority);
+            assert_eq!(Priority::from_u8(byte | 0xfc), priority);
+        }
+    }
+
     fn ga() -> RawGroupAddress {
         RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3)
+    }
+
+    #[test]
+    fn group_apdu_encoding_matches_owned_service() {
+        for payload in [vec![], vec![0x21], vec![0x12, 0x34]] {
+            for encoding in [PayloadEncoding::Compact, PayloadEncoding::Separate] {
+                for telegram_type in [
+                    TelegramType::GroupValueRead,
+                    TelegramType::GroupValueResponse,
+                    TelegramType::GroupValueWrite,
+                ] {
+                    let mut telegram = Telegram::group_write(ga(), payload.clone());
+                    telegram.telegram_type = telegram_type;
+                    telegram.compact_payload = encoding == PayloadEncoding::Compact;
+                    let service = match telegram_type {
+                        TelegramType::GroupValueRead => GroupValueService::Read,
+                        TelegramType::GroupValueResponse => {
+                            GroupValueService::Response(payload.clone())
+                        }
+                        TelegramType::GroupValueWrite => GroupValueService::Write(payload.clone()),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        telegram.encode_apdu(),
+                        service.encode_with_payload_encoding(encoding)
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -466,15 +525,18 @@ mod value_tests {
 
     #[test]
     fn group_write_value_accepts_bool_and_string_and_matches_typed_encode() {
-        let from_bool = Telegram::group_write_value::<DPTSwitch>(ga(), true).unwrap();
+        let from_bool = Telegram::group_write_value::<DPTSwitch>(ga(), true)
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(from_bool.telegram_type, TelegramType::GroupValueWrite);
         assert_eq!(from_bool.direction, Direction::Outgoing);
         assert_eq!(from_bool.payload, vec![0x01]);
 
-        let from_str = Telegram::group_write_value::<DPTSwitch>(ga(), "on").unwrap();
+        let from_str = Telegram::group_write_value::<DPTSwitch>(ga(), "on")
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(from_str.payload, vec![0x01]);
 
-        let off = Telegram::group_write_value::<DPTSwitch>(ga(), false).unwrap();
+        let off = Telegram::group_write_value::<DPTSwitch>(ga(), false)
+            .expect("Telegram::group_write_value::<DPTSwitch>(ga(), ... should succeed");
         assert_eq!(off.payload, vec![0x00]);
     }
 
@@ -485,7 +547,8 @@ mod value_tests {
 
     #[test]
     fn group_response_value_is_a_response_not_a_write() {
-        let response = Telegram::group_response_value::<DPTSwitch>(ga(), true).unwrap();
+        let response = Telegram::group_response_value::<DPTSwitch>(ga(), true)
+            .expect("Telegram::group_response_value::<DPTSwitch>(ga(... should succeed");
         assert_eq!(response.telegram_type, TelegramType::GroupValueResponse);
         assert_eq!(response.direction, Direction::Outgoing);
         assert_eq!(response.payload, vec![0x01]);

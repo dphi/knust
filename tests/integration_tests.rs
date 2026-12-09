@@ -11,13 +11,15 @@ use knust::protocol::{IndividualAddress, RawGroupAddress};
 use knust::transport::BackoffConfig;
 use knust::{ConnectionConfig, ConnectionType, Knx, KnxError};
 use std::time::Duration;
-use tokio::time::timeout;
+use tokio::time;
 
 #[tokio::test]
 async fn builder_validates_the_selected_connection_mode() {
     use knust::error::ConfigurationError;
 
-    let gateway = "127.0.0.1:3671".parse().unwrap();
+    let gateway = "127.0.0.1:3671"
+        .parse()
+        .expect("\"127.0.0.1:3671\".parse() should succeed");
     assert!(matches!(
         Knx::builder().build().await,
         Err(KnxError::Configuration(ConfigurationError::MissingParameter { parameter }))
@@ -25,14 +27,14 @@ async fn builder_validates_the_selected_connection_mode() {
     ));
     for address in ["0.0.0.0:3671", "127.0.0.1:0", "224.0.23.12:3671"] {
         assert!(matches!(
-            Knx::builder().tunnel(address.parse().unwrap()).build().await,
+            Knx::builder().tunnel(address.parse().expect("address.parse() should succeed")).build().await,
             Err(KnxError::Configuration(ConfigurationError::InvalidValue { parameter, .. }))
                 if parameter == "gateway"
         ));
     }
     let mismatched = Knx::builder()
         .tcp_tunnel(gateway)
-        .local_ip("::1".parse().unwrap());
+        .local_ip("::1".parse().expect("\"::1\".parse() should succeed"));
     assert!(matches!(
         mismatched.build().await,
         Err(KnxError::Configuration(
@@ -54,7 +56,7 @@ async fn builder_validates_the_selected_connection_mode() {
         .routing(Some(std::net::Ipv4Addr::LOCALHOST))
         .build()
         .await
-        .unwrap();
+        .expect("Knx::builder() .tunnel(gateway) .routing(Some(s... should succeed");
     assert_eq!(routing.config().connection_type, ConnectionType::Routing);
     assert_eq!(
         routing.config().local_ip,
@@ -62,14 +64,16 @@ async fn builder_validates_the_selected_connection_mode() {
     );
     assert_eq!(routing.config().gateway, None);
 
-    let scoped: std::net::SocketAddr = "[fe80::1%3]:4567".parse().unwrap();
+    let scoped: std::net::SocketAddr = "[fe80::1%3]:4567"
+        .parse()
+        .expect("\"[fe80::1%3]:4567\".parse() should succeed");
     let short_timeout = Duration::from_micros(750);
     let tcp = Knx::builder()
         .tcp_tunnel(scoped)
         .timeout(short_timeout)
         .build()
         .await
-        .unwrap();
+        .expect("Knx::builder() .tcp_tunnel(scoped) .timeout(sho... should succeed");
     assert_eq!(tcp.config().gateway, Some(scoped));
     assert_eq!(tcp.config().timeout, short_timeout);
 }
@@ -79,12 +83,16 @@ async fn builder_validates_the_selected_connection_mode() {
 async fn secure_connection_requires_the_secure_feature() {
     let config = ConnectionConfig {
         connection_type: ConnectionType::SecureTunneling,
-        gateway: Some("127.0.0.1:3671".parse().unwrap()),
+        gateway: Some(
+            "127.0.0.1:3671"
+                .parse()
+                .expect("\"127.0.0.1:3671\".parse() should succeed"),
+        ),
         security: Some(knust::transport::SecurityConfig::new("fixture", "fixture")),
         ..Default::default()
     };
     assert!(matches!(
-        Knx::new(config).await,
+        Knx::try_new(config).await,
         Err(KnxError::Configuration(knust::error::ConfigurationError::ValidationError { details }))
             if details.contains("requires the `secure` feature")
     ));
@@ -99,7 +107,9 @@ async fn tunnel_builders_honor_the_local_bind_ip() -> Result<(), KnxError> {
     use std::net::Ipv4Addr;
 
     let server = TunnelServer::bind(
-        "127.0.0.1:0".parse().unwrap(),
+        "127.0.0.1:0"
+            .parse()
+            .expect("\"127.0.0.1:0\".parse() should succeed"),
         IndividualAddress::new(1, 1, 240),
     )
     .await?;
@@ -137,7 +147,7 @@ async fn tunnel_builders_honor_the_local_bind_ip() -> Result<(), KnxError> {
 #[tokio::test]
 async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), KnxError> {
     use knust::ConnectionState;
-    use knust::application::callbacks::ConnectionCallbackFn;
+    use knust::client::callbacks::ConnectionCallbackFn;
     use knust::transport::TunnelServer;
     use std::sync::{Arc, Mutex};
 
@@ -147,12 +157,17 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
     #[async_trait::async_trait]
     impl ConnectionCallbackFn for States {
         async fn call(&self, state: ConnectionState) {
-            self.0.lock().unwrap().push(state);
+            self.0
+                .lock()
+                .expect("self.0.lock() should succeed")
+                .push(state);
         }
     }
 
     let server = TunnelServer::bind(
-        "127.0.0.1:0".parse().unwrap(),
+        "127.0.0.1:0"
+            .parse()
+            .expect("\"127.0.0.1:0\".parse() should succeed"),
         IndividualAddress::new(1, 1, 240),
     )
     .await?;
@@ -177,10 +192,10 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
     #[cfg(not(feature = "dpt"))]
     knx.send_telegram(&Telegram::group_write(address, vec![1]))
         .await?;
-    let received = timeout(Duration::from_secs(1), incoming.recv())
+    let received = time::timeout(Duration::from_secs(1), incoming.recv())
         .await
-        .unwrap()
-        .unwrap();
+        .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed")
+        .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed");
     assert_eq!(received.source, knx.individual_address());
     assert_eq!(
         received.destination,
@@ -191,10 +206,10 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
         let switch = knx.group_address::<knust::protocol::dpt::DPTSwitch>(address)?;
         let mut updates = switch.subscribe()?;
         server.send(Telegram::group_write(address, vec![1])).await?;
-        let update = timeout(Duration::from_secs(1), updates.recv())
+        let update = time::timeout(Duration::from_secs(1), updates.recv())
             .await
-            .unwrap()
-            .unwrap()?;
+            .expect("time::timeout(Duration::from_secs(1), updates.r... should succeed")
+            .expect("time::timeout(Duration::from_secs(1), updates.r... should succeed")?;
         assert!(update.value());
     }
     knx.start().await?;
@@ -202,7 +217,11 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
     assert_eq!(knx.state(), ConnectionState::Disconnected);
     assert!(knx.start().await.is_err());
     assert_eq!(
-        states.0.lock().unwrap().as_slice(),
+        states
+            .0
+            .lock()
+            .expect("states.0.lock() should succeed")
+            .as_slice(),
         [
             ConnectionState::Connecting,
             ConnectionState::Connected,
@@ -225,8 +244,16 @@ fn write_telegram(destination: RawGroupAddress, payload: Vec<u8>) -> Telegram {
 async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     let config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("127.0.0.1:3671".parse().unwrap()),
-        local_ip: Some("127.0.0.1".parse().unwrap()),
+        gateway: Some(
+            "127.0.0.1:3671"
+                .parse()
+                .expect("\"127.0.0.1:3671\".parse() should succeed"),
+        ),
+        local_ip: Some(
+            "127.0.0.1"
+                .parse()
+                .expect("\"127.0.0.1\".parse() should succeed"),
+        ),
         individual_address: IndividualAddress::new(1, 1, 1),
         security: None,
         timeout: Duration::from_millis(5000),
@@ -234,10 +261,10 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
         reconnect_backoff: BackoffConfig::default(),
     };
 
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     // 1. Switch on the living room light's group address
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 2, 1)?,
@@ -252,7 +279,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     }
 
     // 2. Set brightness
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 2, 2)?,
@@ -269,7 +296,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
     }
 
     // 3. Switch on the kitchen light's group address
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(5),
         knx.send_telegram(&write_telegram(
             RawGroupAddress::from_parts(1, 3, 1)?,
@@ -311,7 +338,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         ..Default::default()
     };
 
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
 
     let addresses = vec![
         RawGroupAddress::from_parts(1, 1, 1)?,
@@ -325,7 +352,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         let knx_clone = knx.clone();
         let addr = *addr;
         tasks.push(tokio::spawn(async move {
-            timeout(
+            time::timeout(
                 Duration::from_secs(5),
                 knx_clone.send_telegram(&write_telegram(addr, vec![0x01])),
             )
@@ -349,7 +376,7 @@ async fn test_multi_target_coordination() -> Result<(), KnxError> {
         let knx_clone = knx.clone();
         let addr = *addr;
         brightness_tasks.push(tokio::spawn(async move {
-            timeout(
+            time::timeout(
                 Duration::from_secs(5),
                 knx_clone.send_telegram(&write_telegram(addr, vec![brightness])),
             )
@@ -387,7 +414,9 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     use knust::transport::{SecurityConfig, TunnelServer};
 
     let server = TunnelServer::bind_secure(
-        "127.0.0.1:0".parse().unwrap(),
+        "127.0.0.1:0"
+            .parse()
+            .expect("\"127.0.0.1:0\".parse() should succeed"),
         "1.1.240".parse()?,
         SessionConfig {
             user_id: 2,
@@ -411,10 +440,10 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     let mut updates = switch.subscribe()?;
 
     switch.write(true).await?;
-    let received = timeout(Duration::from_secs(1), incoming.recv())
+    let received = time::timeout(Duration::from_secs(1), incoming.recv())
         .await
-        .unwrap()
-        .unwrap();
+        .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed")
+        .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed");
     assert_eq!(
         received.destination,
         knust::protocol::Address::Group(address)
@@ -422,10 +451,10 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
     assert_eq!(received.payload, vec![1]);
 
     server.send(Telegram::group_write(address, vec![0])).await?;
-    let received = timeout(Duration::from_secs(1), updates.recv())
+    let received = time::timeout(Duration::from_secs(1), updates.recv())
         .await
-        .unwrap()
-        .unwrap()?;
+        .expect("time::timeout(Duration::from_secs(1), updates.r... should succeed")
+        .expect("time::timeout(Duration::from_secs(1), updates.r... should succeed")?;
     assert!(!received.value());
     knx.shutdown().await?;
     server.shutdown();
@@ -437,7 +466,11 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
 async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
     let config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
-        gateway: Some("192.168.255.255:3671".parse().unwrap()), // Invalid IP
+        gateway: Some(
+            "192.168.255.255:3671"
+                .parse()
+                .expect("\"192.168.255.255:3671\".parse() should succeed"),
+        ), // Invalid IP
         timeout: Duration::from_millis(5000),
         auto_reconnect: false,
         reconnect_backoff: BackoffConfig::default(),
@@ -446,7 +479,7 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
     };
 
     // This should fail to connect
-    let result = timeout(Duration::from_secs(5), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(5), Knx::try_new(config)).await;
 
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with invalid gateway"),
@@ -473,10 +506,10 @@ async fn test_error_handling_and_recovery() -> Result<(), KnxError> {
 
         ..Default::default()
     };
-    let knx = Knx::new(config).await?;
+    let knx = Knx::try_new(config).await?;
     let addr = RawGroupAddress::from_parts(1, 1, 1)?;
 
-    let result = timeout(
+    let result = time::timeout(
         Duration::from_secs(2),
         knx.send_telegram(&write_telegram(addr, vec![0x01])),
     )
@@ -514,7 +547,7 @@ async fn test_configuration_validation() {
     };
 
     // This should be handled gracefully
-    let result = timeout(Duration::from_secs(2), Knx::new(config)).await;
+    let result = time::timeout(Duration::from_secs(2), Knx::try_new(config)).await;
     match result {
         Ok(Ok(_)) => println!("⚠ Unexpected success with incomplete config"),
         Ok(Err(e)) => println!("✓ Expected error with incomplete config: {e}"),
@@ -538,11 +571,11 @@ async fn test_resource_cleanup() -> Result<(), KnxError> {
 
     // Create and destroy multiple Knx instances
     for i in 0u8..5 {
-        let knx = Knx::new(config.clone()).await?;
+        let knx = Knx::try_new(config.clone()).await?;
         let addr = RawGroupAddress::from_parts(1, 1, i + 1)?;
 
         // Simulate some operations
-        let _ = timeout(
+        let _ = time::timeout(
             Duration::from_millis(100),
             knx.send_telegram(&write_telegram(addr, vec![0x01])),
         )

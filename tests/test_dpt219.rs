@@ -1,13 +1,16 @@
 #![cfg(feature = "dpt")]
-use knust::protocol::dpt::{AlarmInfo, DPTAlarmInfo, DptPayload, DptRegistry, DptType, DptValue};
-use knust::protocol::{Telegram, address::RawGroupAddress};
+use knust::protocol::Telegram;
+use knust::protocol::address::RawGroupAddress;
+use knust::protocol::dpt::{AlarmInfo, DPTAlarmInfo, DptPayload, DptType, DptValue};
 
 #[test]
 fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
-    let reg = DptRegistry::new();
     assert_eq!("219.001".parse::<DptType>().ok(), Some(DptType::AlarmInfo));
     assert_eq!(
-        reg.dpt_number_for_value_type("alarm_info").unwrap(),
+        DptType::from_value_type("alarm_info")
+            .map(|dpt| dpt.to_string())
+            .ok_or("unknown value type")
+            .expect("datapoint operation should succeed"),
         "219.001"
     );
     for priority in 0..=u8::MAX {
@@ -19,21 +22,25 @@ fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
             assert_eq!(typed.is_ok(), valid);
             assert_eq!(view.is_ok(), valid);
             if valid {
-                let value = typed.unwrap().value();
+                let value = typed.expect("typed should succeed").value();
                 assert_eq!(
                     value.alarm_priority,
                     if priority == 3 { None } else { Some(priority) }
                 );
                 assert_eq!(
-                    DptPayload::from(view.unwrap()),
+                    DptPayload::from_view(view.expect("view should succeed")),
                     DptPayload::AlarmInfo(value)
                 );
                 assert_eq!(
-                    DPTAlarmInfo::new(value).unwrap().as_bytes(),
+                    DPTAlarmInfo::try_new(value)
+                        .expect("DPTAlarmInfo::try_new(value) should succeed")
+                        .as_bytes(),
                     [7, priority, area, 42, 15, 7]
                 );
                 assert_eq!(
-                    DptType::AlarmInfo.parse(&value.to_string()).unwrap(),
+                    DptType::AlarmInfo
+                        .parse(&value.to_string())
+                        .expect("test value should be available"),
                     [7, priority, area, 42, 15, 7]
                 );
             }
@@ -53,18 +60,27 @@ fn alarm_info_checks_priority_area_and_ignores_reserved_bits() {
         locked: true,
     };
     assert_eq!(
-        DPTAlarmInfo::new(value).unwrap().as_bytes(),
+        DPTAlarmInfo::try_new(value)
+            .expect("DPTAlarmInfo::try_new(value) should succeed")
+            .as_bytes(),
         [1, 3, 10, 255, 1, 5]
     );
     assert_eq!(
         Telegram::group_write_value::<DPTAlarmInfo>(
-            RawGroupAddress::try_from_raw(1).unwrap(),
+            RawGroupAddress::try_from_raw(1)
+                .expect("RawGroupAddress::try_from_raw(1) should succeed"),
             value
         )
-        .unwrap()
+        .expect("value should be present")
         .payload,
         [1, 3, 10, 255, 1, 5]
     );
-    assert!(reg.decode("219.001", &[1, 3, 10, 255, 1, 5]).is_ok());
+    assert!(
+        "219.001"
+            .parse::<DptType>()
+            .expect("known DPT number")
+            .decode_ref(&[1, 3, 10, 255, 1, 5])
+            .is_ok()
+    );
     assert!(DPTAlarmInfo::decode(&[0; 5]).is_err());
 }

@@ -6,14 +6,34 @@
 
 use log::{debug, error, info, trace, warn};
 use std::collections::HashMap;
-use std::fmt;
-use std::sync::{Arc, RwLock};
+use std::fmt::{self, Display, Formatter};
+use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Instant;
 
 /// Log levels for different components — re-exported from the `log` crate.
 pub use log::Level as LogLevel;
 
+/// Whether protocol events are logged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProtocolEventLogging {
+    /// Log protocol events.
+    Enabled,
+    /// Do not log protocol events.
+    Disabled,
+}
+
+/// Whether raw frames are logged as hex dumps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HexDumpLogging {
+    /// Log hex dumps.
+    Enabled,
+    /// Do not log hex dumps.
+    Disabled,
+}
+
 /// Component categories for targeted logging
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Component {
     /// Transport layer (connections, sockets)
     Transport,
@@ -33,8 +53,8 @@ pub enum Component {
     Queue,
 }
 
-impl fmt::Display for Component {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for Component {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Component::Transport => write!(f, "transport"),
             Component::Protocol => write!(f, "protocol"),
@@ -96,7 +116,7 @@ impl LoggingConfig {
 
     /// Get log level for a component
     #[must_use]
-    pub fn get_component_level(&self, component: Component) -> LogLevel {
+    pub fn component_level(&self, component: Component) -> LogLevel {
         if let Ok(levels) = self.component_levels.read() {
             levels
                 .get(&component)
@@ -108,13 +128,13 @@ impl LoggingConfig {
     }
 
     /// Enable or disable protocol event logging
-    pub fn set_protocol_events(&mut self, enabled: bool) {
-        self.protocol_events = enabled;
+    pub fn set_protocol_events(&mut self, logging: ProtocolEventLogging) {
+        self.protocol_events = logging == ProtocolEventLogging::Enabled;
     }
 
     /// Enable or disable hex dump logging
-    pub fn set_hex_dump(&mut self, enabled: bool) {
-        self.hex_dump = enabled;
+    pub fn set_hex_dump(&mut self, logging: HexDumpLogging) {
+        self.hex_dump = logging == HexDumpLogging::Enabled;
     }
 
     /// Set maximum hex dump size
@@ -125,7 +145,7 @@ impl LoggingConfig {
     /// Check if logging is enabled for a component at a specific level
     #[must_use]
     pub fn is_enabled(&self, component: Component, level: LogLevel) -> bool {
-        let component_level = self.get_component_level(component);
+        let component_level = self.component_level(component);
         level <= component_level && log::log_enabled!(level)
     }
 
@@ -143,7 +163,7 @@ impl LoggingConfig {
 }
 
 /// Global logging configuration instance
-static LOGGING_CONFIG: std::sync::OnceLock<LoggingConfig> = std::sync::OnceLock::new();
+static LOGGING_CONFIG: OnceLock<LoggingConfig> = OnceLock::new();
 
 /// Initialize the logging system
 pub fn init_logging(config: LoggingConfig) {
@@ -152,7 +172,6 @@ pub fn init_logging(config: LoggingConfig) {
 
 /// Get the global logging configuration
 fn get_config() -> &'static LoggingConfig {
-    use std::sync::OnceLock;
     static DEFAULT_CONFIG: OnceLock<LoggingConfig> = OnceLock::new();
 
     LOGGING_CONFIG
@@ -174,7 +193,7 @@ pub fn log_message(component: Component, level: LogLevel, message: &str) {
     }
 }
 
-/// Log a formatted message for a specific component
+/// Log for a component and level using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_component {
     ($component:expr, $level:expr, $($arg:tt)*) => {
@@ -206,18 +225,19 @@ pub fn log_hex_dump(target: &str, description: &str, data: &[u8], max_size: usiz
 }
 
 /// Performance timing helper
+#[derive(Debug)]
+#[must_use = "finish the timer to log the duration"]
 pub struct Timer {
-    start: std::time::Instant,
+    start: Instant,
     component: Component,
     operation: String,
 }
 
 impl Timer {
     /// Start timing an operation
-    #[must_use]
     pub fn start(component: Component, operation: &str) -> Self {
         Self {
-            start: std::time::Instant::now(),
+            start: Instant::now(),
             component,
             operation: operation.to_string(),
         }
@@ -244,60 +264,99 @@ impl Timer {
     }
 }
 
-/// Convenience macros for component-specific logging
+/// Log a transport message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_transport {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Transport, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Transport,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a protocol message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_protocol {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Protocol, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Protocol,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a device message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_device {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Device, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Device,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a security message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_security {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Security, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Security,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a configuration message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_config {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Configuration, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Configuration,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a discovery message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_discovery {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Discovery, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Discovery,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log an application message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_application {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Application, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Application,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
+/// Log a queue message using [`format!`]-style arguments.
 #[macro_export]
 macro_rules! log_queue {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($crate::logging::Component::Queue, $level, &format!($($arg)*))
+        $crate::logging::log_message(
+            $crate::logging::Component::Queue,
+            $level,
+            &format!($($arg)*)
+        )
     };
 }
 
@@ -325,23 +384,17 @@ mod tests {
         let mut config = LoggingConfig::new();
 
         // Test default level
-        assert_eq!(
-            config.get_component_level(Component::Transport),
-            LogLevel::Info
-        );
+        assert_eq!(config.component_level(Component::Transport), LogLevel::Info);
 
         // Test setting component level
         config.set_component_level(Component::Transport, LogLevel::Debug);
         assert_eq!(
-            config.get_component_level(Component::Transport),
+            config.component_level(Component::Transport),
             LogLevel::Debug
         );
 
         // Test other components still use default
-        assert_eq!(
-            config.get_component_level(Component::Protocol),
-            LogLevel::Info
-        );
+        assert_eq!(config.component_level(Component::Protocol), LogLevel::Info);
     }
 
     #[test]

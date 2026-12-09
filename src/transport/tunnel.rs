@@ -13,22 +13,28 @@
 //! Constructors perform no network I/O; the transport is established lazily in
 //! [`Tunnel::connect`] (or `Tunnel::connect_secure` with the `secure` feature).
 
+use std::any::Any;
+use std::fmt::{Debug, Formatter};
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
+use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::Notify;
+use tokio::time::Instant as TokioInstant;
 
-use tokio::time::{timeout, timeout_at};
+use tokio::time;
 
 #[cfg(feature = "secure")]
 use super::SecurityConfig;
-use super::address_probe::auto_select_address;
+use super::address_probe;
 use super::address_registry::AddressRegistry;
 use super::connection::{Connection, ConnectionStats, TransportState};
+use super::frame_router::FrameRouter;
 use super::frame_transport::{FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport};
-use super::heartbeat::{HeartbeatConfig, HeartbeatEvent, HeartbeatMonitor};
-use super::router::FrameRouter;
-use crate::error::{ProtocolError, Result, TransportError};
+use super::heartbeat_monitor::{HeartbeatConfig, HeartbeatEvent, HeartbeatMonitor};
+use crate::error::{KnxError, ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::address::IndividualAddress;
@@ -44,21 +50,28 @@ use crate::security::SecureSession;
 use crate::security::SessionConfig;
 
 /// Result of validating an incoming tunnelling request's sequence number.
+#[must_use]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SequenceValidationResult {
     /// Sequence number is the expected one; process the frame.
     Valid,
     /// Sequence number is one less than expected (duplicate); ack but drop.
     Duplicate,
     /// Sequence number is out of order; potential lost frame.
-    Invalid { expected: u8, received: u8 },
+    Invalid {
+        /// Expected input format.
+        expected: u8,
+        /// The received.
+        received: u8,
+    },
 }
 
 #[cfg(feature = "secure")]
 #[derive(Default)]
 struct SecureActivity {
-    last: tokio::sync::Mutex<Option<Instant>>,
-    changed: tokio::sync::Notify,
+    last: AsyncMutex<Option<Instant>>,
+    changed: Notify,
 }
 
 #[cfg(feature = "secure")]
@@ -77,21 +90,21 @@ impl SecureActivity {
 /// A KNX/IP tunnel connection, transport-agnostic.
 pub struct Tunnel {
     kind: TransportKind,
-    transport: std::sync::Mutex<Option<Arc<dyn FrameTransport>>>,
+    transport: StdMutex<Option<Arc<dyn FrameTransport>>>,
     gateway_addr: SocketAddr,
     local_ip: Option<std::net::IpAddr>,
-    local_addr: std::sync::Mutex<Option<SocketAddr>>,
+    local_addr: StdMutex<Option<SocketAddr>>,
     local_hpai: Hpai,
     channel_id: u8,
     sequence_counter: AtomicU8,
     expected_sequence_number: AtomicU8,
-    state: std::sync::RwLock<TransportState>,
-    stats: std::sync::RwLock<ConnectionStats>,
+    state: RwLock<TransportState>,
+    stats: RwLock<ConnectionStats>,
     connection_timeout: Duration,
     established_at: Option<Instant>,
     router: Arc<FrameRouter>,
-    send_lock: tokio::sync::Mutex<()>,
-    heartbeat: std::sync::RwLock<Option<Arc<HeartbeatMonitor>>>,
+    send_lock: AsyncMutex<()>,
+    heartbeat: RwLock<Option<Arc<HeartbeatMonitor>>>,
     #[cfg(feature = "secure")]
     secure_session: Option<Arc<tokio::sync::RwLock<SecureSession>>>,
     #[cfg(feature = "secure")]
@@ -99,7 +112,7 @@ pub struct Tunnel {
     #[cfg(feature = "secure")]
     secure_keepalive_cancel: Option<tokio::sync::oneshot::Sender<()>>,
     #[cfg(feature = "secure")]
-    secure_send_lock: Arc<tokio::sync::Mutex<()>>,
+    secure_send_lock: Arc<AsyncMutex<()>>,
     /// Address explicitly configured for this tunnel; requested via Extended CRI
     /// during [`Tunnel::connect`]. `None` unless address management is enabled.
     configured_address: Option<IndividualAddress>,
@@ -107,40 +120,57 @@ pub struct Tunnel {
     /// management, in which case `connect`/`disconnect` behave exactly as before.
     address_registry: Option<AddressRegistry>,
     /// The individual address in effect for this tunnel once connected.
-    individual_address: std::sync::Mutex<Option<IndividualAddress>>,
+    individual_address: StdMutex<Option<IndividualAddress>>,
+}
+
+impl Debug for Tunnel {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tunnel")
+            .field("kind", &self.kind)
+            .field("gateway_addr", &self.gateway_addr)
+            .field("channel_id", &self.channel_id)
+            .field("connection_timeout", &self.connection_timeout)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Tunnel {
     /// Create a UDP tunnel to `gateway_addr` (default 5s timeout). No I/O yet.
     #[must_use]
-    pub fn new_udp(gateway_addr: SocketAddr) -> Self {
-        Self::new_udp_with_timeout(gateway_addr, Duration::from_secs(5))
+    pub fn new_with_udp(gateway_addr: SocketAddr) -> Self {
+        Self::new_with_udp_and_timeout(gateway_addr, Duration::from_secs(5))
     }
 
     /// Create a UDP tunnel with a custom connection timeout. No I/O yet.
     #[must_use]
-    pub fn new_udp_with_timeout(gateway_addr: SocketAddr, connection_timeout: Duration) -> Self {
+    pub fn new_with_udp_and_timeout(
+        gateway_addr: SocketAddr,
+        connection_timeout: Duration,
+    ) -> Self {
         Self::build(
             TransportKind::Udp,
             gateway_addr,
-            Hpai::route_back(),
+            Hpai::new_with_route_back(),
             connection_timeout,
         )
     }
 
     /// Create a TCP tunnel to `gateway_addr` (default 5s timeout). No I/O yet.
     #[must_use]
-    pub fn new_tcp(gateway_addr: SocketAddr) -> Self {
-        Self::new_tcp_with_timeout(gateway_addr, Duration::from_secs(5))
+    pub fn new_with_tcp(gateway_addr: SocketAddr) -> Self {
+        Self::new_with_tcp_and_timeout(gateway_addr, Duration::from_secs(5))
     }
 
     /// Create a TCP tunnel with a custom connection timeout. No I/O yet.
     #[must_use]
-    pub fn new_tcp_with_timeout(gateway_addr: SocketAddr, connection_timeout: Duration) -> Self {
+    pub fn new_with_tcp_and_timeout(
+        gateway_addr: SocketAddr,
+        connection_timeout: Duration,
+    ) -> Self {
         Self::build(
             TransportKind::Tcp,
             gateway_addr,
-            Hpai::new_tcp_route_back(),
+            Hpai::new_with_tcp_route_back(),
             connection_timeout,
         )
     }
@@ -153,21 +183,21 @@ impl Tunnel {
     ) -> Self {
         Self {
             kind,
-            transport: std::sync::Mutex::new(None),
+            transport: StdMutex::new(None),
             gateway_addr,
             local_ip: None,
-            local_addr: std::sync::Mutex::new(None),
+            local_addr: StdMutex::new(None),
             local_hpai,
             channel_id: 0,
             sequence_counter: AtomicU8::new(0),
             expected_sequence_number: AtomicU8::new(0),
-            state: std::sync::RwLock::new(TransportState::Disconnected),
-            stats: std::sync::RwLock::new(ConnectionStats::default()),
+            state: RwLock::new(TransportState::Disconnected),
+            stats: RwLock::new(ConnectionStats::default()),
             connection_timeout,
             established_at: None,
             router: Arc::new(FrameRouter::new()),
-            send_lock: tokio::sync::Mutex::new(()),
-            heartbeat: std::sync::RwLock::new(None),
+            send_lock: AsyncMutex::new(()),
+            heartbeat: RwLock::new(None),
             #[cfg(feature = "secure")]
             secure_session: None,
             #[cfg(feature = "secure")]
@@ -175,10 +205,10 @@ impl Tunnel {
             #[cfg(feature = "secure")]
             secure_keepalive_cancel: None,
             #[cfg(feature = "secure")]
-            secure_send_lock: Arc::new(tokio::sync::Mutex::new(())),
+            secure_send_lock: Arc::new(AsyncMutex::new(())),
             configured_address: None,
             address_registry: None,
-            individual_address: std::sync::Mutex::new(None),
+            individual_address: StdMutex::new(None),
         }
     }
 
@@ -187,10 +217,11 @@ impl Tunnel {
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
             .lock()
-            .unwrap()
+            .expect("local address lock poisoned")
             .unwrap_or_else(|| SocketAddr::from(([0, 0, 0, 0], 0)))
     }
 
@@ -199,7 +230,7 @@ impl Tunnel {
     /// collision-safe claiming plus an optional explicitly configured address
     /// (requested from the gateway via Extended CRI during [`Tunnel::connect`]).
     ///
-    /// Consumes and returns `self` for chaining after `new_udp*`/`new_tcp*`.
+    /// Consumes and returns `self` for chaining after a tunnel constructor.
     #[must_use]
     pub fn with_address_management(
         mut self,
@@ -229,14 +260,17 @@ impl Tunnel {
     ///
     /// Panics if the internal lock is poisoned.
     pub fn individual_address(&self) -> Option<IndividualAddress> {
-        *self.individual_address.lock().unwrap()
+        *self
+            .individual_address
+            .lock()
+            .expect("individual address lock poisoned")
     }
 
     /// Get the active transport, or an error if not connected.
     fn transport(&self) -> Result<Arc<dyn FrameTransport>> {
         self.transport
             .lock()
-            .unwrap()
+            .expect("tunnel transport lock poisoned")
             .clone()
             .ok_or_else(|| TransportError::ConnectionClosed.into())
     }
@@ -245,22 +279,25 @@ impl Tunnel {
     async fn establish_transport(&self) -> Result<Arc<dyn FrameTransport>> {
         let (transport, local): (Arc<dyn FrameTransport>, SocketAddr) = match self.kind {
             TransportKind::Udp => {
-                let (t, l) =
+                let connected =
                     UdpFrameTransport::connect_from(self.gateway_addr, self.local_ip).await?;
-                (Arc::new(t), l)
+                (Arc::new(connected.transport), connected.local_addr)
             }
             TransportKind::Tcp => {
-                let (t, l) = TcpFrameTransport::connect_from(
+                let connected = TcpFrameTransport::connect_from(
                     self.gateway_addr,
                     self.connection_timeout,
                     self.local_ip,
                 )
                 .await?;
-                (Arc::new(t), l)
+                (Arc::new(connected.transport), connected.local_addr)
             }
         };
-        *self.transport.lock().unwrap() = Some(transport.clone());
-        *self.local_addr.lock().unwrap() = Some(local);
+        *self
+            .transport
+            .lock()
+            .expect("tunnel transport lock poisoned") = Some(transport.clone());
+        *self.local_addr.lock().expect("local address lock poisoned") = Some(local);
         log_transport!(
             LogLevel::Info,
             "{:?} tunnel transport ready: local={}, gateway={}",
@@ -287,15 +324,17 @@ impl Tunnel {
     /// isn't a `ConnectResponse` or a configured individual address is
     /// unavailable, or [`TransportError::ConnectionFailed`] if the gateway
     /// rejects the connection.
+    ///
+    /// # Panics
+    ///
+    /// Panics if an internal state, transport, or address-registry lock is poisoned.
     pub async fn connect(&mut self) -> Result<()> {
         log_transport!(
             LogLevel::Info,
             "Establishing tunnel to {}",
             self.gateway_addr
         );
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connecting;
 
         let result = async {
             self.establish_transport().await?;
@@ -308,9 +347,7 @@ impl Tunnel {
                 self.finish_connect(channel_id, assigned_address).await
             }
             Err(e) => {
-                if let Ok(mut s) = self.state.write() {
-                    *s = TransportState::Failed;
-                }
+                *self.state.write().expect("tunnel state lock poisoned") = TransportState::Failed;
                 if let Ok(mut stats) = self.stats.write() {
                     stats.record_connection_error(&e);
                 }
@@ -330,8 +367,8 @@ impl Tunnel {
     /// exactly as before for that path).
     async fn send_connect_request(&self) -> Result<(u8, Option<IndividualAddress>)> {
         let mut connect_request = match self.kind {
-            TransportKind::Udp => ConnectRequest::new_route_back(),
-            TransportKind::Tcp => ConnectRequest::new_tcp_route_back(),
+            TransportKind::Udp => ConnectRequest::new_with_route_back(),
+            TransportKind::Tcp => ConnectRequest::new_with_tcp_route_back(),
         };
         // Address management opt-in: if an explicit address is configured,
         // validate it against the registry (collision check) and request it
@@ -353,7 +390,7 @@ impl Tunnel {
         let request = KnxIpFrame::new(ServiceType::ConnectRequest, connect_request.serialize());
         self.send_frame(&request.serialize()).await?;
 
-        let response_data = timeout(self.connection_timeout, self.recv_frame())
+        let response_data = time::timeout(self.connection_timeout, self.recv_frame())
             .await
             .map_err(|_| {
                 log_transport!(
@@ -407,9 +444,7 @@ impl Tunnel {
     ) -> Result<()> {
         self.channel_id = channel_id;
         self.established_at = Some(Instant::now());
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connected;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connected;
 
         // Address management (opt-in): only runs when a registry is
         // configured. Determine the final address, claim it, and store it.
@@ -430,13 +465,16 @@ impl Tunnel {
                     .configured_address
                     .or(assigned_address)
                     .map_or((0, 0), |a| (a.area(), a.line()));
-                auto_select_address(&*self, registry, area, line).await?
+                address_probe::auto_select_address(&*self, registry, area, line).await?
             };
             // Claim the final address (propagates Err on collision).
             registry.claim(addr)?;
             final_addr = Some(addr);
         }
-        *self.individual_address.lock().unwrap() = final_addr;
+        *self
+            .individual_address
+            .lock()
+            .expect("individual address lock poisoned") = final_addr;
 
         match final_addr {
             Some(addr) => log_transport!(
@@ -454,22 +492,21 @@ impl Tunnel {
         Ok(())
     }
 
-    /// Establish a secure session (KNX IP Secure handshake) over this transport.
-    // TODO: no real device has completed a full authenticated round trip yet; re-test when current credentials are available.\n    /// # Errors
-    ///
-    /// Returns [`TransportError::SocketError`]/[`TransportError::ConnectionFailed`]
-    /// if the underlying transport can't connect,
-    /// [`TransportError::Timeout`] if the gateway doesn't respond to the
-    /// SessionRequest/Authenticate within the connection timeout,
-    /// [`TransportError::InvalidConfiguration`] if the SessionResponse/Status
-    /// frames are malformed, a [`crate::error::SecurityError`] if session key
-    /// derivation or MAC verification fails, or the same errors as
-    /// [`Self::connect`] for the KNX-layer handshake that follows.
-    #[cfg(feature = "secure")]
+    /// Establish a secure session and then the KNX tunnel over this transport.
     ///
     /// # Errors
     ///
-    /// Returns an error if the request is invalid, the connection fails, or a response is invalid or times out.
+    /// Returns a transport error if connection or communication fails, a timeout
+    /// if a handshake response does not arrive, or a protocol or security error
+    /// if a response is malformed, unexpected, or fails authentication. The
+    /// subsequent KNX-layer handshake can return the errors from [`Self::connect`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if an internal state, transport, or address-registry lock is poisoned.
+    // TODO: no real device has completed a full authenticated round trip yet;
+    // re-test when current credentials are available.
+    #[cfg(feature = "secure")]
     pub async fn connect_secure(&mut self, security: &SecurityConfig) -> Result<()> {
         let transport = self.establish_transport().await?;
 
@@ -486,7 +523,7 @@ impl Tunnel {
         let frame = KnxIpFrame::new(ServiceType::SessionRequest, request.serialize()).serialize();
         transport.send_frame(&frame).await?;
 
-        let response_data = timeout(self.connection_timeout, transport.recv_frame())
+        let response_data = time::timeout(self.connection_timeout, transport.recv_frame())
             .await
             .map_err(|_| TransportError::Timeout {
                 timeout_ms: self.connection_timeout.as_millis() as u64,
@@ -515,7 +552,7 @@ impl Tunnel {
             .send_frame(&session.encrypt_frame(&frame).await?)
             .await?;
 
-        let status_data = timeout(self.connection_timeout, transport.recv_frame())
+        let status_data = time::timeout(self.connection_timeout, transport.recv_frame())
             .await
             .map_err(|_| TransportError::Timeout {
                 timeout_ms: self.connection_timeout.as_millis() as u64,
@@ -546,9 +583,7 @@ impl Tunnel {
         // transport layer — the KNX tunnel itself still needs its own
         // ConnectRequest/Response, now riding inside it (send_frame/recv_frame
         // encrypt/decrypt transparently once self.secure_session is set).
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Connecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Connecting;
         match self.send_connect_request().await {
             Ok((channel_id, assigned_address)) => {
                 self.finish_connect(channel_id, assigned_address).await
@@ -557,9 +592,7 @@ impl Tunnel {
                 if let Some(cancel) = self.secure_keepalive_cancel.take() {
                     let _ = cancel.send(());
                 }
-                if let Ok(mut s) = self.state.write() {
-                    *s = TransportState::Failed;
-                }
+                *self.state.write().expect("tunnel state lock poisoned") = TransportState::Failed;
                 if let Ok(mut stats) = self.stats.write() {
                     stats.record_connection_error(&e);
                 }
@@ -570,7 +603,7 @@ impl Tunnel {
 
     #[cfg(feature = "secure")]
     fn start_secure_keepalive(&mut self, interval: Duration) -> Result<()> {
-        let transport = self.transport()?.clone();
+        let transport = self.transport()?;
         let session = self
             .secure_session
             .as_ref()
@@ -592,7 +625,7 @@ impl Tunnel {
             loop {
                 let deadline = activity.last().await + interval;
                 tokio::select! {
-                    () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => {
+                    () = tokio::time::sleep_until(TokioInstant::from_std(deadline)) => {
                         if Instant::now() < deadline {
                             continue;
                         }
@@ -600,7 +633,8 @@ impl Tunnel {
                         if Instant::now() < activity.last().await + interval {
                             continue;
                         }
-                        let Ok(encrypted) = session.read().await.encrypt_frame(&keepalive).await else {
+                        let Ok(encrypted) = session.read().await.encrypt_frame(&keepalive).await
+                        else {
                             break;
                         };
                         if transport.send_frame(&encrypted).await.is_err() {
@@ -626,9 +660,7 @@ impl Tunnel {
     ///
     /// Panics if an internal lock is poisoned.
     pub async fn disconnect(&mut self) {
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Disconnecting;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Disconnecting;
         if self.channel_id != 0
             && let Err(e) = self.send_disconnect_request().await
         {
@@ -638,13 +670,15 @@ impl Tunnel {
         if let Some(cancel) = self.secure_keepalive_cancel.take() {
             let _ = cancel.send(());
         }
-        if let Ok(mut s) = self.state.write() {
-            *s = TransportState::Disconnected;
-        }
+        *self.state.write().expect("tunnel state lock poisoned") = TransportState::Disconnected;
         self.established_at = None;
         self.channel_id = 0;
         // Address management (opt-in): release any claimed address.
-        let address = self.individual_address.lock().unwrap().take();
+        let address = self
+            .individual_address
+            .lock()
+            .expect("individual address lock poisoned")
+            .take();
         if let (Some(registry), Some(address)) = (&self.address_registry, address) {
             registry.release(address);
         }
@@ -658,6 +692,10 @@ impl Tunnel {
     /// never established, or [`ProtocolError::InvalidFrame`] if the gateway
     /// sends a `DisconnectResponse` with a non-success status. A missing
     /// response (the gateway may close the socket first) is not an error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_disconnect(&self) -> Result<()> {
         if self.channel_id == 0 {
             return Ok(());
@@ -672,9 +710,9 @@ impl Tunnel {
 
         // Spec allows no response (gateway may close the socket first), so timeout is not an error.
         // Other frame types may arrive before the DisconnectResponse, so loop until we see it.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(1);
+        let deadline = TokioInstant::now() + Duration::from_secs(1);
         // timeout or recv error: spec allows no response, so `while let` exits cleanly.
-        while let Ok(Ok(data)) = timeout_at(deadline, self.recv_frame()).await {
+        while let Ok(Ok(data)) = time::timeout_at(deadline, self.recv_frame()).await {
             if let Ok(f) = KnxIpFrame::parse(&data)
                 && f.header.service_type == ServiceType::DisconnectResponse
                 && let Ok(resp) = DisconnectResponse::parse(&f.body)
@@ -699,6 +737,10 @@ impl Tunnel {
     ///
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_tunnelling_ack(
         &self,
         channel_id: u8,
@@ -720,6 +762,10 @@ impl Tunnel {
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, a [`crate::error::SecurityError`] if encryption
     /// fails, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_frame(&self, frame: &[u8]) -> Result<()> {
         #[cfg(feature = "secure")]
         let _secure_guard = if self.secure_session.is_some() {
@@ -791,7 +837,7 @@ impl Tunnel {
                 .router
                 .register_ack(ack_service, self.channel_id, frame.body[2]);
             self.send_signalled(data, transmitted).await?;
-            match timeout(Duration::from_secs(1), ack).await {
+            match time::timeout(Duration::from_secs(1), ack).await {
                 Ok(Ok(reply)) if reply.body[3] == 0 => return Ok(()),
                 Ok(Ok(reply)) if attempt + 1 == attempts => {
                     return Err(ProtocolError::InvalidFrame {
@@ -831,6 +877,10 @@ impl Tunnel {
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, a [`crate::error::SecurityError`] if decryption
     /// fails, or the underlying transport's receive error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn recv_frame(&self) -> Result<Vec<u8>> {
         let result = async {
             let transport = self.transport()?;
@@ -880,16 +930,20 @@ impl Tunnel {
     ///
     /// # Panics
     ///
-    /// Panics if the internal heartbeat lock is poisoned.
+    /// Panics if the internal heartbeat lock is poisoned or there is no active
+    /// Tokio runtime.
     pub fn start_heartbeat(self: Arc<Self>, label: String) -> HeartbeatHandle {
-        let lost = Arc::new(tokio::sync::Notify::new());
+        let lost = Arc::new(Notify::new());
         let (event_tx, event_rx) = tokio::sync::mpsc::unbounded_channel();
         let monitor = Arc::new(HeartbeatMonitor::new(
             HeartbeatConfig::default(),
             self.channel_id,
             label,
         ));
-        *self.heartbeat.write().unwrap() = Some(monitor.clone());
+        *self
+            .heartbeat
+            .write()
+            .expect("heartbeat monitor lock poisoned") = Some(monitor.clone());
 
         let router = self.router.clone();
         let channel_id = self.channel_id;
@@ -917,7 +971,7 @@ impl Tunnel {
                     }
                     continue;
                 }
-                let ok = match timeout(response_timeout, rx).await {
+                let ok = match time::timeout(response_timeout, rx).await {
                     Ok(Ok(frame)) => {
                         ConnectionstateResponse::parse(&frame.body).is_ok_and(|response| {
                             response.status == ConnectionstateResponse::STATUS_OK
@@ -953,6 +1007,8 @@ impl Tunnel {
         }
     }
 
+    /// Return the shared router used to dispatch incoming frames.
+    #[must_use]
     pub fn router(&self) -> Arc<FrameRouter> {
         self.router.clone()
     }
@@ -963,43 +1019,59 @@ impl Tunnel {
     ///
     /// Returns [`TransportError::ConnectionClosed`] if the transport was
     /// never established, or the underlying transport's send error.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal transport lock is poisoned.
     pub async fn send_connectionstate_request(&self) -> Result<()> {
         let req = ConnectionstateRequest::new(self.channel_id, self.local_hpai.clone());
         let frame = KnxIpFrame::new(ServiceType::ConnectionstateRequest, req.serialize());
         self.send_frame(&frame.serialize()).await
     }
 
+    /// Whether the heartbeat monitor has declared the tunnel lost.
+    ///
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn is_tunnel_lost(&self) -> bool {
         self.heartbeat
             .read()
-            .unwrap()
+            .expect("heartbeat monitor lock poisoned")
             .as_ref()
             .is_some_and(|m| m.is_tunnel_lost())
     }
 
     // --- Sequence numbers (UDP reliability) ---
 
+    /// Reserve and return the next outgoing UDP sequence number, wrapping at 255.
     pub fn next_sequence(&self) -> u8 {
         self.sequence_counter.fetch_add(1, Ordering::SeqCst)
     }
 
+    /// Reset the outgoing and expected incoming sequence numbers to zero.
     pub fn reset_sequence(&self) {
         self.sequence_counter.store(0, Ordering::SeqCst);
         self.expected_sequence_number.store(0, Ordering::SeqCst);
     }
 
+    /// Return the next outgoing sequence number without incrementing it.
+    #[must_use]
     pub fn current_sequence(&self) -> u8 {
         self.sequence_counter.load(Ordering::SeqCst)
     }
 
+    /// Return the sequence number expected on the next incoming request.
+    #[must_use]
     pub fn expected_sequence(&self) -> u8 {
         self.expected_sequence_number.load(Ordering::SeqCst)
     }
 
     /// Validate an incoming tunnelling request's sequence number.
+    ///
+    /// Advances the expected number for a valid request; duplicate or invalid
+    /// requests leave it unchanged.
     pub fn validate_sequence_number(&self, received: u8) -> SequenceValidationResult {
         let expected = self.expected_sequence_number.load(Ordering::SeqCst);
         if received == expected {
@@ -1013,32 +1085,52 @@ impl Tunnel {
         }
     }
 
+    /// Return the active channel ID, or zero when no channel is established.
+    #[must_use]
     pub fn channel_id(&self) -> u8 {
         self.channel_id
     }
 
+    /// Whether the tunnel state is connected.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tunnel state lock is poisoned.
+    #[must_use]
     pub fn is_connected(&self) -> bool {
         matches!(self.state(), TransportState::Connected)
     }
 
+    /// Return the current transport state.
+    ///
     /// # Panics
     ///
     /// Panics if the internal lock is poisoned.
+    #[must_use]
     pub fn state(&self) -> TransportState {
-        *self.state.read().unwrap()
+        *self.state.read().expect("tunnel state lock poisoned")
     }
 
+    /// Return a snapshot of the connection statistics and current uptime.
+    ///
     /// # Panics
     ///
     /// Panics if an internal lock is poisoned.
+    #[must_use]
     pub fn stats(&self) -> ConnectionStats {
-        let mut stats = self.stats.read().unwrap().clone();
+        let mut stats = self
+            .stats
+            .read()
+            .expect("tunnel statistics lock poisoned")
+            .clone();
         if let Some(start) = self.established_at {
             stats.uptime_seconds = start.elapsed().as_secs();
         }
         stats
     }
 
+    /// Return the byte transport used by this tunnel.
+    #[must_use]
     pub fn kind(&self) -> TransportKind {
         self.kind
     }
@@ -1050,8 +1142,10 @@ impl Tunnel {
 }
 
 /// Handle to a heartbeat loop started by [`Tunnel::start_heartbeat`].
+#[derive(Debug)]
+#[must_use = "dropping the handle stops the heartbeat task"]
 pub struct HeartbeatHandle {
-    lost: Arc<tokio::sync::Notify>,
+    lost: Arc<Notify>,
     events: tokio::sync::mpsc::UnboundedReceiver<HeartbeatEvent>,
     task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -1060,7 +1154,7 @@ impl HeartbeatHandle {
     /// Notified when the tunnel is declared lost (`max_failures` consecutive
     /// heartbeat failures), or immediately when [`HeartbeatHandle::stop`] runs.
     #[must_use]
-    pub fn lost(&self) -> Arc<tokio::sync::Notify> {
+    pub fn lost(&self) -> Arc<Notify> {
         self.lost.clone()
     }
 
@@ -1092,7 +1186,7 @@ impl Drop for HeartbeatHandle {
 impl Connection for Tunnel {
     async fn send(&self, frame: &[u8]) -> Result<()> {
         if !self.is_connected() {
-            let error = TransportError::ConnectionClosed.into();
+            let error: KnxError = TransportError::ConnectionClosed.into();
             if let Ok(mut stats) = self.stats.write() {
                 stats.record_send_error(&error);
             }
@@ -1103,7 +1197,7 @@ impl Connection for Tunnel {
 
     async fn recv(&self) -> Result<Vec<u8>> {
         if !self.is_connected() {
-            let error = TransportError::ConnectionClosed.into();
+            let error: KnxError = TransportError::ConnectionClosed.into();
             if let Ok(mut stats) = self.stats.write() {
                 stats.record_receive_error(&error);
             }
@@ -1128,7 +1222,7 @@ impl Connection for Tunnel {
         Tunnel::stats(self)
     }
 
-    fn as_any(&self) -> &dyn std::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }
@@ -1139,7 +1233,7 @@ mod tunneling_address_tests {
 
     struct KeepaliveTestTransport {
         sent: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
-        incoming: tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>>,
+        incoming: AsyncMutex<tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>>,
     }
 
     #[async_trait::async_trait]
@@ -1165,21 +1259,48 @@ mod tunneling_address_tests {
     }
 
     #[tokio::test]
+    #[should_panic(expected = "tunnel state lock poisoned")]
+    async fn disconnect_rejects_poisoned_state() {
+        let mut tunnel = Tunnel::new_with_udp(gateway());
+        std::thread::scope(|scope| {
+            let state = &tunnel.state;
+            let result = scope
+                .spawn(move || {
+                    let _guard = state.write().expect("state lock initially healthy");
+                    panic!("poison the state lock");
+                })
+                .join();
+            assert!(result.is_err());
+        });
+        tunnel.disconnect().await;
+    }
+
+    #[tokio::test]
     async fn only_udp_tunnels_send_transport_acknowledgments() {
-        for tunnel in [Tunnel::new_udp(gateway()), Tunnel::new_tcp(gateway())] {
+        for tunnel in [
+            Tunnel::new_with_udp(gateway()),
+            Tunnel::new_with_tcp(gateway()),
+        ] {
             let (sent, mut outbound) = tokio::sync::mpsc::unbounded_channel();
             let (_incoming, frames) = tokio::sync::mpsc::unbounded_channel();
-            *tunnel.transport.lock().unwrap() = Some(Arc::new(KeepaliveTestTransport {
-                sent,
-                incoming: tokio::sync::Mutex::new(frames),
-            }));
+            *tunnel
+                .transport
+                .lock()
+                .expect("tunnel transport lock poisoned") =
+                Some(Arc::new(KeepaliveTestTransport {
+                    sent,
+                    incoming: AsyncMutex::new(frames),
+                }));
             tunnel
                 .send_tunnelling_ack(1, 2, TunnellingAck::STATUS_OK)
                 .await
-                .unwrap();
+                .expect("tunnel .send_tunnelling_ack(1, 2, TunnellingAck... should succeed");
             if tunnel.kind() == TransportKind::Udp {
-                let bytes = outbound.try_recv().unwrap();
-                let frame = KnxIpFrame::parse(&bytes).unwrap();
+                let bytes = outbound
+                    .try_recv()
+                    .expect("outbound.try_recv() should succeed");
+                let frame =
+                    KnxIpFrame::parse(&bytes).expect("KnxIpFrame::parse(&bytes) should succeed");
                 assert_eq!(frame.header.service_type, ServiceType::TunnellingAck);
             } else {
                 assert!(outbound.try_recv().is_err());
@@ -1198,36 +1319,47 @@ mod tunneling_address_tests {
         };
         let mut client = SecureSession::new(&config);
         let mut server = SecureSession::new(&config);
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let session_id = 42;
         let response_mac = server
             .process_session_request(&client_pub, session_id)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, se... should succeed");
         let auth_mac = client
             .process_session_response(session_id, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(session_id, &s... should succeed");
         assert!(
             server
                 .verify_authenticate_mac(&client_pub, config.user_id, &auth_mac)
                 .await
-                .unwrap()
+                .expect("value should be present")
         );
-        client.complete_authentication(0).await.unwrap();
+        client
+            .complete_authentication(0)
+            .await
+            .expect("client.complete_authentication(0).await should succeed");
 
         let (sent_tx, mut sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (_incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
-        let mut tunnel = Tunnel::new_udp(gateway());
-        tunnel.transport = std::sync::Mutex::new(Some(Arc::new(KeepaliveTestTransport {
+        let mut tunnel = Tunnel::new_with_udp(gateway());
+        tunnel.transport = StdMutex::new(Some(Arc::new(KeepaliveTestTransport {
             sent: sent_tx,
-            incoming: tokio::sync::Mutex::new(incoming_rx),
+            incoming: AsyncMutex::new(incoming_rx),
         })));
         tunnel.secure_session = Some(Arc::new(tokio::sync::RwLock::new(client)));
         tunnel
             .start_secure_keepalive(Duration::from_secs(15))
-            .unwrap();
+            .expect("tunnel .start_secure_keepalive(Duration::from_s... should succeed");
         tokio::task::yield_now().await;
 
         tokio::time::advance(Duration::from_secs(14)).await;
@@ -1239,31 +1371,51 @@ mod tunneling_address_tests {
 
         let encrypted = tokio::time::timeout(Duration::from_secs(1), sent_rx.recv())
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), se... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), se... should succeed");
         assert_eq!(
-            server.decrypt_frame(&encrypted).await.unwrap(),
+            server
+                .decrypt_frame(&encrypted)
+                .await
+                .expect("await should succeed"),
             [0x06, 0x10, 0x09, 0x54, 0x00, 0x08, 0x04, 0x00]
         );
-        tunnel.send_connectionstate_request().await.unwrap();
-        let plaintext = server
-            .decrypt_frame(&sent_rx.try_recv().unwrap())
+        tunnel
+            .send_connectionstate_request()
             .await
-            .unwrap();
+            .expect("tunnel.send_connectionstate_request().await should succeed");
+        let plaintext = server
+            .decrypt_frame(
+                &sent_rx
+                    .try_recv()
+                    .expect("sent_rx.try_recv() should succeed"),
+            )
+            .await
+            .expect("server .decrypt_frame(&sent_rx.try_recv().expec... should succeed");
         assert_eq!(
-            KnxIpFrame::parse(&plaintext).unwrap().header.service_type,
+            KnxIpFrame::parse(&plaintext)
+                .expect("KnxIpFrame::parse(&plaintext) should succeed")
+                .header
+                .service_type,
             ServiceType::ConnectionstateRequest
         );
         tunnel
             .send_tunnelling_ack(1, 2, TunnellingAck::STATUS_OK)
             .await
-            .unwrap();
+            .expect("tunnel .send_tunnelling_ack(1, 2, TunnellingAck... should succeed");
         let plaintext = server
-            .decrypt_frame(&sent_rx.try_recv().unwrap())
+            .decrypt_frame(
+                &sent_rx
+                    .try_recv()
+                    .expect("sent_rx.try_recv() should succeed"),
+            )
             .await
-            .unwrap();
+            .expect("server .decrypt_frame(&sent_rx.try_recv().expec... should succeed");
         assert_eq!(
-            KnxIpFrame::parse(&plaintext).unwrap().header.service_type,
+            KnxIpFrame::parse(&plaintext)
+                .expect("KnxIpFrame::parse(&plaintext) should succeed")
+                .header
+                .service_type,
             ServiceType::TunnellingAck
         );
         if let Some(cancel) = tunnel.secure_keepalive_cancel.take() {
@@ -1282,30 +1434,44 @@ mod tunneling_address_tests {
         };
         let mut client = SecureSession::new(&config);
         let mut server = SecureSession::new(&config);
-        let client_pub: [u8; 32] = client.initialize().await.try_into().unwrap();
-        let server_pub: [u8; 32] = server.initialize().await.try_into().unwrap();
+        let client_pub: [u8; 32] = client
+            .initialize()
+            .await
+            .try_into()
+            .expect("client.initialize().await.try_into() should succeed");
+        let server_pub: [u8; 32] = server
+            .initialize()
+            .await
+            .try_into()
+            .expect("server.initialize().await.try_into() should succeed");
         let response_mac = server
             .process_session_request(&client_pub, 42)
             .await
-            .unwrap();
+            .expect("server .process_session_request(&client_pub, 42... should succeed");
         let auth_mac = client
             .process_session_response(42, &server_pub, &response_mac)
             .await
-            .unwrap();
+            .expect("client .process_session_response(42, &server_pu... should succeed");
         assert!(
             server
                 .verify_authenticate_mac(&client_pub, 1, &auth_mac)
                 .await
-                .unwrap()
+                .expect("value should be present")
         );
-        client.complete_authentication(0).await.unwrap();
+        client
+            .complete_authentication(0)
+            .await
+            .expect("client.complete_authentication(0).await should succeed");
 
         let (sent_tx, _sent_rx) = tokio::sync::mpsc::unbounded_channel();
         let (incoming_tx, incoming_rx) = tokio::sync::mpsc::unbounded_channel();
-        let mut tunnel = Tunnel::new_udp(gateway());
-        *tunnel.transport.lock().unwrap() = Some(Arc::new(KeepaliveTestTransport {
+        let mut tunnel = Tunnel::new_with_udp(gateway());
+        *tunnel
+            .transport
+            .lock()
+            .expect("tunnel transport lock poisoned") = Some(Arc::new(KeepaliveTestTransport {
             sent: sent_tx,
-            incoming: tokio::sync::Mutex::new(incoming_rx),
+            incoming: AsyncMutex::new(incoming_rx),
         }));
         tunnel.secure_session = Some(Arc::new(tokio::sync::RwLock::new(client)));
 
@@ -1313,24 +1479,38 @@ mod tunneling_address_tests {
             KnxIpFrame::new(ServiceType::TunnellingRequest, vec![4, 1, 9, 0]).serialize();
         let plain_disconnect =
             KnxIpFrame::new(ServiceType::DisconnectRequest, vec![1, 0, 0]).serialize();
-        incoming_tx.send(plain_request).unwrap();
-        incoming_tx.send(plain_disconnect).unwrap();
+        incoming_tx
+            .send(plain_request)
+            .expect("incoming_tx.send(plain_request) should succeed");
+        incoming_tx
+            .send(plain_disconnect)
+            .expect("incoming_tx.send(plain_disconnect) should succeed");
 
         let wrapped_request =
             KnxIpFrame::new(ServiceType::TunnellingRequest, vec![4, 1, 0, 0]).serialize();
         incoming_tx
-            .send(server.encrypt_frame(&wrapped_request).await.unwrap())
-            .unwrap();
-        assert_eq!(tunnel.recv_frame().await.unwrap(), wrapped_request);
+            .send(
+                server
+                    .encrypt_frame(&wrapped_request)
+                    .await
+                    .expect("server.encrypt_frame(&wrapped_request).await should succeed"),
+            )
+            .expect("incoming_tx .send(server.encrypt_frame(&wrapped... should succeed");
+        assert_eq!(
+            tunnel.recv_frame().await.expect("await should succeed"),
+            wrapped_request
+        );
     }
 
     fn gateway() -> SocketAddr {
-        "127.0.0.1:3671".parse().unwrap()
+        "127.0.0.1:3671"
+            .parse()
+            .expect("\"127.0.0.1:3671\".parse() should succeed")
     }
 
     #[tokio::test]
     async fn dropping_heartbeat_handle_stops_its_task() {
-        let tunnel = Arc::new(Tunnel::new_udp(gateway()));
+        let tunnel = Arc::new(Tunnel::new_with_udp(gateway()));
         let weak = Arc::downgrade(&tunnel);
         let connection: Arc<dyn Connection> = tunnel.clone();
         let handle = connection
@@ -1347,7 +1527,7 @@ mod tunneling_address_tests {
 
     #[tokio::test(start_paused = true)]
     async fn heartbeat_first_attempt_uses_thirty_second_interval() {
-        let tunnel = Arc::new(Tunnel::new_udp(gateway()));
+        let tunnel = Arc::new(Tunnel::new_with_udp(gateway()));
         let mut handle = tunnel.start_heartbeat("test".into());
         tokio::task::yield_now().await;
         tokio::time::advance(Duration::from_secs(29)).await;
@@ -1359,21 +1539,21 @@ mod tunneling_address_tests {
         tokio::time::advance(Duration::from_secs(1)).await;
         let event = tokio::time::timeout(Duration::from_secs(1), handle.recv_event())
             .await
-            .unwrap()
-            .unwrap();
+            .expect("tokio::time::timeout(Duration::from_secs(1), ha... should succeed")
+            .expect("tokio::time::timeout(Duration::from_secs(1), ha... should succeed");
         assert!(!event.ok);
         handle.stop().await;
     }
 
     #[tokio::test]
     async fn tunneling_without_address_management_has_no_address_and_default_cri() {
-        let tunnel = Tunnel::new_udp(gateway());
+        let tunnel = Tunnel::new_with_udp(gateway());
 
         // No registry configured → no individual address tracked.
         assert_eq!(tunnel.individual_address(), None);
 
         // The default ConnectRequest CRI is the legacy 4-byte CRI (no address).
-        let req = ConnectRequest::new_route_back();
+        let req = ConnectRequest::new_with_route_back();
         assert!(req.cri.individual_address.is_none());
         // 4-byte CRI: length, connection type, two reserved/parameter bytes.
         assert_eq!(req.cri.serialize().len(), 4);
@@ -1387,7 +1567,7 @@ mod tunneling_address_tests {
         registry.add_known_occupied(addr);
 
         let tunnel =
-            Tunnel::new_udp(gateway()).with_address_management(registry.clone(), Some(addr));
+            Tunnel::new_with_udp(gateway()).with_address_management(registry.clone(), Some(addr));
 
         // This is exactly the precondition connect() validates before requesting
         // the address: an unavailable configured address must be rejected.
@@ -1400,12 +1580,12 @@ mod tunneling_address_tests {
     async fn tunneling_set_address_management_requests_extended_cri() {
         let registry = AddressRegistry::new();
         let addr = IndividualAddress::new(1, 1, 50);
-        let mut tunnel = Tunnel::new_udp(gateway());
+        let mut tunnel = Tunnel::new_with_udp(gateway());
         tunnel.set_address_management(registry.clone(), Some(addr));
 
         // The address is available, so the Extended CRI would carry it (6 bytes).
         assert!(registry.is_available(addr));
-        let mut req = ConnectRequest::new_route_back();
+        let mut req = ConnectRequest::new_with_route_back();
         req.cri.individual_address = Some(addr);
         assert_eq!(req.cri.serialize().len(), 6);
         assert_eq!(tunnel.individual_address(), None);

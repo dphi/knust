@@ -44,7 +44,7 @@ use crate::protocol::address::IndividualAddress;
 use crate::protocol::cemi::CemiFrame;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType, TunnellingRequest};
 use crate::protocol::management::DeviceDescriptorRead;
-use crate::protocol::tpci::TpciFrame;
+use crate::protocol::tpci_frame::TpciFrame;
 
 /// CEMI message code for an `L_Data.req`.
 const MC_L_DATA_REQ: u8 = 0x11;
@@ -376,7 +376,7 @@ mod tests {
     fn address_probe_tconnect_cemi_is_unparseable_tpci_but_ddr_round_trips() {
         // The DDR frame (NPDU length 1) round-trips through CemiFrame::parse.
         let ddr = build_ddr_cemi(src(), dst());
-        let parsed = CemiFrame::parse(&ddr).unwrap();
+        let parsed = CemiFrame::parse(&ddr).expect("CemiFrame::parse(&ddr) should succeed");
         assert_eq!(parsed.tpci, 0x43);
         assert_eq!(parsed.apci_data, vec![0x00]);
     }
@@ -386,7 +386,7 @@ mod tests {
         // Hand-build a DeviceDescriptorResponse CEMI: TPCI 0x43 (connected data,
         // seq 0, APCI hi 0x03) + APCI [0x40, 0x07, 0xB0] (APCI lo 0x40 = 0x0340).
         let raw = build_ldata_req_cemi(src(), dst(), 0x43, &[0x40, 0x07, 0xB0]);
-        let frame = parse_probe_cemi(&raw).unwrap();
+        let frame = parse_probe_cemi(&raw).expect("parse_probe_cemi(&raw) should succeed");
         assert_eq!(classify_cemi(&frame), ProbeSignal::Occupied);
     }
 
@@ -395,7 +395,7 @@ mod tests {
         // A T_Disconnect indication has NPDU length 0; parse_probe_cemi must
         // recover the dropped TPCI octet (0x81) so it is detected.
         let raw = build_tdisconnect_cemi(src(), dst());
-        let frame = parse_probe_cemi(&raw).unwrap();
+        let frame = parse_probe_cemi(&raw).expect("parse_probe_cemi(&raw) should succeed");
         assert_eq!(
             frame.tpci, 0x81,
             "TPCI octet must be recovered for zero-length NPDU"
@@ -419,7 +419,10 @@ mod tests {
     #[test]
     fn address_probe_classify_group_value_is_other() {
         // An unrelated group-value write (TPCI 0x00) must not be occupied.
-        let group = Address::Group(RawGroupAddress::try_from_raw(0x0801).unwrap());
+        let group = Address::Group(
+            RawGroupAddress::try_from_raw(0x0801)
+                .expect("RawGroupAddress::try_from_raw(0x0801) should succeed"),
+        );
         let frame = CemiFrame::new(MessageCode::LDataInd, src(), group, vec![0x00, 0x81]);
         assert_eq!(frame.tpci, 0x00);
         assert_eq!(classify_cemi(&frame), ProbeSignal::Other);
@@ -471,7 +474,11 @@ mod tests {
 
         // A tunnel that is never connected is fine: it must never be used
         // because every candidate is skipped before any probe (no socket I/O).
-        let tunnel = Tunnel::new_udp("127.0.0.1:3671".parse().unwrap());
+        let tunnel = Tunnel::new_with_udp(
+            "127.0.0.1:3671"
+                .parse()
+                .expect("\"127.0.0.1:3671\".parse() should succeed"),
+        );
 
         let result = auto_select_address(&tunnel, &registry, 1, 1).await;
         assert!(result.is_err(), "exhausted range must return an error");

@@ -8,32 +8,44 @@ fn runtime_strings_match_typed_codecs() {
         for (dpt, expected) in [
             (
                 DptType::StringAscii,
-                StringAscii::new(input).unwrap().as_bytes().to_vec(),
+                StringAscii::try_new(input)
+                    .expect("StringAscii::try_new(input) should succeed")
+                    .as_bytes()
+                    .to_vec(),
             ),
             (
                 DptType::StringLatin1,
-                StringLatin1::new(input).unwrap().as_bytes().to_vec(),
+                StringLatin1::try_new(input)
+                    .expect("StringLatin1::try_new(input) should succeed")
+                    .as_bytes()
+                    .to_vec(),
             ),
         ] {
             assert_eq!(
-                dpt.encode(&DptPayload::String(input.into())).unwrap(),
+                dpt.encode(&DptPayload::String(input.into()))
+                    .expect("test value should be available"),
                 expected
             );
-            assert_eq!(dpt.parse(input).unwrap(), expected);
-            let view = dpt.decode_ref(&expected).unwrap();
+            assert_eq!(
+                dpt.parse(input).expect("dpt.parse(input) should succeed"),
+                expected
+            );
+            let view = dpt
+                .decode_ref(&expected)
+                .expect("dpt.decode_ref(&expected) should succeed");
             let typed = if dpt == DptType::StringAscii {
                 StringAscii::from_bytes(&expected)
-                    .unwrap()
+                    .expect("StringAscii::from_bytes(&expected) should succeed")
                     .value()
                     .to_owned()
             } else {
                 StringLatin1::from_bytes(&expected)
-                    .unwrap()
+                    .expect("StringLatin1::from_bytes(&expected) should succeed")
                     .value()
                     .to_owned()
             };
             assert_eq!(view.formatted(dpt), typed);
-            assert_eq!(DptPayload::from(view), DptPayload::String(typed));
+            assert_eq!(DptPayload::from_view(view), DptPayload::String(typed));
         }
     }
     let mut raw = [0; 14];
@@ -41,14 +53,14 @@ fn runtime_strings_match_typed_codecs() {
     assert_eq!(
         DptType::StringAscii
             .decode_ref(&raw)
-            .unwrap()
+            .expect("value should be present")
             .formatted(DptType::StringAscii),
         "�A"
     );
     assert_eq!(
         DptType::StringLatin1
             .decode_ref(&raw)
-            .unwrap()
+            .expect("value should be present")
             .formatted(DptType::StringLatin1),
         "éA"
     );

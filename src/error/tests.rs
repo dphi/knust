@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod error_tests {
-    use crate::error::*;
+    use crate::error::{DeviceError, KnxError, ProtocolError, SecurityError, TransportError};
     use proptest::prelude::*;
 
     /// For any operation that fails with invalid input, the error should contain

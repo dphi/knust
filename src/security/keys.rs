@@ -4,9 +4,10 @@
 //! including keyring parsing and credential storage.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-use crate::error::{Result, SecurityError};
+use crate::error::{KnxError, Result, SecurityError};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 
 /// A security key with automatic zeroization on drop.
@@ -18,6 +19,9 @@ pub struct SecurityKey {
 
 impl SecurityKey {
     /// Create a new security key from raw bytes.
+    ///
+    /// This does not validate the length. Operations that require a specific
+    /// key size validate it when the key is used.
     #[must_use]
     pub fn new(key: Vec<u8>) -> Self {
         Self { key }
@@ -57,8 +61,16 @@ impl SecurityKey {
     }
 }
 
-impl std::fmt::Debug for SecurityKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl std::str::FromStr for SecurityKey {
+    type Err = KnxError;
+
+    fn from_str(hex: &str) -> Result<Self> {
+        Self::from_hex(hex)
+    }
+}
+
+impl Debug for SecurityKey {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         // Don't expose key contents in debug output
         write!(f, "SecurityKey([{} bytes])", self.key.len())
     }
@@ -66,6 +78,7 @@ impl std::fmt::Debug for SecurityKey {
 
 /// Security credentials for a KNX/IP connection.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct SecurityCredentials {
     /// User ID (1-127)
     pub user_id: u8,
@@ -78,7 +91,17 @@ pub struct SecurityCredentials {
 }
 
 impl SecurityCredentials {
-    /// Create new security credentials.
+    /// Create credentials with no optional device or backbone key.
+    ///
+    /// The user ID and key length are stored without validation.
+    ///
+    /// ```
+    /// use knust::security::{SecurityCredentials, SecurityKey};
+    ///
+    /// let password = SecurityKey::new(vec![0x42; 16]);
+    /// let credentials = SecurityCredentials::new(1, password);
+    /// assert_eq!(credentials.user_id, 1);
+    /// ```
     #[must_use]
     pub fn new(user_id: u8, user_password: SecurityKey) -> Self {
         Self {
@@ -132,7 +155,7 @@ impl KeyRing {
 
     /// Get the key for a group address.
     #[must_use]
-    pub fn get_group_key(&self, address: &RawGroupAddress) -> Option<&SecurityKey> {
+    pub fn group_key(&self, address: &RawGroupAddress) -> Option<&SecurityKey> {
         self.group_keys.get(address)
     }
 
@@ -148,19 +171,23 @@ impl KeyRing {
     }
 
     /// Set the last valid sequence number for a configured Data Secure sender.
+    ///
+    /// This replaces any previous value, including with a smaller one. Callers
+    /// restoring replay state should preserve the last accepted sequence across
+    /// restarts; lowering it can allow old telegrams to be accepted again.
     pub fn set_sequence_number(&mut self, address: IndividualAddress, seq: u64) {
         self.sequence_numbers.insert(address, seq);
     }
 
     /// Get the last valid sequence number for an individual address.
     #[must_use]
-    pub fn get_sequence_number(&self, address: &IndividualAddress) -> Option<u64> {
+    pub fn sequence_number(&self, address: &IndividualAddress) -> Option<u64> {
         self.sequence_numbers.get(address).copied()
     }
 
     pub(crate) fn merge_sequence_baselines(&mut self, previous: &Self) {
         for (address, sequence) in &mut self.sequence_numbers {
-            if let Some(old) = previous.get_sequence_number(address) {
+            if let Some(old) = previous.sequence_number(address) {
                 *sequence = (*sequence).max(old);
             }
         }
@@ -192,7 +219,7 @@ impl KeyRing {
 
     /// Get tunnel credentials for a host.
     #[must_use]
-    pub fn get_tunnel_credentials(&self, host: &str) -> Option<&SecurityCredentials> {
+    pub fn tunnel_credentials(&self, host: &str) -> Option<&SecurityCredentials> {
         self.tunnel_credentials.get(host)
     }
 

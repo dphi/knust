@@ -3,26 +3,30 @@
 //! This module handles parsing of .knxkeys files which contain security
 //! credentials for KNX Data Security and KNX IP Secure communication.
 
-use std::fmt::Write as _;
 use std::path::Path;
 use tokio::fs;
 use zeroize::Zeroizing;
 
-use aes::{
-    Aes128,
-    cipher::{BlockCipherDecrypt, KeyInit},
-};
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
-use pbkdf2::pbkdf2_hmac;
+use aes::Aes128;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use sha2::Sha256;
 
-use crate::config::{escape_xml, unescape_xml};
-use crate::error::{ConfigurationError, Result};
+use super::xml;
+use crate::error::{ConfigurationError, KnxError, Result};
 use crate::protocol::address::{IndividualAddress, RawGroupAddress};
-use crate::security::{KeyRing, SecurityKey, sha256_hash};
+use crate::security::primitives;
+use crate::security::{KeyRing, SecurityKey};
 
-/// Parsed keyring configuration data.
-#[derive(Debug, Clone)]
+/// Parsed keyring configuration data. The default has no entries or metadata.
+///
+/// ```
+/// use knust::config::KeyringConfig;
+///
+/// let config = KeyringConfig::default();
+/// assert!(config.group_addresses.is_empty());
+/// ```
+#[derive(Debug, Clone, Default)]
 pub struct KeyringConfig {
     /// Keyring metadata
     pub metadata: KeyringMetadata,
@@ -35,14 +39,18 @@ pub struct KeyringConfig {
 }
 
 impl KeyringConfig {
+    /// Build a Data Secure keyring for all group addresses in this configuration.
     #[must_use]
-    pub fn into_data_secure_keyring(&self) -> KeyRing {
+    pub fn to_data_secure_keyring(&self) -> KeyRing {
         self.build_data_secure_keyring(None)
     }
 
-    /// Build the Data Secure keyring for a particular receiver interface.
+    /// Build a Data Secure keyring with group keys assigned to `receiver`.
+    ///
+    /// Sender sequence counters are initialized from all interface assignments
+    /// and devices, including those unrelated to `receiver`.
     #[must_use]
-    pub fn into_data_secure_keyring_for(&self, receiver: IndividualAddress) -> KeyRing {
+    pub fn to_data_secure_keyring_for(&self, receiver: IndividualAddress) -> KeyRing {
         self.build_data_secure_keyring(Some(receiver))
     }
 
@@ -75,8 +83,8 @@ impl KeyringConfig {
     }
 }
 
-/// Keyring metadata information.
-#[derive(Debug, Clone)]
+/// Keyring metadata information. The default leaves each field unspecified.
+#[derive(Debug, Clone, Default)]
 pub struct KeyringMetadata {
     /// Keyring creation timestamp
     pub created: Option<String>,
@@ -147,6 +155,7 @@ pub struct KeyringGroupAddress {
 }
 
 /// Parser for KNX keyring files.
+#[derive(Debug)]
 pub struct KeyringParser;
 
 impl KeyringParser {
@@ -171,8 +180,8 @@ impl KeyringParser {
     ///
     /// # Errors
     ///
-    /// Returns a parse error if the password, signature, or encrypted group keys
-    /// are invalid.
+    /// Returns [`ConfigurationError::ParseError`] if the file cannot be read,
+    /// or the same errors as [`Self::parse_bytes_with_password`] for its contents.
     pub async fn parse_file_with_password<P: AsRef<Path>>(
         path: P,
         password: &str,
@@ -190,21 +199,16 @@ impl KeyringParser {
     ///
     /// # Errors
     ///
-    /// Returns a parse error if the password, signature, or encrypted group keys
-    /// are invalid.
+    /// Returns [`ConfigurationError::ParseError`] if the input is not valid
+    /// UTF-8 or keyring XML, the creation timestamp or signature is missing, or
+    /// the password, signature, or encrypted group keys are invalid.
     pub fn parse_bytes_with_password(data: &[u8], password: &str) -> Result<KeyringConfig> {
         let xml = std::str::from_utf8(data).map_err(|e| ConfigurationError::ParseError {
             file: "keyring XML".to_string(),
             reason: format!("Invalid UTF-8 in keyring XML: {e}"),
         })?;
         let config = Self::parse_xml_keyring(data)?;
-        let mut password_hash = Zeroizing::new([0u8; 16]);
-        pbkdf2_hmac::<Sha256>(
-            password.as_bytes(),
-            b"1.keyring.ets.knx.org",
-            65_536,
-            &mut password_hash[..],
-        );
+        let password_hash = Self::derive_password_hash(password);
 
         let signature = Self::extract_xml_attribute(xml, "Signature")
             .and_then(|signature| BASE64.decode(signature).ok())
@@ -213,7 +217,7 @@ impl KeyringParser {
                 reason: "Missing or invalid keyring signature".to_string(),
             })?;
         let signature_data = Zeroizing::new(Self::keyring_signature_data(xml, &password_hash)?);
-        let digest = sha256_hash(&signature_data);
+        let digest = primitives::sha256_hash(&signature_data);
         if signature.as_slice() != &digest[..16] {
             return Err(ConfigurationError::ParseError {
                 file: "keyring XML".to_string(),
@@ -231,7 +235,7 @@ impl KeyringParser {
                     file: "keyring XML".to_string(),
                     reason: "Missing keyring creation timestamp".to_string(),
                 })?;
-        let digest = sha256_hash(created.as_bytes());
+        let digest = primitives::sha256_hash(created.as_bytes());
         let iv = Zeroizing::new(std::array::from_fn::<_, 16, _>(|index| digest[index]));
         let group_addresses = Self::parse_encrypted_group_addresses(xml, &password_hash, &iv)?;
 
@@ -246,8 +250,9 @@ impl KeyringParser {
     /// # Errors
     ///
     /// Returns [`ConfigurationError::ParseError`] if `data` matches neither
-    /// the XML nor the binary `.knxkeys` format (binary parsing is not yet
-    /// implemented, so it always falls through to this error).
+    /// the XML nor the binary `.knxkeys` format, or if encrypted group keys
+    /// require a password. Binary parsing is not yet implemented and always
+    /// falls through to this error.
     pub fn parse_bytes(data: &[u8]) -> Result<KeyringConfig> {
         // Try to parse as XML first (most common format)
         if let Ok(config) = Self::parse_xml_keyring(data) {
@@ -362,7 +367,7 @@ impl KeyringParser {
         if let Some(start) = xml.find(&pattern) {
             let start = start + pattern.len();
             if let Some(end) = xml[start..].find('"') {
-                return Some(unescape_xml(&xml[start..start + end]).into_owned());
+                return Some(xml::unescape_xml(&xml[start..start + end]).into_owned());
             }
         }
         None
@@ -521,6 +526,60 @@ impl KeyringParser {
             authentication_code,
             sequence_number,
         })
+    }
+
+    /// Derive the AES key that protects an ETS keyring, as ETS does.
+    fn derive_password_hash(password: &str) -> Zeroizing<[u8; 16]> {
+        let mut password_hash = Zeroizing::new([0u8; 16]);
+        pbkdf2::pbkdf2_hmac::<Sha256>(
+            password.as_bytes(),
+            b"1.keyring.ets.knx.org",
+            65_536,
+            &mut password_hash[..],
+        );
+        password_hash
+    }
+
+    /// Encrypt the plain base64 group keys in `xml` and sign it with
+    /// `password` the way ETS does, so tests can build keyrings for any
+    /// password. `xml` must carry a `Created` attribute and an empty
+    /// `Signature=""` attribute.
+    #[cfg(test)]
+    pub(crate) fn seal_for_test(xml: &str, password: &str) -> String {
+        use aes::cipher::{BlockCipherEncrypt, KeyInit};
+
+        let password_hash = Self::derive_password_hash(password);
+        let created = Self::extract_xml_attribute(xml, "Created").expect("fixture has Created");
+        let digest = primitives::sha256_hash(created.as_bytes());
+        let cipher = Aes128::new_from_slice(&password_hash[..]).expect("AES-128 key");
+        let section_start = xml
+            .find("<GroupAddresses")
+            .expect("fixture has GroupAddresses");
+        let (head, section) = xml.split_at(section_start);
+        let mut sealed = head.to_owned();
+        let mut rest = section;
+        while let Some(offset) = rest.find("Key=\"") {
+            let value_start = offset + "Key=\"".len();
+            let value_end = value_start + rest[value_start..].find('"').expect("closed Key");
+            let mut block = aes::cipher::Block::<Aes128>::try_from(
+                &BASE64
+                    .decode(&rest[value_start..value_end])
+                    .expect("fixture key is base64")[..],
+            )
+            .expect("fixture key has 16 bytes");
+            for (byte, iv_byte) in block.iter_mut().zip(&digest[..16]) {
+                *byte ^= iv_byte;
+            }
+            cipher.encrypt_block(&mut block);
+            sealed.push_str(&rest[..value_start]);
+            sealed.push_str(&BASE64.encode(block));
+            rest = &rest[value_end..];
+        }
+        sealed.push_str(rest);
+        let signature_data =
+            Self::keyring_signature_data(&sealed, &password_hash).expect("fixture is valid XML");
+        let signature = BASE64.encode(&primitives::sha256_hash(&signature_data)[..16]);
+        sealed.replacen("Signature=\"\"", &format!("Signature=\"{signature}\""), 1)
     }
 
     fn keyring_signature_data(xml: &str, password_hash: &[u8; 16]) -> Result<Vec<u8>> {
@@ -682,6 +741,8 @@ impl KeyringParser {
         password_hash: &[u8; 16],
         iv: &[u8; 16],
     ) -> Result<Vec<KeyringGroupAddress>> {
+        use aes::cipher::{BlockCipherDecrypt, KeyInit};
+
         let section_start = xml
             .find("<GroupAddresses")
             .ok_or_else(|| Self::xml_error("Missing GroupAddresses section"))?;
@@ -736,7 +797,7 @@ impl KeyringParser {
         Ok(groups)
     }
 
-    fn xml_error(reason: &str) -> crate::error::KnxError {
+    fn xml_error(reason: &str) -> KnxError {
         ConfigurationError::ParseError {
             file: "keyring XML".to_string(),
             reason: reason.to_string(),
@@ -827,24 +888,30 @@ impl KeyringParser {
         })
     }
 
-    /// Serialize keyring configuration to bytes.
+    /// Serialize keyring configuration as XML.
+    ///
+    /// Security keys are written as unencrypted hexadecimal values. The
+    /// original keyring signature is omitted, so the output is not a signed
+    /// ETS keyring and cannot be verified with [`Self::parse_bytes_with_password`].
     #[must_use]
     pub fn serialize(config: &KeyringConfig) -> Vec<u8> {
+        use std::fmt::Write as _;
+
         // Generate XML representation
         let mut xml = String::new();
         xml.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
         xml.push_str("<Keyring");
 
         if let Some(ref created) = config.metadata.created {
-            let _ = write!(xml, " Created=\"{}\"", escape_xml(created));
+            let _ = write!(xml, " Created=\"{}\"", xml::escape_xml(created));
         }
 
         if let Some(ref creator) = config.metadata.creator {
-            let _ = write!(xml, " CreatedBy=\"{}\"", escape_xml(creator));
+            let _ = write!(xml, " CreatedBy=\"{}\"", xml::escape_xml(creator));
         }
 
         if let Some(ref project) = config.metadata.project {
-            let _ = write!(xml, " Project=\"{}\"", escape_xml(project));
+            let _ = write!(xml, " Project=\"{}\"", xml::escape_xml(project));
         }
 
         xml.push_str(">\n");
@@ -857,8 +924,12 @@ impl KeyringParser {
                 " IndividualAddress=\"{}\"",
                 interface.individual_address
             );
-            let _ = write!(xml, " Type=\"{}\"", interface.interface_type);
-            let _ = write!(xml, " Host=\"{}\"", escape_xml(&interface.host));
+            let _ = write!(
+                xml,
+                " Type=\"{}\"",
+                xml::escape_xml(&interface.interface_type)
+            );
+            let _ = write!(xml, " Host=\"{}\"", xml::escape_xml(&interface.host));
             let _ = write!(xml, " UserID=\"{}\"", interface.user_id);
             let _ = write!(
                 xml,
@@ -909,7 +980,7 @@ impl KeyringParser {
             let _ = write!(xml, " IndividualAddress=\"{}\"", device.individual_address);
 
             if let Some(ref serial) = device.serial_number {
-                let _ = write!(xml, " SerialNumber=\"{}\"", escape_xml(serial));
+                let _ = write!(xml, " SerialNumber=\"{}\"", xml::escape_xml(serial));
             }
 
             if let Some(ref tool_key) = device.tool_key {
@@ -943,7 +1014,7 @@ impl KeyringParser {
             let _ = write!(xml, " Key=\"{}\"", hex::encode(ga.key.as_bytes()));
 
             if let Some(ref desc) = ga.description {
-                let _ = write!(xml, " Description=\"{}\"", escape_xml(desc));
+                let _ = write!(xml, " Description=\"{}\"", xml::escape_xml(desc));
             }
 
             xml.push_str(" />\n");

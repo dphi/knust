@@ -7,11 +7,16 @@
 #[cfg(test)]
 use std::net::{IpAddr, SocketAddr};
 #[cfg(test)]
-use std::str::FromStr;
-#[cfg(test)]
 use std::sync::Once;
 #[cfg(test)]
+use std::time::Duration;
+#[cfg(test)]
 use tokio::process::Command;
+
+#[cfg(test)]
+use crate::protocol::IndividualAddress;
+#[cfg(test)]
+use crate::transport::{BackoffConfig, ConnectionConfig, ConnectionType};
 
 #[cfg(test)]
 static INIT: Once = Once::new();
@@ -53,6 +58,8 @@ impl Default for TestConfig {
 impl TestConfig {
     /// Load test configuration from .env.test file
     pub fn load() -> Self {
+        use std::str::FromStr;
+
         INIT.call_once(|| {
             // Try to load .env.test file, ignore if it doesn't exist
             let _ = dotenvy::from_filename(".env.test");
@@ -65,7 +72,7 @@ impl TestConfig {
             && !gateway_str.trim().is_empty()
         {
             if let Ok(gateway_ip) = IpAddr::from_str(&gateway_str) {
-                let port = std::env::var("KNX_GATEWAY_PORT")
+                let port: u16 = std::env::var("KNX_GATEWAY_PORT")
                     .ok()
                     .and_then(|p| p.parse().ok())
                     .unwrap_or(3671);
@@ -87,7 +94,7 @@ impl TestConfig {
             && !backup_str.trim().is_empty()
             && let Ok(backup_ip) = IpAddr::from_str(&backup_str)
         {
-            let port = std::env::var("KNX_GATEWAY_PORT")
+            let port: u16 = std::env::var("KNX_GATEWAY_PORT")
                 .ok()
                 .and_then(|p| p.parse().ok())
                 .unwrap_or(3671);
@@ -134,11 +141,12 @@ impl TestConfig {
 
     /// Get test timeout duration
     #[must_use]
-    pub fn test_timeout(&self) -> std::time::Duration {
-        std::time::Duration::from_millis(self.test_timeout_ms)
+    pub fn test_timeout(&self) -> Duration {
+        Duration::from_millis(self.test_timeout_ms)
     }
 
     /// Check if the gateway is reachable via ping
+    #[must_use]
     pub async fn is_gateway_reachable(&mut self) -> bool {
         // Return cached result if available
         if let Some(reachable) = self.gateway_reachable {
@@ -192,48 +200,46 @@ impl TestConfig {
 
     /// Create a connection config for testing with the configured gateway
     #[must_use]
-    pub fn create_udp_tunneling_config(&self) -> Option<crate::transport::ConnectionConfig> {
-        self.gateway_addr
-            .map(|addr| crate::transport::ConnectionConfig {
-                connection_type: crate::transport::ConnectionType::Tunneling,
-                gateway: Some(addr),
-                local_ip: None,
-                individual_address: crate::protocol::IndividualAddress::new(1, 1, 240),
-                security: None,
-                timeout: self.test_timeout(),
-                auto_reconnect: false,
-                reconnect_backoff: crate::transport::BackoffConfig::default(),
-            })
+    pub fn create_udp_tunneling_config(&self) -> Option<ConnectionConfig> {
+        self.gateway_addr.map(|addr| ConnectionConfig {
+            connection_type: ConnectionType::Tunneling,
+            gateway: Some(addr),
+            local_ip: None,
+            individual_address: IndividualAddress::new(1, 1, 240),
+            security: None,
+            timeout: self.test_timeout(),
+            auto_reconnect: false,
+            reconnect_backoff: BackoffConfig::default(),
+        })
     }
 
     /// Create a TCP connection config for testing with the configured gateway
     #[must_use]
-    pub fn create_tcp_tunneling_config(&self) -> Option<crate::transport::ConnectionConfig> {
-        self.gateway_addr
-            .map(|addr| crate::transport::ConnectionConfig {
-                connection_type: crate::transport::ConnectionType::TcpTunneling,
-                gateway: Some(addr),
-                local_ip: None,
-                individual_address: crate::protocol::IndividualAddress::new(1, 1, 240),
-                security: None,
-                timeout: self.test_timeout(),
-                auto_reconnect: false,
-                reconnect_backoff: crate::transport::BackoffConfig::default(),
-            })
+    pub fn create_tcp_tunneling_config(&self) -> Option<ConnectionConfig> {
+        self.gateway_addr.map(|addr| ConnectionConfig {
+            connection_type: ConnectionType::TcpTunneling,
+            gateway: Some(addr),
+            local_ip: None,
+            individual_address: IndividualAddress::new(1, 1, 240),
+            security: None,
+            timeout: self.test_timeout(),
+            auto_reconnect: false,
+            reconnect_backoff: BackoffConfig::default(),
+        })
     }
 
     /// Create a routing connection config for testing
     #[must_use]
-    pub fn create_routing_config(&self) -> crate::transport::ConnectionConfig {
-        crate::transport::ConnectionConfig {
-            connection_type: crate::transport::ConnectionType::Routing,
+    pub fn create_routing_config(&self) -> ConnectionConfig {
+        ConnectionConfig {
+            connection_type: ConnectionType::Routing,
             gateway: None,
             local_ip: None,
-            individual_address: crate::protocol::IndividualAddress::new(1, 1, 240),
+            individual_address: IndividualAddress::new(1, 1, 240),
             security: None,
             timeout: self.test_timeout(),
             auto_reconnect: false,
-            reconnect_backoff: crate::transport::BackoffConfig::default(),
+            reconnect_backoff: BackoffConfig::default(),
         }
     }
 }
@@ -308,27 +314,18 @@ mod tests {
 
         // Test UDP config creation
         if let Some(udp_config) = config.create_udp_tunneling_config() {
-            assert_eq!(
-                udp_config.connection_type,
-                crate::transport::ConnectionType::Tunneling
-            );
+            assert_eq!(udp_config.connection_type, ConnectionType::Tunneling);
             assert!(udp_config.gateway.is_some());
         }
 
         // Test TCP config creation
         if let Some(tcp_config) = config.create_tcp_tunneling_config() {
-            assert_eq!(
-                tcp_config.connection_type,
-                crate::transport::ConnectionType::TcpTunneling
-            );
+            assert_eq!(tcp_config.connection_type, ConnectionType::TcpTunneling);
             assert!(tcp_config.gateway.is_some());
         }
 
         // Test routing config creation (always works)
         let routing_config = config.create_routing_config();
-        assert_eq!(
-            routing_config.connection_type,
-            crate::transport::ConnectionType::Routing
-        );
+        assert_eq!(routing_config.connection_type, ConnectionType::Routing);
     }
 }

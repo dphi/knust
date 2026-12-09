@@ -11,6 +11,7 @@ use crate::logging::LogLevel;
 
 /// Configuration for a group address loaded from ETS.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct GroupAddressConfig {
     /// The DPT type for this group address
     pub dpt: DptType,
@@ -20,6 +21,26 @@ pub struct GroupAddressConfig {
     pub description: Option<String>,
 }
 
+impl GroupAddressConfig {
+    /// Create a group-address configuration with no description.
+    ///
+    /// ```
+    /// use knust::config::GroupAddressConfig;
+    /// use knust::protocol::dpt::DptType;
+    ///
+    /// let mut config = GroupAddressConfig::new(DptType::Switch, "Kitchen light");
+    /// config.description = Some("Main ceiling light".to_owned());
+    /// ```
+    #[must_use]
+    pub fn new(dpt: DptType, name: impl Into<String>) -> Self {
+        Self {
+            dpt,
+            name: name.into(),
+            description: None,
+        }
+    }
+}
+
 /// Parse an ETS CSV export into a group address map.
 ///
 /// Supports:
@@ -27,6 +48,9 @@ pub struct GroupAddressConfig {
 /// - ETS6 format (tab-delimited)
 /// - DPT formats: "DPST-9-1", "DPT-9", "9.001", "9.1"
 /// - UTF-8 BOM handling
+///
+/// If multiple valid rows have the same address, the last row wins. Fields
+/// are split on the delimiter; quoted fields containing it are not supported.
 ///
 /// # Errors
 ///
@@ -180,11 +204,14 @@ mod tests {
         let csv = "\"Group name\";\"Address\";\"Central\";\"Unfiltered\";\"Description\";\"DatapointType\";\"Security\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"\";\"\";\"\";\"DPST-9-1\";\"\"\n\
                    \"Hall Light\";\"1/2/4\";\"\";\"\";\"\";\"DPST-1-1\";\"\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 2);
         let temp = map
-            .get(&RawGroupAddress::from_parts(1, 2, 3).unwrap())
-            .unwrap();
+            .get(
+                &RawGroupAddress::from_parts(1, 2, 3)
+                    .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed"),
+            )
+            .expect("map .get(&RawGroupAddress::from_parts(1, 2, 3).... should succeed");
         assert_eq!(temp.dpt, DptType::Temperature);
         assert_eq!(temp.name, "Living Room Temp");
     }
@@ -193,17 +220,20 @@ mod tests {
     fn test_parse_ets5_with_description() {
         let csv = "\"Group name\";\"Address\";\"Description\";\"DatapointType\"\n\
                    \"Living Room Temp\";\"1/2/3\";\"Temperature sensor\";\"DPST-9-1\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         let temp = map
-            .get(&RawGroupAddress::from_parts(1, 2, 3).unwrap())
-            .unwrap();
+            .get(
+                &RawGroupAddress::from_parts(1, 2, 3)
+                    .expect("RawGroupAddress::from_parts(1, 2, 3) should succeed"),
+            )
+            .expect("map .get(&RawGroupAddress::from_parts(1, 2, 3).... should succeed");
         assert_eq!(temp.description.as_deref(), Some("Temperature sensor"));
     }
 
     #[test]
     fn test_parse_ets6_tab_format() {
         let csv = "Name\tAddress\tDatapointType\nKitchen Light\t2/1/0\t9.001\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 1);
     }
 
@@ -220,7 +250,7 @@ mod tests {
     #[test]
     fn test_bom_handling() {
         let csv = "\u{FEFF}\"Group name\";\"Address\";\"DatapointType\"\n\"Test\";\"1/0/1\";\"DPST-1-1\"\n";
-        let map = parse_ets_csv(csv).unwrap();
+        let map = parse_ets_csv(csv).expect("parse_ets_csv(csv) should succeed");
         assert_eq!(map.len(), 1);
     }
 }
