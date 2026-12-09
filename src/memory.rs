@@ -3,6 +3,7 @@
 use crate::log_application;
 use crate::logging::{Component, LogLevel, Timer};
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -338,8 +339,8 @@ pub struct ConnectionPool<T: ?Sized> {
     memory_monitor: Arc<MemoryMonitor>,
 }
 
-impl<T: ?Sized> std::fmt::Debug for ConnectionPool<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: ?Sized> Debug for ConnectionPool<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ConnectionPool")
             .field("max_size", &self.max_size)
             .field("in_flight", &self.in_flight)
@@ -485,8 +486,8 @@ pub struct PooledConnection<T: ?Sized + Send + Sync + 'static> {
     active: Arc<RwLock<Vec<Arc<T>>>>,
 }
 
-impl<T: ?Sized + Send + Sync + 'static> std::fmt::Debug for PooledConnection<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: ?Sized + Send + Sync + 'static> Debug for PooledConnection<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PooledConnection")
             .field("checked_out", &self.connection.is_some())
             .finish_non_exhaustive()

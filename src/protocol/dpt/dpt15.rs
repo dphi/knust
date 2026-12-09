@@ -1,7 +1,7 @@
 //! DPT 15.000 access data.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Debug, Formatter};
 use std::ops::RangeInclusive;
 
 /// Access code and flags carried by DPT 15.000.
@@ -18,7 +18,7 @@ pub struct AccessData {
     /// Four-bit index (0 through 15).
     pub index: u8,
 }
-impl std::fmt::Debug for AccessData {
+impl Debug for AccessData {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccessData")
             .field("access_code", &"[redacted]")
@@ -114,7 +114,7 @@ impl std::str::FromStr for AccessData {
 /// Validated four-byte DPT 15.000 access data.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct DPTAccessData([u8; 4]);
-impl std::fmt::Debug for DPTAccessData {
+impl Debug for DPTAccessData {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         self.value().fmt(f)
     }
@@ -172,7 +172,7 @@ impl WriteValue<DPTAccessData> for AccessData {
 /// Borrowed view of a validated DPT 15.000 payload.
 #[derive(Clone, Copy)]
 pub struct AccessDataView<'payload>(pub(super) &'payload [u8]);
-impl std::fmt::Debug for AccessDataView<'_> {
+impl Debug for AccessDataView<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         self.value().fmt(f)
     }

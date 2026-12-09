@@ -4,6 +4,7 @@
 //! separate from [`super::Connection`], which carries telegrams to the KNX bus.
 
 use std::collections::VecDeque;
+use std::fmt::{Debug, Formatter};
 use std::net::SocketAddr;
 #[cfg(feature = "secure")]
 use std::sync::Arc;
@@ -46,8 +47,8 @@ pub struct DeviceManagementConnection {
     closed: bool,
 }
 
-impl std::fmt::Debug for DeviceManagementConnection {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for DeviceManagementConnection {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DeviceManagementConnection")
             .field("gateway", &self.gateway)
             .field("data_endpoint", &self.data_endpoint)

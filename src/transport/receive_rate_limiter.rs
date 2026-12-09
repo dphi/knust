@@ -1,6 +1,7 @@
 //! Receive-path rate limiting: bounded channel backpressure + per-address throttle.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use std::time::Instant;
 use tokio::sync::mpsc;
 
@@ -50,8 +51,8 @@ pub struct ReceiveRateLimiter {
     stats: std::sync::Mutex<ReceiveStats>,
 }
 
-impl std::fmt::Debug for ReceiveRateLimiter {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for ReceiveRateLimiter {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ReceiveRateLimiter")
             .field("config", &self.config)
             .finish_non_exhaustive()
@@ -67,8 +68,8 @@ pub struct ReceiveLimiterChannel {
     pub receiver: mpsc::Receiver<Telegram>,
 }
 
-impl std::fmt::Debug for ReceiveLimiterChannel {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for ReceiveLimiterChannel {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ReceiveLimiterChannel")
             .field("limiter", &self.limiter)
             .finish_non_exhaustive()

@@ -10,6 +10,7 @@ use crate::protocol::dpt::{
 };
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::telegram_queue::OutgoingTelegram;
+use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
 use std::time::Duration;
 
@@ -87,8 +88,8 @@ pub struct GroupAddress<T: DptValue> {
     _dpt_value: PhantomData<T>,
 }
 
-impl<T: DptValue> std::fmt::Debug for GroupAddress<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: DptValue> Debug for GroupAddress<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GroupAddress")
             .field("address", &self.address)
             .field("dpt", &self.dpt)
@@ -106,8 +107,8 @@ pub struct GroupSubscription<T: DptValue> {
     value_type: PhantomData<T>,
 }
 
-impl<T: DptValue> std::fmt::Debug for GroupSubscription<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<T: DptValue> Debug for GroupSubscription<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GroupSubscription")
             .field("value_type", &std::any::type_name::<T>())
             .finish_non_exhaustive()

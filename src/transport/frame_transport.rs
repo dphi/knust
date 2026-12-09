@@ -10,6 +10,7 @@
 //! [`FrameTransport`] hides that difference so a single `Tunnel` implementation
 //! can drive both.
 
+use std::fmt::{Debug, Formatter};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
@@ -178,8 +179,8 @@ pub struct TcpFrameTransport {
     read: tokio::sync::Mutex<TcpReader>,
 }
 
-impl std::fmt::Debug for TcpFrameTransport {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for TcpFrameTransport {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TcpFrameTransport").finish_non_exhaustive()
     }
 }

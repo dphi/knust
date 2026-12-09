@@ -25,6 +25,7 @@ use crate::transport::{
     ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats, RoutingConnection,
     Tunnel,
 };
+use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 #[cfg(feature = "secure")]
@@ -277,8 +278,8 @@ pub struct Knx {
     pub(super) refresh_task: TaskSlot,
 }
 
-impl std::fmt::Debug for Knx {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Knx {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Knx")
             .field("connection_type", &self.config.connection_type)
             .field("gateway", &self.config.gateway)

@@ -4,6 +4,7 @@
 //! including keyring parsing and credential storage.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::error::{Result, SecurityError};
@@ -68,8 +69,8 @@ impl std::str::FromStr for SecurityKey {
     }
 }
 
-impl std::fmt::Debug for SecurityKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for SecurityKey {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         // Don't expose key contents in debug output
         write!(f, "SecurityKey([{} bytes])", self.key.len())
     }

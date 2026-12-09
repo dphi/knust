@@ -3,6 +3,7 @@
 //! This module provides the `SecureSession` struct for managing encrypted
 //! communication sessions with KNX/IP gateways.
 
+use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::RwLock;
@@ -36,8 +37,8 @@ pub struct SessionConfig {
     pub keepalive_interval: u32,
 }
 
-impl std::fmt::Debug for SessionConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for SessionConfig {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SessionConfig")
             .field("user_id", &self.user_id)
             .field("has_device_auth", &self.device_auth_password.is_some())
@@ -97,8 +98,8 @@ pub struct SecureSession {
     user_id: u8,
 }
 
-impl std::fmt::Debug for SecureSession {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for SecureSession {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SecureSession")
             .field("session_id", &self.session_id)
             .field("user_id", &self.user_id)

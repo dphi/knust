@@ -12,6 +12,7 @@
 //! response correlation instead of a side-channel notification.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use std::sync::Mutex;
 
 use tokio::sync::oneshot;
@@ -24,8 +25,8 @@ pub struct FrameRouter {
     waiters: Mutex<HashMap<u16, Vec<Waiter>>>,
 }
 
-impl std::fmt::Debug for FrameRouter {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for FrameRouter {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let waiter_count = self
             .waiters
             .try_lock()

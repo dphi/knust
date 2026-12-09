@@ -10,6 +10,7 @@
 use aes::Aes128;
 use ctr::cipher::{KeyIvInit, StreamCipher};
 use sha2::Sha256;
+use std::fmt::{Debug, Formatter};
 use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroize;
 
@@ -312,8 +313,8 @@ pub struct EcdhKeyPair {
     pub public_key: [u8; 32],
 }
 
-impl std::fmt::Debug for EcdhKeyPair {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for EcdhKeyPair {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EcdhKeyPair")
             .field("public_key", &self.public_key)
             .finish_non_exhaustive()

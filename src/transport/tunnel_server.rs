@@ -13,6 +13,7 @@
 //! stream, while `send()` fans a telegram out to every connected client.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 #[cfg(test)]
 use std::net::Ipv4Addr;
 use std::net::SocketAddr;
@@ -213,8 +214,8 @@ pub struct TunnelServer {
     pub(super) discovery_handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
-impl std::fmt::Debug for TunnelServer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for TunnelServer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TunnelServer")
             .field("local_addr", &self.local_addr)
             .field("individual_address", &self.individual_address)

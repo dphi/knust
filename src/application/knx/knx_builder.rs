@@ -8,6 +8,7 @@ use crate::error::{ConfigurationError, KnxError, Result};
 use crate::log_application;
 use crate::logging::LogLevel;
 use crate::transport::{ConnectionConfig, ConnectionType};
+use std::fmt::{Debug, Formatter};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
@@ -34,8 +35,8 @@ pub struct KnxBuilder {
     stored_callbacks: Vec<StoredCallback>,
 }
 
-impl std::fmt::Debug for KnxBuilder {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for KnxBuilder {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("KnxBuilder")
             .field("connection_type", &self.config.connection_type)
             .field("gateway", &self.config.gateway)

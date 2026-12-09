@@ -234,8 +234,8 @@ pub struct EventHandler {
     next_id: Arc<AtomicU64>,
 }
 
-impl std::fmt::Debug for EventHandler {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for EventHandler {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EventHandler").finish_non_exhaustive()
     }
 }

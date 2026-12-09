@@ -13,6 +13,7 @@
 //! Constructors perform no network I/O; the transport is established lazily in
 //! [`Tunnel::connect`] (or `Tunnel::connect_secure` with the `secure` feature).
 
+use std::fmt::{Debug, Formatter};
 use std::net::SocketAddr;
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -116,8 +117,8 @@ pub struct Tunnel {
     individual_address: StdMutex<Option<IndividualAddress>>,
 }
 
-impl std::fmt::Debug for Tunnel {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for Tunnel {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Tunnel")
             .field("kind", &self.kind)
             .field("gateway_addr", &self.gateway_addr)

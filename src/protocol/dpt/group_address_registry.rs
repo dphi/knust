@@ -7,6 +7,7 @@
 //! what a given address means.
 
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;
@@ -120,8 +121,8 @@ pub struct GroupAddressRegistry {
     entries: RwLock<HashMap<RawGroupAddress, RwLock<Binding>>>,
 }
 
-impl std::fmt::Debug for GroupAddressRegistry {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for GroupAddressRegistry {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let entry_count = self.entries.try_read().ok().map(|entries| entries.len());
         f.debug_struct("GroupAddressRegistry")
             .field("entry_count", &entry_count)

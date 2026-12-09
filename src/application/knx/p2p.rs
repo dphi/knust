@@ -10,6 +10,7 @@ use crate::protocol::{
     IndividualAddressSerialWrite, RawGroupAddress, Telegram, TelegramType, TpciFrame,
 };
 use std::collections::{HashSet, VecDeque};
+use std::fmt::{Debug, Formatter};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -125,8 +126,8 @@ pub struct P2pConnection {
     pub(super) closed: bool,
 }
 
-impl std::fmt::Debug for P2pConnection {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for P2pConnection {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("P2pConnection")
             .field("destination", &self.destination)
             .finish_non_exhaustive()
@@ -143,8 +144,8 @@ pub struct P2pConnectionless {
     receiver: tokio::sync::broadcast::Receiver<Telegram>,
 }
 
-impl std::fmt::Debug for P2pConnectionless {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for P2pConnectionless {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("P2pConnectionless")
             .field("destination", &self.registration.key.0)
             .finish_non_exhaustive()

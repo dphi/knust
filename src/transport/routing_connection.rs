@@ -5,6 +5,7 @@ use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType};
+use std::fmt::{Debug, Formatter};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex as StdMutex;
 use std::sync::{Arc, RwLock};
@@ -56,8 +57,8 @@ pub struct RoutingConnection {
     flow_changed: Notify,
 }
 
-impl std::fmt::Debug for RoutingConnection {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for RoutingConnection {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RoutingConnection")
             .field("multicast_addr", &self.multicast_addr)
             .field("local_addr", &self.local_addr)

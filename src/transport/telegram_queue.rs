@@ -5,6 +5,7 @@ use crate::protocol::telegram::{Priority, Telegram};
 use crate::transport::rate_limiter::{RateLimitConfig, RateLimiter};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
+use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 use tokio::time::{Duration, Instant};
@@ -33,8 +34,8 @@ pub struct TelegramQueue {
     rate_limiter: Arc<Mutex<RateLimiter>>,
 }
 
-impl std::fmt::Debug for TelegramQueue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for TelegramQueue {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TelegramQueue")
             .field("config", &self.config)
             .finish_non_exhaustive()

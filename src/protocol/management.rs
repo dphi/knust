@@ -21,6 +21,7 @@
 use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
+use std::fmt::{Debug, Formatter};
 
 /// KNX free-access key used when a device has no configured access key.
 pub const FREE_ACCESS_KEY: u32 = 0xFFFF_FFFF;
@@ -400,8 +401,8 @@ pub struct AuthorizeRequest {
     pub key: u32,
 }
 
-impl std::fmt::Debug for AuthorizeRequest {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for AuthorizeRequest {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AuthorizeRequest")
             .field("key", &"[REDACTED]")
             .finish()

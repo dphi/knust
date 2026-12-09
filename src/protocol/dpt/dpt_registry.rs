@@ -4,6 +4,7 @@ use super::DptValue;
 use crate::error::{ProtocolError, Result};
 use std::any::Any;
 use std::collections::HashMap;
+use std::fmt::{Debug, Formatter};
 
 /// DPT metadata for runtime introspection.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,8 +50,8 @@ pub struct DptRegistry {
     value_types: HashMap<&'static str, &'static str>,
 }
 
-impl std::fmt::Debug for DptRegistry {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Debug for DptRegistry {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DptRegistry")
             .field("codec_count", &self.codecs.len())
             .field("value_type_count", &self.value_types.len())
