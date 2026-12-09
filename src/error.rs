@@ -70,7 +70,10 @@ pub enum TransportError {
 
     /// Connection timeout
     #[error("Connection timeout after {timeout_ms}ms")]
-    Timeout { timeout_ms: u64 },
+    Timeout {
+        /// Timeout duration in milliseconds.
+        timeout_ms: u64,
+    },
 
     /// Connection was closed unexpectedly
     #[error("Connection closed unexpectedly")]
@@ -102,7 +105,10 @@ pub enum TransportError {
 
     /// Queue processing timeout
     #[error("Queue processing timeout after {timeout_ms}ms")]
-    QueueTimeout { timeout_ms: u64 },
+    QueueTimeout {
+        /// Queue processing timeout in milliseconds.
+        timeout_ms: u64,
+    },
 }
 
 /// Protocol layer error types
@@ -112,7 +118,12 @@ pub enum TransportError {
 pub enum ProtocolError {
     /// Frame parsing failed
     #[error("Frame parsing failed at offset {offset}: {reason}")]
-    ParseError { offset: usize, reason: String },
+    ParseError {
+        /// Offset into the input at which parsing failed.
+        offset: usize,
+        /// Description of the parse failure.
+        reason: String,
+    },
 
     /// Invalid frame format
     #[error("Invalid frame format: {details}")]
@@ -147,7 +158,12 @@ pub enum ProtocolError {
 pub enum DeviceError {
     /// Communication timeout
     #[error("Communication timeout for {device} after {timeout_ms}ms")]
-    CommunicationTimeout { device: String, timeout_ms: u64 },
+    CommunicationTimeout {
+        /// Address of the device that did not respond.
+        device: String,
+        /// Timeout duration in milliseconds.
+        timeout_ms: u64,
+    },
     /// Peer refused a connection-oriented transport link
     #[error("Communication refused by {device}")]
     CommunicationRefused { device: String },
@@ -216,7 +232,10 @@ pub enum DiscoveryError {
 
     /// Discovery timeout
     #[error("Discovery timeout after {timeout_ms}ms")]
-    Timeout { timeout_ms: u64 },
+    Timeout {
+        /// Discovery timeout in milliseconds.
+        timeout_ms: u64,
+    },
 
     /// Invalid discovery response
     #[error("Invalid discovery response from {addr}: {reason}")]
