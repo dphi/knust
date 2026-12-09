@@ -390,6 +390,13 @@ pub enum DptType {
     ColorRGBW = 25_100_600,
 }
 
+fn invalid_numeric_value(dpt: DptType, value: impl std::fmt::Display) -> ProtocolError {
+    ProtocolError::DptError {
+        dpt_type: dpt.number_str(),
+        details: format!("Value {value} is outside the wire range"),
+    }
+}
+
 impl DptType {
     /// Get the main DPT number (e.g., 9 for DPT 9.001).
     #[must_use]
@@ -1185,15 +1192,29 @@ impl DptType {
                 Ok(vec![(if *control { 0x02 } else { 0 }) | u8::from(*value)])
             }
             (3, DptPayload::Control { step, step_code }) => {
-                Ok(vec![(if *step { 0x08 } else { 0 }) | (*step_code & 0x07)])
+                if *step_code > 7 {
+                    return Err(invalid_numeric_value(*self, *step_code).into());
+                }
+                Ok(vec![(if *step { 0x08 } else { 0 }) | *step_code])
             }
             (4, DptPayload::String(value)) => {
                 Ok(super::dpt4::encode_character(value, /* latin1 */ self.sub() == 2)?.to_vec())
             }
-            (5, DptPayload::UnsignedInt(v)) => Ok(vec![*v as u8]),
-            (6, DptPayload::SignedInt(v)) => Ok(vec![*v as u8]),
-            (7, DptPayload::UnsignedInt(v)) => Ok((*v as u16).to_be_bytes().to_vec()),
-            (8, DptPayload::SignedInt(v)) => Ok((*v as i16).to_be_bytes().to_vec()),
+            (5, DptPayload::UnsignedInt(v)) => Ok(vec![
+                u8::try_from(*v).map_err(|_| invalid_numeric_value(*self, *v))?,
+            ]),
+            (6, DptPayload::SignedInt(v)) => Ok(i8::try_from(*v)
+                .map_err(|_| invalid_numeric_value(*self, *v))?
+                .to_be_bytes()
+                .to_vec()),
+            (7, DptPayload::UnsignedInt(v)) => Ok(u16::try_from(*v)
+                .map_err(|_| invalid_numeric_value(*self, *v))?
+                .to_be_bytes()
+                .to_vec()),
+            (8, DptPayload::SignedInt(v)) => Ok(i16::try_from(*v)
+                .map_err(|_| invalid_numeric_value(*self, *v))?
+                .to_be_bytes()
+                .to_vec()),
             (9, DptPayload::Float(v)) => {
                 super::dpt9::validate_subtype(self.sub(), *v)?;
                 let mut bytes = [0; 2];
@@ -1261,8 +1282,14 @@ impl DptType {
                     .into())
                 }
             }
-            (12, DptPayload::UnsignedInt(v)) => Ok((*v as u32).to_be_bytes().to_vec()),
-            (13, DptPayload::SignedInt(v)) => Ok((*v as i32).to_be_bytes().to_vec()),
+            (12, DptPayload::UnsignedInt(v)) => Ok(u32::try_from(*v)
+                .map_err(|_| invalid_numeric_value(*self, *v))?
+                .to_be_bytes()
+                .to_vec()),
+            (13, DptPayload::SignedInt(v)) => Ok(i32::try_from(*v)
+                .map_err(|_| invalid_numeric_value(*self, *v))?
+                .to_be_bytes()
+                .to_vec()),
             (14, DptPayload::Float(v)) => Ok((*v as f32).to_be_bytes().to_vec()),
             (16, DptPayload::String(s)) => {
                 let bytes = if self.sub() == 1 {

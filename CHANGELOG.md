@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Runtime datapoint encoding rejects out-of-range integer and relative-control
+  values instead of silently truncating them to the wire width.
+
 - Relative color control wrappers use their explicit `new` constructors in
   place of `From`; encoding discards reserved bits in channel controls.
 
