@@ -8,8 +8,8 @@ fn test_passwords() -> &'static (String, String) {
     static PASSWORDS: OnceLock<(String, String)> = OnceLock::new();
     PASSWORDS.get_or_init(|| {
         (
-            hex::encode(rand::random::<[u8; 8]>()),
-            hex::encode(rand::random::<[u8; 8]>()),
+            crate::security::generate_password(),
+            crate::security::generate_password(),
         )
     })
 }
