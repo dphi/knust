@@ -107,10 +107,12 @@ impl<'payload> Control2View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct U8View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> U8View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> u8 {
         self.0[0]
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.0[0])
@@ -131,10 +133,12 @@ impl<'payload> U8View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct I8View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> I8View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> i8 {
         self.0[0] as i8
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
@@ -150,10 +154,12 @@ impl<'payload> I8View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct U16View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> U16View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> u16 {
         u16::from_be_bytes([self.0[0], self.0[1]])
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
@@ -169,10 +175,12 @@ impl<'payload> U16View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct I16View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> I16View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> i16 {
         i16::from_be_bytes([self.0[0], self.0[1]])
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
@@ -188,6 +196,7 @@ impl<'payload> I16View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct Float2ByteView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> Float2ByteView<'payload> {
+    /// Decode the floating-point value as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         let b = self.0;
@@ -212,10 +221,12 @@ impl<'payload> Float2ByteView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct U32View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> U32View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> u32 {
         u32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
@@ -231,10 +242,12 @@ impl<'payload> U32View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct I32View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> I32View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> i32 {
         i32::from_be_bytes([self.0[0], self.0[1], self.0[2], self.0[3]])
     }
+    /// Return the decoded integer as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         f64::from(self.value())
@@ -250,6 +263,7 @@ impl<'payload> I32View<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct Float4ByteView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> Float4ByteView<'payload> {
+    /// Decode the floating-point value as an `f64`.
     #[must_use]
     pub fn as_f64(&self) -> f64 {
         let bytes = [self.0[0], self.0[1], self.0[2], self.0[3]];
@@ -266,6 +280,7 @@ impl<'payload> Float4ByteView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct I64View<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> I64View<'payload> {
+    /// Return the decoded integer.
     #[must_use]
     pub fn value(&self) -> i64 {
         i64::from_be_bytes([
@@ -293,14 +308,17 @@ impl<'payload> TimeView<'payload> {
     pub fn day(&self) -> u8 {
         (self.0[0] >> 5) & 0x07
     }
+    /// Return the encoded hour.
     #[must_use]
     pub fn hour(&self) -> u8 {
         self.0[0] & 0x1F
     }
+    /// Return the encoded minute.
     #[must_use]
     pub fn minute(&self) -> u8 {
         self.0[1] & 0x3F
     }
+    /// Return the encoded second.
     #[must_use]
     pub fn second(&self) -> u8 {
         self.0[2] & 0x3F
@@ -316,10 +334,12 @@ impl<'payload> TimeView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct DateView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> DateView<'payload> {
+    /// Return the encoded day of the month.
     #[must_use]
     pub fn day(&self) -> u8 {
         self.0[0] & 0x1F
     }
+    /// Return the encoded month.
     #[must_use]
     pub fn month(&self) -> u8 {
         self.0[1] & 0x0F
@@ -350,10 +370,12 @@ impl<'payload> DateTimeView<'payload> {
     pub fn year(&self) -> u16 {
         u16::from(self.0[0]) + 1900
     }
+    /// Return the encoded month.
     #[must_use]
     pub fn month(&self) -> u8 {
         self.0[1] & 0x0F
     }
+    /// Return the encoded day of the month.
     #[must_use]
     pub fn day(&self) -> u8 {
         self.0[2] & 0x1F
@@ -363,14 +385,17 @@ impl<'payload> DateTimeView<'payload> {
     pub fn day_of_week(&self) -> u8 {
         (self.0[3] >> 5) & 0x07
     }
+    /// Return the encoded hour.
     #[must_use]
     pub fn hour(&self) -> u8 {
         self.0[3] & 0x1F
     }
+    /// Return the encoded minute.
     #[must_use]
     pub fn minute(&self) -> u8 {
         self.0[4] & 0x3F
     }
+    /// Return the encoded second.
     #[must_use]
     pub fn second(&self) -> u8 {
         self.0[5] & 0x3F
@@ -407,6 +432,7 @@ impl<'payload> SceneView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct EnumView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> EnumView<'payload> {
+    /// Return the encoded enumeration value.
     #[must_use]
     pub fn value(&self) -> u8 {
         self.0[0]
@@ -422,14 +448,17 @@ impl<'payload> EnumView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct RgbView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> RgbView<'payload> {
+    /// Return the red channel.
     #[must_use]
     pub fn r(&self) -> u8 {
         self.0[0]
     }
+    /// Return the green channel.
     #[must_use]
     pub fn g(&self) -> u8 {
         self.0[1]
     }
+    /// Return the blue channel.
     #[must_use]
     pub fn b(&self) -> u8 {
         self.0[2]
@@ -448,18 +477,22 @@ impl<'payload> RgbView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct RgbwView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> RgbwView<'payload> {
+    /// Return the red channel.
     #[must_use]
     pub fn r(&self) -> u8 {
         self.0[0]
     }
+    /// Return the green channel.
     #[must_use]
     pub fn g(&self) -> u8 {
         self.0[1]
     }
+    /// Return the blue channel.
     #[must_use]
     pub fn b(&self) -> u8 {
         self.0[2]
     }
+    /// Return the white channel.
     #[must_use]
     pub fn w(&self) -> u8 {
         self.0[3]
@@ -479,14 +512,17 @@ impl<'payload> RgbwView<'payload> {
 #[derive(Debug, Clone, Copy)]
 pub struct XyyView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> XyyView<'payload> {
+    /// Return the normalized x chromaticity coordinate.
     #[must_use]
     pub fn x(&self) -> f32 {
         f32::from(u16::from_be_bytes([self.0[0], self.0[1]])) / 65535.0
     }
+    /// Return the normalized y chromaticity coordinate.
     #[must_use]
     pub fn y(&self) -> f32 {
         f32::from(u16::from_be_bytes([self.0[2], self.0[3]])) / 65535.0
     }
+    /// Return the encoded brightness byte.
     #[must_use]
     pub fn brightness(&self) -> u8 {
         self.0[4]
