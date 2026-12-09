@@ -113,6 +113,7 @@ pub enum ProgrammingMode {
 ///
 /// Methods require `&mut self`, so requests on one link are serialized and each
 /// connected-data sequence has a single owner.
+#[must_use = "dropping the connection closes its context"]
 pub struct P2pConnection {
     pub(super) knx: Knx,
     pub(super) destination: IndividualAddress,
@@ -136,6 +137,7 @@ impl std::fmt::Debug for P2pConnection {
 ///
 /// Dropping the context releases its address reservation. Use [`Self::close`] to
 /// also wait for callback removal.
+#[must_use = "dropping the context releases its address reservation"]
 pub struct P2pConnectionless {
     registration: P2pCallbackRegistration,
     receiver: tokio::sync::broadcast::Receiver<Telegram>,

@@ -473,6 +473,7 @@ impl<T: ?Sized + Send + Sync + 'static> ConnectionPool<T> {
 /// Dropping the handle schedules its return to the pool asynchronously; it may
 /// not be immediately available for another checkout. The drop must occur in
 /// a Tokio runtime, or it panics when scheduling that return.
+#[must_use = "dropping the handle returns the connection to the pool"]
 pub struct PooledConnection<T: ?Sized + Send + Sync + 'static> {
     /// The actual connection
     connection: Option<Arc<T>>,

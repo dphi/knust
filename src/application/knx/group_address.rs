@@ -100,6 +100,7 @@ impl<T: DptValue> std::fmt::Debug for GroupAddress<T> {
 ///
 /// If several telegrams arrive between reads, only the newest value is
 /// retained. Dropping the feed removes the subscription.
+#[must_use = "dropping the subscription stops receiving updates"]
 pub struct GroupSubscription<T: DptValue> {
     updates: tokio::sync::watch::Receiver<GroupValueUpdate>,
     value_type: PhantomData<T>,

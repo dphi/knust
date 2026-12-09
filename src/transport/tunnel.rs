@@ -1136,6 +1136,7 @@ impl Tunnel {
 
 /// Handle to a heartbeat loop started by [`Tunnel::start_heartbeat`].
 #[derive(Debug)]
+#[must_use = "dropping the handle stops the heartbeat task"]
 pub struct HeartbeatHandle {
     lost: Arc<Notify>,
     events: tokio::sync::mpsc::UnboundedReceiver<HeartbeatEvent>,
