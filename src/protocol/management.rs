@@ -21,6 +21,7 @@
 use crate::error::{ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
+use crate::protocol::IndividualAddress;
 use std::fmt::{Debug, Formatter};
 
 /// KNX free-access key used when a device has no configured access key.
@@ -128,7 +129,7 @@ pub struct IndividualAddressSerialResponse {
     /// Six-byte serial number echoed by the device.
     pub serial: [u8; 6],
     /// Individual address reported for the serial number.
-    pub address: crate::protocol::IndividualAddress,
+    pub address: IndividualAddress,
 }
 
 impl IndividualAddressSerialResponse {
@@ -168,7 +169,7 @@ impl IndividualAddressSerialResponse {
                 apci_bytes[6],
                 apci_bytes[7],
             ],
-            address: crate::protocol::IndividualAddress::from_raw(u16::from_be_bytes([
+            address: IndividualAddress::from_raw(u16::from_be_bytes([
                 apci_bytes[8],
                 apci_bytes[9],
             ])),
@@ -184,7 +185,7 @@ pub struct IndividualAddressSerialWrite {
     /// Six-byte serial number identifying the target device.
     pub serial: [u8; 6],
     /// Individual address to assign to the device.
-    pub address: crate::protocol::IndividualAddress,
+    pub address: IndividualAddress,
 }
 
 impl IndividualAddressSerialWrite {

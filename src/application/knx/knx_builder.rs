@@ -7,9 +7,12 @@ use crate::application::callbacks::{
 use crate::error::{ConfigurationError, KnxError, Result};
 use crate::log_application;
 use crate::logging::LogLevel;
+use crate::protocol::IndividualAddress;
+#[cfg(feature = "secure")]
+use crate::transport::SecurityConfig;
 use crate::transport::{ConnectionConfig, ConnectionType};
 use std::fmt::{Debug, Formatter};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 /// Maximum number of callbacks that can be registered via builder
@@ -91,11 +94,7 @@ impl KnxBuilder {
     /// Select authenticated KNX IP Secure tunneling over TCP.
     #[cfg(feature = "secure")]
     #[must_use]
-    pub fn secure_tunnel(
-        mut self,
-        gateway: SocketAddr,
-        security: crate::transport::SecurityConfig,
-    ) -> Self {
+    pub fn secure_tunnel(mut self, gateway: SocketAddr, security: SecurityConfig) -> Self {
         self.config.security = Some(security);
         self.connection_type(ConnectionType::SecureTunneling)
             .gateway(gateway)
@@ -112,14 +111,14 @@ impl KnxBuilder {
 
     /// Set the local IP address for binding
     #[must_use]
-    pub fn local_ip(mut self, ip: std::net::IpAddr) -> Self {
+    pub fn local_ip(mut self, ip: IpAddr) -> Self {
         self.config.local_ip = Some(ip);
         self
     }
 
     /// Set the source address for routing or a tunnel without an assigned address.
     #[must_use]
-    pub fn individual_address(mut self, address: crate::protocol::IndividualAddress) -> Self {
+    pub fn individual_address(mut self, address: IndividualAddress) -> Self {
         self.config.individual_address = address;
         self
     }

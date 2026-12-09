@@ -9,7 +9,7 @@ use crate::error::SecurityError;
 use crate::error::{ConfigurationError, DeviceError, KnxError, Result, TransportError};
 use crate::log_application;
 use crate::logging::{Component, LogLevel, Timer};
-use crate::memory::{MemoryMonitor, PerformanceOptimizer};
+use crate::memory::{HotPathStats, MemoryMonitor, MemoryStats, PerformanceOptimizer};
 #[cfg(feature = "dpt")]
 use crate::protocol::Priority;
 use crate::protocol::cemi::{CemiFrame, MessageCode};
@@ -21,9 +21,9 @@ use crate::protocol::{Address, IndividualAddress, RawGroupAddress, Telegram, Tel
 use crate::security::KeyRing;
 use crate::transport::telegram_queue::{OutgoingTelegram, QueueStats, SendReceipt, TelegramQueue};
 use crate::transport::{
-    Connection, ConnectionConfig, ConnectionHealth, ConnectionType, ReceiveLimitConfig,
-    ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats, RoutingConnection,
-    Tunnel,
+    Connection, ConnectionConfig, ConnectionHealth, ConnectionStats, ConnectionType,
+    ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveResult, ReceiveStats,
+    RoutingConnection, Tunnel,
 };
 use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
@@ -1839,7 +1839,7 @@ impl Knx {
     }
 
     /// Get connection statistics
-    pub async fn connection_stats(&self) -> Option<crate::transport::connection::ConnectionStats> {
+    pub async fn connection_stats(&self) -> Option<ConnectionStats> {
         let connection = self.connection.borrow().clone();
         connection.as_ref().map(|c| c.stats())
     }
@@ -1852,13 +1852,13 @@ impl Knx {
 
     /// Get memory usage statistics
     #[must_use]
-    pub async fn memory_stats(&self) -> crate::memory::MemoryStats {
+    pub async fn memory_stats(&self) -> MemoryStats {
         self.memory_monitor.stats().await
     }
 
     /// Get performance statistics
     #[must_use]
-    pub async fn performance_stats(&self) -> crate::memory::HotPathStats {
+    pub async fn performance_stats(&self) -> HotPathStats {
         self.performance_optimizer.hot_path_stats().await
     }
 
