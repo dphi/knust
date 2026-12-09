@@ -13,6 +13,10 @@ use crate::protocol::address::{IndividualAddress, RawGroupAddress};
 #[cfg(feature = "secure")]
 use crate::security::SecurityKey;
 #[cfg(feature = "secure")]
+use base64::Engine as _;
+#[cfg(feature = "secure")]
+use base64::engine::general_purpose::STANDARD as BASE64;
+#[cfg(feature = "secure")]
 use proptest::prelude::*;
 
 #[cfg(test)]
@@ -125,13 +129,20 @@ mod unit_tests {
     #[cfg(feature = "secure")]
     #[test]
     fn password_protected_keyring_import_decrypts_group_keys() {
-        let xml = br#"<Keyring Project="Fixture" CreatedBy="ETS" Created="2023-01-30T19:17:06" Signature="QFnVlHOxUII53UXCypUqOQ==">
+        let group_key: [u8; 16] = rand::random();
+        let password = hex::encode(rand::random::<[u8; 8]>());
+        let template = format!(
+            r#"<Keyring Project="Fixture" CreatedBy="ETS" Created="2023-01-30T19:17:06" Signature="">
   <Interface IndividualAddress="4.0.1" Type="Tunneling" Host="4.0.0"><Group Address="1024" Senders="4.0.9 5.0.1" /><Group Address="1027" Senders="4.0.1" /></Interface>
-  <GroupAddresses><Group Address="1024" Key="B8nWiBBMs/wH3I3aYKmHlw==" /></GroupAddresses>
+  <GroupAddresses><Group Address="1024" Key="{}" /></GroupAddresses>
   <Devices><Device IndividualAddress="4.0.9" SequenceNumber="155806854915" /></Devices>
-</Keyring>"#;
-        let mut config = KeyringParser::parse_bytes_with_password(xml, "test")
-            .expect("KeyringParser::parse_bytes_with_password(xml, \"... should succeed");
+</Keyring>"#,
+            BASE64.encode(group_key)
+        );
+        let sealed = KeyringParser::seal_for_test(&template, &password);
+        let xml = sealed.as_bytes();
+        let mut config = KeyringParser::parse_bytes_with_password(xml, &password)
+            .expect("keyring should decrypt with its password");
         config.group_addresses.push(KeyringGroupAddress {
             address: "0/4/5".parse().expect("\"0/4/5\".parse() should succeed"),
             key: SecurityKey::new(vec![7; 16]),
@@ -154,8 +165,7 @@ mod unit_tests {
                 .group_key(&group)
                 .expect("keyring.group_key(&group) should succeed")
                 .as_bytes(),
-            &hex::decode("dfdf23a59fbb40404091d1c162087e8b")
-                .expect("hex::decode(\"dfdf23a59fbb40404091d1c162087e8b\") should succeed")
+            &group_key
         );
         assert_eq!(keyring.sequence_number(&sender), Some(155_806_854_915));
 
@@ -174,7 +184,8 @@ mod unit_tests {
         );
         assert_eq!(round_trip.devices[0].sequence_number, 155_806_854_915);
         assert!(KeyringParser::parse_bytes(xml).is_err());
-        assert!(KeyringParser::parse_bytes_with_password(xml, "wrong").is_err());
+        let wrong_password = format!("{password}-wrong");
+        assert!(KeyringParser::parse_bytes_with_password(xml, &wrong_password).is_err());
     }
 
     #[cfg(feature = "secure")]

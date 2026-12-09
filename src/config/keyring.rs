@@ -208,13 +208,7 @@ impl KeyringParser {
             reason: format!("Invalid UTF-8 in keyring XML: {e}"),
         })?;
         let config = Self::parse_xml_keyring(data)?;
-        let mut password_hash = Zeroizing::new([0u8; 16]);
-        pbkdf2::pbkdf2_hmac::<Sha256>(
-            password.as_bytes(),
-            b"1.keyring.ets.knx.org",
-            65_536,
-            &mut password_hash[..],
-        );
+        let password_hash = Self::derive_password_hash(password);
 
         let signature = Self::extract_xml_attribute(xml, "Signature")
             .and_then(|signature| BASE64.decode(signature).ok())
@@ -532,6 +526,60 @@ impl KeyringParser {
             authentication_code,
             sequence_number,
         })
+    }
+
+    /// Derive the AES key that protects an ETS keyring, as ETS does.
+    fn derive_password_hash(password: &str) -> Zeroizing<[u8; 16]> {
+        let mut password_hash = Zeroizing::new([0u8; 16]);
+        pbkdf2::pbkdf2_hmac::<Sha256>(
+            password.as_bytes(),
+            b"1.keyring.ets.knx.org",
+            65_536,
+            &mut password_hash[..],
+        );
+        password_hash
+    }
+
+    /// Encrypt the plain base64 group keys in `xml` and sign it with
+    /// `password` the way ETS does, so tests can build keyrings for any
+    /// password. `xml` must carry a `Created` attribute and an empty
+    /// `Signature=""` attribute.
+    #[cfg(test)]
+    pub(crate) fn seal_for_test(xml: &str, password: &str) -> String {
+        use aes::cipher::{BlockCipherEncrypt, KeyInit};
+
+        let password_hash = Self::derive_password_hash(password);
+        let created = Self::extract_xml_attribute(xml, "Created").expect("fixture has Created");
+        let digest = primitives::sha256_hash(created.as_bytes());
+        let cipher = Aes128::new_from_slice(&password_hash[..]).expect("AES-128 key");
+        let section_start = xml
+            .find("<GroupAddresses")
+            .expect("fixture has GroupAddresses");
+        let (head, section) = xml.split_at(section_start);
+        let mut sealed = head.to_owned();
+        let mut rest = section;
+        while let Some(offset) = rest.find("Key=\"") {
+            let value_start = offset + "Key=\"".len();
+            let value_end = value_start + rest[value_start..].find('"').expect("closed Key");
+            let mut block = aes::cipher::Block::<Aes128>::try_from(
+                &BASE64
+                    .decode(&rest[value_start..value_end])
+                    .expect("fixture key is base64")[..],
+            )
+            .expect("fixture key has 16 bytes");
+            for (byte, iv_byte) in block.iter_mut().zip(&digest[..16]) {
+                *byte ^= iv_byte;
+            }
+            cipher.encrypt_block(&mut block);
+            sealed.push_str(&rest[..value_start]);
+            sealed.push_str(&BASE64.encode(block));
+            rest = &rest[value_end..];
+        }
+        sealed.push_str(rest);
+        let signature_data =
+            Self::keyring_signature_data(&sealed, &password_hash).expect("fixture is valid XML");
+        let signature = BASE64.encode(&primitives::sha256_hash(&signature_data)[..16]);
+        sealed.replacen("Signature=\"\"", &format!("Signature=\"{signature}\""), 1)
     }
 
     fn keyring_signature_data(xml: &str, password_hash: &[u8; 16]) -> Result<Vec<u8>> {
