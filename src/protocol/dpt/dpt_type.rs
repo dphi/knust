@@ -1186,6 +1186,8 @@ impl DptType {
     /// Returns [`ProtocolError::DptError`] if the payload variant does not
     /// match this datapoint type, or its value cannot be encoded for it.
     pub fn encode(&self, payload: &DptPayload) -> Result<Vec<u8>> {
+        use super::DptValue as _;
+
         let result: Result<Vec<u8>> = match (self.main(), payload) {
             (1, DptPayload::Bool(v)) => Ok(vec![u8::from(*v)]),
             (2, DptPayload::BinaryControl { control, value }) => {
@@ -1230,11 +1232,11 @@ impl DptType {
                     minute,
                     second,
                 },
-            ) => Ok(vec![
-                (day << 5) | (hour & 0x1F),
-                *minute & 0x3F,
-                *second & 0x3F,
-            ]),
+            ) => Ok(
+                super::dpt10::TimeOfDay::try_new(*day, *hour, *minute, *second)?
+                    .as_bytes()
+                    .to_vec(),
+            ),
             (11, DptPayload::Date { day, month, year }) => {
                 if (1990..=2089).contains(year) {
                     let y = if *year >= 2000 {
@@ -1242,7 +1244,9 @@ impl DptType {
                     } else {
                         (*year - 1900) as u8
                     };
-                    Ok(vec![*day & 0x1F, *month & 0x0F, y & 0x7F])
+                    Ok(super::dpt11::Date::try_new(*day, *month, y)?
+                        .as_bytes()
+                        .to_vec())
                 } else {
                     Err(ProtocolError::DptError {
                         dpt_type: self.number_str(),
@@ -1264,16 +1268,17 @@ impl DptType {
                 },
             ) => {
                 if (1900..=2155).contains(year) {
-                    Ok(vec![
+                    Ok(super::dpt19::DateTime::try_new(
                         (*year - 1900) as u8,
-                        *month & 0x0F,
-                        *day & 0x1F,
-                        ((*day_of_week & 0x07) << 5) | (*hour & 0x1F),
-                        *minute & 0x3F,
-                        *second & 0x3F,
-                        0x00,
-                        0x00,
-                    ])
+                        *month,
+                        *day,
+                        *day_of_week,
+                        *hour,
+                        *minute,
+                        *second,
+                    )?
+                    .as_bytes()
+                    .to_vec())
                 } else {
                     Err(ProtocolError::DptError {
                         dpt_type: self.number_str(),
@@ -1290,7 +1295,12 @@ impl DptType {
                 .map_err(|_| invalid_numeric_value(*self, *v))?
                 .to_be_bytes()
                 .to_vec()),
-            (14, DptPayload::Float(v)) => Ok((*v as f32).to_be_bytes().to_vec()),
+            (14, DptPayload::Float(v)) => {
+                if !v.is_finite() || !(f64::from(f32::MIN)..=f64::from(f32::MAX)).contains(v) {
+                    return Err(invalid_numeric_value(*self, *v).into());
+                }
+                Ok((*v as f32).to_be_bytes().to_vec())
+            }
             (16, DptPayload::String(s)) => {
                 let bytes = if self.sub() == 1 {
                     super::dpt16::encode_latin1_payload(s)?
@@ -1299,10 +1309,19 @@ impl DptType {
                 };
                 Ok(bytes.to_vec())
             }
-            (17, DptPayload::Scene(n)) => Ok(vec![(*n).saturating_sub(1) & 0x3F]),
-            (18, DptPayload::SceneControl { scene, learn }) => Ok(vec![
-                (if *learn { 0x80 } else { 0 }) | (scene.saturating_sub(1) & 0x3F),
-            ]),
+            (17, DptPayload::Scene(n)) => {
+                Ok(super::dpt17::SceneNumber::try_new(*n)?.as_bytes().to_vec())
+            }
+            (18, DptPayload::SceneControl { scene, learn }) => {
+                let command = if *learn {
+                    super::dpt18::SceneCommand::Learn
+                } else {
+                    super::dpt18::SceneCommand::Activate
+                };
+                Ok(super::dpt18::SceneControl::try_new(*scene, command)?
+                    .as_bytes()
+                    .to_vec())
+            }
             (20, DptPayload::UnsignedInt(v)) if self.sub() == 60_102 && *v <= 255 => {
                 Ok(vec![*v as u8])
             }
@@ -1439,6 +1458,15 @@ impl DptType {
             }
             (232, DptPayload::ColorRGB { r, g, b }) => Ok(vec![*r, *g, *b]),
             (242, DptPayload::ColorXYY { x, y, brightness }) => {
+                if !(0.0..=1.0).contains(x) || !(0.0..=1.0).contains(y) {
+                    return Err(ProtocolError::DptError {
+                        dpt_type: self.number_str(),
+                        details: format!(
+                            "Color coordinates must be finite and in 0..=1: x={x}, y={y}"
+                        ),
+                    }
+                    .into());
+                }
                 let xr = (*x * 65535.0) as u16;
                 let yr = (*y * 65535.0) as u16;
                 let mut bytes = Vec::with_capacity(6);

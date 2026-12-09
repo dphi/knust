@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Runtime encoding validates date, time, scene, color coordinates, and
+  four-byte float payloads instead of masking or narrowing invalid values.
+
 - Runtime datapoint encoding rejects out-of-range integer and relative-control
   values instead of silently truncating them to the wire width.
 
