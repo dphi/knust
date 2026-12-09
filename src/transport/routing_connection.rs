@@ -71,6 +71,7 @@ impl Debug for RoutingConnection {
 impl RoutingConnection {
     /// Standard KNX/IP multicast address
     pub const MULTICAST_ADDR: Ipv4Addr = Ipv4Addr::new(224, 0, 23, 12);
+    /// Standard KNX/IP routing multicast port.
     pub const MULTICAST_PORT: u16 = 3671;
 
     /// Create a new routing connection

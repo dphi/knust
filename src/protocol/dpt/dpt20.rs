@@ -30,6 +30,7 @@ pub enum ErrorClassSystem {
 }
 
 impl ErrorClassSystem {
+    /// All defined error classes, in wire-value order.
     pub const ALL: [Self; 19] = [
         Self::NoFault,
         Self::GeneralDeviceFault,

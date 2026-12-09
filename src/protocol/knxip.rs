@@ -105,6 +105,7 @@ pub struct KnxIpHeader {
 }
 
 impl KnxIpHeader {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 6;
 
     /// Create a version 1.0 header for a body of the given length.
@@ -244,8 +245,11 @@ pub struct Hpai {
 }
 
 impl Hpai {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 8;
+    /// HPAI protocol code for UDP over IPv4.
     pub const PROTOCOL_UDP: u8 = 0x01;
+    /// HPAI protocol code for TCP over IPv4.
     pub const PROTOCOL_TCP: u8 = 0x02;
 
     /// Construct a UDP endpoint from a socket address.
@@ -356,11 +360,15 @@ pub struct ConnectionRequestInfo {
 }
 
 impl ConnectionRequestInfo {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 4;
     /// Length of the extended CRI carrying a requested individual address.
     pub const EXTENDED_LENGTH: usize = 6;
+    /// Connection type code for device management.
     pub const DEVICE_MANAGEMENT_CONNECTION: u8 = 0x03;
+    /// Connection type code for tunnelling.
     pub const TUNNEL_CONNECTION: u8 = 0x04;
+    /// Tunnelling layer code for the KNX link layer.
     pub const TUNNEL_LINKLAYER: u8 = 0x02;
 
     /// Create a link-layer tunnelling request without a requested individual address.
@@ -570,21 +578,37 @@ pub struct ConnectResponse {
 }
 
 impl ConnectResponse {
+    /// Status code indicating success.
     pub const STATUS_OK: u8 = 0x00;
+    /// Status code for host protocol type error.
     pub const STATUS_ERROR_HOST_PROTOCOL_TYPE: u8 = 0x01;
+    /// Status code for version not supported error.
     pub const STATUS_ERROR_VERSION_NOT_SUPPORTED: u8 = 0x02;
+    /// Status code for sequence number error.
     pub const STATUS_ERROR_SEQUENCE_NUMBER: u8 = 0x04;
+    /// Status code for general error.
     pub const STATUS_ERROR_GENERAL: u8 = 0x0F;
+    /// Status code for connection id error.
     pub const STATUS_ERROR_CONNECTION_ID: u8 = 0x21;
+    /// Status code for connection type error.
     pub const STATUS_ERROR_CONNECTION_TYPE: u8 = 0x22;
+    /// Status code for connection option error.
     pub const STATUS_ERROR_CONNECTION_OPTION: u8 = 0x23;
+    /// Status code for no more connections error.
     pub const STATUS_ERROR_NO_MORE_CONNECTIONS: u8 = 0x24;
+    /// Status code for no more unique connections error.
     pub const STATUS_ERROR_NO_MORE_UNIQUE_CONNECTIONS: u8 = 0x25;
+    /// Status code for data connection error.
     pub const STATUS_ERROR_DATA_CONNECTION: u8 = 0x26;
+    /// Status code for knx connection error.
     pub const STATUS_ERROR_KNX_CONNECTION: u8 = 0x27;
+    /// Status code for authorization error.
     pub const STATUS_ERROR_AUTHORIZATION: u8 = 0x28;
+    /// Status code for tunnelling layer error.
     pub const STATUS_ERROR_TUNNELLING_LAYER: u8 = 0x29;
+    /// Status code for no tunnelling address error.
     pub const STATUS_ERROR_NO_TUNNELLING_ADDRESS: u8 = 0x2D;
+    /// Status code for connection in use error.
     pub const STATUS_ERROR_CONNECTION_IN_USE: u8 = 0x2E;
 
     /// Get human-readable description for status codes
@@ -819,6 +843,7 @@ pub struct SessionRequest {
 }
 
 impl SessionRequest {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = Hpai::LENGTH + 32;
 
     /// # Errors
@@ -862,6 +887,7 @@ pub struct SessionResponse {
 }
 
 impl SessionResponse {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2 + 32 + 16;
 
     /// # Errors
@@ -907,6 +933,7 @@ pub struct SessionAuthenticate {
 }
 
 impl SessionAuthenticate {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2 + 16;
 
     /// # Errors
@@ -946,9 +973,13 @@ pub struct SessionStatus {
 }
 
 impl SessionStatus {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2;
+    /// Status code indicating success.
     pub const STATUS_OK: u8 = 0x00;
+    /// Status code indicating authentication failure.
     pub const STATUS_AUTH_FAILED: u8 = 0x01;
+    /// Status code for a session keepalive.
     pub const STATUS_KEEPALIVE: u8 = 0x04;
 
     /// # Errors
@@ -988,6 +1019,7 @@ pub struct TimerNotify {
 }
 
 impl TimerNotify {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 30;
 
     /// Create a notification with a 48-bit timer value in milliseconds.
@@ -1081,6 +1113,7 @@ pub struct ConnectionstateRequest {
 }
 
 impl ConnectionstateRequest {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2 + Hpai::LENGTH;
 
     /// Create a connection-state request for a channel and control endpoint.
@@ -1136,7 +1169,9 @@ pub struct ConnectionstateResponse {
 }
 
 impl ConnectionstateResponse {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2;
+    /// Status code indicating success.
     pub const STATUS_OK: u8 = 0x00;
 
     /// Create a connection-state response for a channel and status.
@@ -1190,6 +1225,7 @@ pub struct DisconnectRequest {
 }
 
 impl DisconnectRequest {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2 + Hpai::LENGTH;
 
     /// Create a disconnect request for a channel and control endpoint.
@@ -1244,8 +1280,11 @@ pub struct DisconnectResponse {
 }
 
 impl DisconnectResponse {
+    /// Length in bytes of the standard wire representation.
     pub const LENGTH: usize = 2;
+    /// Status code indicating success.
     pub const STATUS_OK: u8 = 0x00;
+    /// Status code for connection id error.
     pub const STATUS_ERROR_CONNECTION_ID: u8 = 0x21;
 
     /// Create a disconnect response for a channel and status.
@@ -1303,6 +1342,7 @@ pub struct TunnellingRequest {
 }
 
 impl TunnellingRequest {
+    /// Length in bytes of the tunnelling header.
     pub const HEADER_LENGTH: usize = 4;
 
     /// Create a tunnelling request carrying encoded cEMI data.
@@ -1382,14 +1422,23 @@ pub struct TunnellingAck {
 }
 
 impl TunnellingAck {
+    /// Length in bytes of the acknowledgment body.
     pub const BODY_LENGTH: usize = 4;
+    /// Status code indicating success.
     pub const STATUS_OK: u8 = 0x00;
+    /// Status code for host protocol type error.
     pub const STATUS_ERROR_HOST_PROTOCOL_TYPE: u8 = 0x01;
+    /// Status code for version not supported error.
     pub const STATUS_ERROR_VERSION_NOT_SUPPORTED: u8 = 0x02;
+    /// Status code for sequence number error.
     pub const STATUS_ERROR_SEQUENCE_NUMBER: u8 = 0x04;
+    /// Status code for connection id error.
     pub const STATUS_ERROR_CONNECTION_ID: u8 = 0x21;
+    /// Status code for connection type error.
     pub const STATUS_ERROR_CONNECTION_TYPE: u8 = 0x22;
+    /// Status code for connection option error.
     pub const STATUS_ERROR_CONNECTION_OPTION: u8 = 0x23;
+    /// Status code for no more connections error.
     pub const STATUS_ERROR_NO_MORE_CONNECTIONS: u8 = 0x24;
 
     /// Create a tunnelling acknowledgment with the given status.
