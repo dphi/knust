@@ -1,7 +1,7 @@
 //! DPT 219.001 alarm information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Alarm attributes and status carried by DPT 219.001.
@@ -71,7 +71,7 @@ impl AlarmInfo {
         Ok(value)
     }
 }
-impl std::fmt::Display for AlarmInfo {
+impl Display for AlarmInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let p = self
             .alarm_priority

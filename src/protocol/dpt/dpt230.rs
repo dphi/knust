@@ -1,7 +1,7 @@
 //! DPT 230.1000 M-Bus address.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Manufacturer, identification, version, and medium fields of an M-Bus address.
@@ -36,7 +36,7 @@ impl MBusAddress {
         }
     }
 }
-impl std::fmt::Display for MBusAddress {
+impl Display for MBusAddress {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

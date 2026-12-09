@@ -2,7 +2,7 @@
 
 use super::{DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// KNX version components, displayed as magic.version.revision.
@@ -58,7 +58,7 @@ impl KnxVersion {
     }
 }
 
-impl std::fmt::Display for KnxVersion {
+impl Display for KnxVersion {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,

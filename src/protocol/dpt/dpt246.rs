@@ -1,7 +1,7 @@
 //! DPT 246.600 DALI emergency battery information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Decoded DPT 246.600 DALI emergency battery status and charge level.
@@ -41,7 +41,7 @@ impl BatteryInfo {
         }
     }
 }
-impl std::fmt::Display for BatteryInfo {
+impl Display for BatteryInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .charge_level

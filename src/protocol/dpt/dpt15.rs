@@ -1,7 +1,7 @@
 //! DPT 15.000 access data.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::{Debug, Formatter};
+use std::fmt::{Debug, Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Access code and flags carried by DPT 15.000.
@@ -78,7 +78,7 @@ impl AccessData {
         })
     }
 }
-impl std::fmt::Display for AccessData {
+impl Display for AccessData {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
@@ -116,7 +116,7 @@ impl std::str::FromStr for AccessData {
 pub struct DPTAccessData([u8; 4]);
 impl Debug for DPTAccessData {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        self.value().fmt(f)
+        Debug::fmt(&self.value(), f)
     }
 }
 impl DPTAccessData {
@@ -174,7 +174,7 @@ impl WriteValue<DPTAccessData> for AccessData {
 pub struct AccessDataView<'payload>(pub(super) &'payload [u8]);
 impl Debug for AccessDataView<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        self.value().fmt(f)
+        Debug::fmt(&self.value(), f)
     }
 }
 impl<'payload> AccessDataView<'payload> {

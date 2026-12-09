@@ -1,7 +1,7 @@
 //! DPT 237.600 DALI control gear diagnostics.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// DALI control gear address and diagnostic flags for DPT 237.600.
@@ -52,7 +52,7 @@ impl DALIControlGearDiagnostic {
         Ok(value)
     }
 }
-impl std::fmt::Display for DALIControlGearDiagnostic {
+impl Display for DALIControlGearDiagnostic {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

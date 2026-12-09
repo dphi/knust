@@ -1,7 +1,7 @@
 //! DPT 26.001 scene information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Scene number and active state for DPT 26.001.
@@ -30,7 +30,7 @@ impl SceneInfo {
         }
     }
 }
-impl std::fmt::Display for SceneInfo {
+impl Display for SceneInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.scene_number, self.active)
     }

@@ -1,7 +1,7 @@
 //! DPT 247.600 DALI converter test information.
 use super::{DateTime, DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Test schedule and execution information for a DALI converter.
@@ -51,7 +51,7 @@ impl ConverterTestInfo {
         })
     }
 }
-impl std::fmt::Display for ConverterTestInfo {
+impl Display for ConverterTestInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

@@ -1,7 +1,7 @@
 //! DPT 243.600 xyY colour transition.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Decoded DPT 243.600 xyY color transition.
@@ -62,7 +62,7 @@ impl XYYColorTransition {
         }
     }
 }
-impl std::fmt::Display for XYYColorTransition {
+impl Display for XYYColorTransition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let (x, y) = self.color.map_or_else(
             || ("none".to_string(), "none".to_string()),

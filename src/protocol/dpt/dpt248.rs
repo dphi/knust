@@ -1,7 +1,7 @@
 //! DPT 248.600 fixed DALI emergency converter information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Fixed information and capabilities of a DALI emergency converter.
@@ -83,7 +83,7 @@ impl ConverterInfoFix {
         })
     }
 }
-impl std::fmt::Display for ConverterInfoFix {
+impl Display for ConverterInfoFix {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         fn p(v: Option<u8>) -> String {
             v.map_or_else(|| "none".into(), |v| v.to_string())

@@ -1,7 +1,7 @@
 //! DPT 244.600 DALI emergency converter status.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Decoded DPT 244.600 DALI emergency converter status.
@@ -59,7 +59,7 @@ impl ConverterStatus {
         Ok(value)
     }
 }
-impl std::fmt::Display for ConverterStatus {
+impl Display for ConverterStatus {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

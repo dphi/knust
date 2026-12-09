@@ -1,6 +1,7 @@
 //! DPT 206 mode and time delay.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Requested mode and delay for a DPT 206 mode-next value.
@@ -46,8 +47,8 @@ impl ModeNext {
         Ok(value)
     }
 }
-impl std::fmt::Display for ModeNext {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for ModeNext {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         fn p<T: std::fmt::Display>(v: Option<T>) -> String {
             v.map_or_else(|| "none".into(), |x| x.to_string())
         }

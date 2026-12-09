@@ -1,7 +1,7 @@
 //! DPT 236.001 prioritised mode control.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Priority and mode selection for DPT 236.001.
@@ -37,7 +37,7 @@ impl PrioritisedModeControl {
         }
     }
 }
-impl std::fmt::Display for PrioritisedModeControl {
+impl Display for PrioritisedModeControl {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

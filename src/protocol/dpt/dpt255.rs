@@ -1,7 +1,7 @@
 //! DPT 255.001 geographical location.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Geographical coordinates in degrees.
@@ -37,7 +37,7 @@ impl GeographicalLocation {
         Ok(value)
     }
 }
-impl std::fmt::Display for GeographicalLocation {
+impl Display for GeographicalLocation {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.longitude, self.latitude)
     }

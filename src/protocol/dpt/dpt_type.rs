@@ -24,7 +24,7 @@ use super::{
 use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
 use crate::logging::LogLevel;
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 
 /// Runtime DPT type identity. Discriminant = main * `100_000` + sub.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::FromRepr)]
@@ -604,7 +604,7 @@ impl DptType {
     }
 }
 
-impl std::fmt::Display for DptType {
+impl Display for DptType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}.{:03}", self.main(), self.sub())
     }

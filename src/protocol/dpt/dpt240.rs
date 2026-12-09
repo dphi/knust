@@ -1,7 +1,7 @@
 //! DPT 240.800 combined blind position.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Optional blind height and slat positions for DPT 240.800.
@@ -45,7 +45,7 @@ impl CombinedPosition {
         }
     }
 }
-impl std::fmt::Display for CombinedPosition {
+impl Display for CombinedPosition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let p = |v: Option<u8>| v.map_or_else(|| "none".into(), |x| x.to_string());
         write!(f, "{},{}", p(self.height_position), p(self.slats_position))

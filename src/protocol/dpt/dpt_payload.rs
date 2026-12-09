@@ -1,6 +1,6 @@
 use super::unit::Unit;
 use super::view::DptView;
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 
 /// Owned decoded DPT value — for storage, serialization, or sending across threads.
 #[derive(Debug, Clone, PartialEq)]
@@ -447,7 +447,7 @@ impl DptPayload {
     }
 }
 
-impl std::fmt::Display for DptPayload {
+impl Display for DptPayload {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.formatted(None))
     }

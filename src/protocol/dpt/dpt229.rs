@@ -1,7 +1,7 @@
 //! DPT 229.001 metering value.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Base units encoded by KNX datapoint type 229.
@@ -127,7 +127,7 @@ impl MeteringValue {
         })
     }
 }
-impl std::fmt::Display for MeteringValue {
+impl Display for MeteringValue {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,

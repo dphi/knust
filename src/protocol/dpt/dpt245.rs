@@ -1,7 +1,7 @@
 //! DPT 245.600 DALI emergency converter test result.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Decoded DPT 245.600 DALI emergency converter test results.
@@ -67,7 +67,7 @@ impl ConverterTestResult {
         Ok(value)
     }
 }
-impl std::fmt::Display for ConverterTestResult {
+impl Display for ConverterTestResult {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .partial_duration_test_charge_level

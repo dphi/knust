@@ -1,7 +1,7 @@
 //! DPT 30.1010 channel activation.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Activation states for 24 channels in DPT 30.1010.
@@ -28,7 +28,7 @@ impl ChannelActivation24 {
         }
     }
 }
-impl std::fmt::Display for ChannelActivation24 {
+impl Display for ChannelActivation24 {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         for value in self.channels {
             write!(f, "{}", u8::from(value))?;

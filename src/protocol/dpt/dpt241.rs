@@ -1,7 +1,7 @@
 //! DPT 241.800 shutter and sunblind actuator status.
 use super::{CombinedPosition, DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Decoded DPT 241.800 shutter and sunblind actuator status.
@@ -91,7 +91,7 @@ impl StatusSAB {
         }
     }
 }
-impl std::fmt::Display for StatusSAB {
+impl Display for StatusSAB {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let position = CombinedPosition {
             height_position: self.height_position,

@@ -1,6 +1,7 @@
 //! Combined room-control and valve actuator status bitsets.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 fn bad(number: &str) -> KnxError {
@@ -279,8 +280,8 @@ impl RFModeInfo {
         }
     }
 }
-impl std::fmt::Display for RFModeInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for RFModeInfo {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{}{}{}",

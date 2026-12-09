@@ -1,7 +1,7 @@
 //! DPT 249.600 colour temperature transition.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Optional settings for a colour temperature transition.
@@ -49,7 +49,7 @@ impl ColorTemperatureTransition {
         }
     }
 }
-impl std::fmt::Display for ColorTemperatureTransition {
+impl Display for ColorTemperatureTransition {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         fn p<T: std::fmt::Display>(v: Option<T>) -> String {
             v.map_or_else(|| "none".into(), |v| v.to_string())

@@ -1,7 +1,7 @@
 //! DPT 272.600 DALI emergency converter information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Operating information for a DALI emergency converter.
@@ -52,7 +52,7 @@ impl ConverterInfo {
         Ok(value)
     }
 }
-impl std::fmt::Display for ConverterInfo {
+impl Display for ConverterInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let level = self
             .emergency_level

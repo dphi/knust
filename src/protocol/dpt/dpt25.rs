@@ -1,7 +1,7 @@
 //! DPT 25.1000 busy and NAK repetitions.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Busy and NAK repetition counts for DPT 25.1000, each in `0..=3`.
@@ -32,7 +32,7 @@ impl DoubleNibble {
     }
 }
 
-impl std::fmt::Display for DoubleNibble {
+impl Display for DoubleNibble {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.busy, self.nak)
     }

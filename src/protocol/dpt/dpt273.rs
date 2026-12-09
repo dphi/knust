@@ -1,6 +1,7 @@
 //! DPT 273 forecast values.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Optional delay, probability, and bounds for a DPT 273 forecast.
@@ -88,8 +89,8 @@ impl Forecast {
         Ok(value)
     }
 }
-impl std::fmt::Display for Forecast {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Display for Forecast {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         fn p<T: std::fmt::Display>(v: Option<T>) -> String {
             v.map_or_else(|| "none".into(), |x| x.to_string())
         }

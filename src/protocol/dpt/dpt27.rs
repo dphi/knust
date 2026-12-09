@@ -1,7 +1,7 @@
 //! DPT 27.001 combined on/off information.
 use super::{DptType, DptValue, WriteValue};
 use crate::error::{KnxError, ProtocolError, Result};
-use std::fmt::Formatter;
+use std::fmt::{Display, Formatter};
 use std::ops::RangeInclusive;
 
 /// Optional on/off states for 16 outputs in DPT 27.001.
@@ -32,7 +32,7 @@ impl CombinedInfoOnOff {
         }
     }
 }
-impl std::fmt::Display for CombinedInfoOnOff {
+impl Display for CombinedInfoOnOff {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         for value in self.outputs {
             write!(
