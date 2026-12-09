@@ -33,6 +33,7 @@ pub struct ConfigMetadata {
 #[derive(Debug, Clone, Copy, Default)]
 #[non_exhaustive]
 pub enum ConfigFormat {
+    /// No source format has been identified.
     #[default]
     Unknown,
     /// KNX keyring file (.knxkeys)

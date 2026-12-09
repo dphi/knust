@@ -132,11 +132,13 @@ impl<T: DptValue> GroupSubscription<T> {
 }
 
 impl<T: DptValue> GroupAddress<T> {
+    /// Return the KNX group address bound to this handle.
     #[must_use]
     pub fn address(&self) -> RawGroupAddress {
         self.address
     }
 
+    /// Return the datapoint type used to encode and decode values.
     #[must_use]
     pub fn dpt(&self) -> DptType {
         self.dpt
