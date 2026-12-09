@@ -163,16 +163,27 @@ pub enum DptPayload {
     /// DPT 10 time; `day` is 0 for unspecified or 1–7 for Monday–Sunday.
     /// Encoding requires hours 0–23 and minutes and seconds 0–59.
     Time {
+        /// Day of the week, or zero when unspecified.
         day: u8,
+        /// Hour of the day.
         hour: u8,
+        /// Minute within the hour.
         minute: u8,
+        /// Second within the minute.
         second: u8,
     },
     /// DPT 11 date with a four-digit year in 1990–2089.
     ///
     /// Encoding checks that the month is 1–12 and the day is 1–31, but does
     /// not check whether that day exists in the specified month and year.
-    Date { day: u8, month: u8, year: u16 },
+    Date {
+        /// Day of the month.
+        day: u8,
+        /// Month of the year.
+        month: u8,
+        /// Four-digit year.
+        year: u16,
+    },
     /// DPT 19 date and time with a four-digit year in 1900–2155.
     ///
     /// Encoding requires day of week 0 for unspecified or 1–7 for Monday–Sunday,
@@ -181,12 +192,19 @@ pub enum DptPayload {
     /// as a calendar date.
     /// This representation omits the DPT 19 status and validity flags.
     DateTime {
+        /// Four-digit year.
         year: u16,
+        /// Month of the year.
         month: u8,
+        /// Day of the month.
         day: u8,
+        /// Day of the week, or zero when unspecified.
         day_of_week: u8,
+        /// Hour of the day.
         hour: u8,
+        /// Minute within the hour.
         minute: u8,
+        /// Second within the minute.
         second: u8,
     },
     /// One-based scene number, in the range 1–64.
@@ -201,13 +219,36 @@ pub enum DptPayload {
     /// Numeric value of a DPT enumeration; meaning depends on its DPT subtype.
     Enum(u8),
     /// DPT 232 red, green, and blue channel values.
-    ColorRGB { r: u8, g: u8, b: u8 },
+    ColorRGB {
+        /// Red channel.
+        r: u8,
+        /// Green channel.
+        g: u8,
+        /// Blue channel.
+        b: u8,
+    },
     /// DPT 251 RGBW channels without their wire validity flags.
-    ColorRGBW { r: u8, g: u8, b: u8, w: u8 },
+    ColorRGBW {
+        /// Red channel.
+        r: u8,
+        /// Green channel.
+        g: u8,
+        /// Blue channel.
+        b: u8,
+        /// White channel.
+        w: u8,
+    },
     /// DPT 242 color coordinates normalized to 0–1 and raw brightness.
     ///
     /// This representation omits the wire validity flags.
-    ColorXYY { x: f32, y: f32, brightness: u8 },
+    ColorXYY {
+        /// Normalized x chromaticity coordinate.
+        x: f32,
+        /// Normalized y chromaticity coordinate.
+        y: f32,
+        /// Raw brightness byte.
+        brightness: u8,
+    },
 }
 
 impl DptPayload {
