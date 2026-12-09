@@ -63,7 +63,16 @@ mod unit_tests {
                 project: None,
                 signature: None,
             },
-            interfaces: vec![],
+            interfaces: vec![KeyringInterface {
+                individual_address: "1.1.1".parse().unwrap(),
+                interface_type: name.to_string(),
+                host: "localhost".to_string(),
+                user_id: 1,
+                user_password: SecurityKey::new(vec![0; 16]),
+                device_authentication: None,
+                backbone_key: None,
+                group_assignments: vec![],
+            }],
             devices: vec![],
             group_addresses: vec![KeyringGroupAddress {
                 address: RawGroupAddress::try_from_raw(1).unwrap(),
@@ -76,6 +85,7 @@ mod unit_tests {
         let parsed = KeyringParser::parse_bytes(&serialized).unwrap();
 
         assert_eq!(parsed.metadata.creator.as_deref(), Some(name));
+        assert_eq!(parsed.interfaces[0].interface_type, name);
         assert_eq!(parsed.group_addresses[0].description.as_deref(), Some(name));
     }
 

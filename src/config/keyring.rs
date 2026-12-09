@@ -871,7 +871,11 @@ impl KeyringParser {
                 " IndividualAddress=\"{}\"",
                 interface.individual_address
             );
-            let _ = write!(xml, " Type=\"{}\"", interface.interface_type);
+            let _ = write!(
+                xml,
+                " Type=\"{}\"",
+                xml::escape_xml(&interface.interface_type)
+            );
             let _ = write!(xml, " Host=\"{}\"", xml::escape_xml(&interface.host));
             let _ = write!(xml, " UserID=\"{}\"", interface.user_id);
             let _ = write!(
