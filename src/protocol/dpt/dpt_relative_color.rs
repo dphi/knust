@@ -121,6 +121,10 @@ macro_rules! relative {
         pub struct $dpt([u8; $length]);
 
         impl $dpt {
+            /// Encode the channel controls.
+            ///
+            /// Only the low four bits of each control are encoded. Any higher
+            /// bits retained by a control decoded from raw bytes are discarded.
             #[must_use]
             pub fn new(value: $value) -> Self {
                 Self(value.encode())
@@ -129,12 +133,6 @@ macro_rules! relative {
             #[must_use]
             pub fn value(&self) -> $value {
                 $value::decode(&self.0).expect("validated length")
-            }
-        }
-
-        impl From<$value> for $dpt {
-            fn from(value: $value) -> Self {
-                Self::new(value)
             }
         }
 
@@ -264,14 +262,28 @@ impl<'payload> RelativeColorView<'payload> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DPTRelativeControlRGBW, DptValue, RelativeControlRGBW};
+    use super::{ControlDimming, DPTRelativeControlRGBW, DptValue, RelativeControlRGBW};
 
     #[test]
-    fn relative_color_from_preserves_encoded_channels() {
+    fn relative_color_constructor_encodes_channel_controls() {
         let value: RelativeControlRGBW = "a-1f".parse().unwrap();
-        let encoded = DPTRelativeControlRGBW::from(value.clone());
+        let encoded = DPTRelativeControlRGBW::new(value.clone());
 
-        assert_eq!(encoded, DPTRelativeControlRGBW::new(value));
+        assert_eq!(encoded.value(), value);
         assert_eq!(encoded.as_bytes(), &[0x0a, 0, 0x01, 0x0f, 0x0b]);
+    }
+
+    #[test]
+    fn relative_color_constructor_discards_reserved_control_bits() {
+        let control = ControlDimming::from_bytes(&[0xf1]).unwrap();
+        let value = RelativeControlRGBW {
+            red: Some(control),
+            green: None,
+            blue: None,
+            white: None,
+        };
+
+        let encoded = DPTRelativeControlRGBW::new(value);
+        assert_eq!(encoded.value().red.unwrap().as_bytes(), &[0x01]);
     }
 }

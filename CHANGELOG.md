@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Relative color control wrappers use their explicit `new` constructors in
+  place of `From`; encoding discards reserved bits in channel controls.
+
 - `EcdhKeyPair::exchange` returns a `Result` and rejects peer public keys that
   produce an all-zero shared secret; secure session handshakes reject them too.
 
