@@ -607,12 +607,15 @@ impl std::str::FromStr for DptType {
 }
 
 impl DptType {
-    /// Zero-copy decode: validates byte length and wraps as the appropriate view.
+    /// Zero-copy decode into the appropriate borrowed view.
+    ///
+    /// Checks the byte length and some type-specific encodings. It does not
+    /// validate every field; for example, calendar ranges are not checked.
     ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if the payload length is wrong or
-    /// its encoded value is invalid for this datapoint type.
+    /// a checked encoding is invalid for this datapoint type.
     ///
     /// # Panics
     ///

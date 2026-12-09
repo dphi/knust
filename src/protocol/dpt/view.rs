@@ -322,6 +322,7 @@ impl<'payload> DateView<'payload> {
         self.0[1] & 0x0F
     }
     /// Expands years 90–99 to 1990–1999 and 0–89 to 2000–2089.
+    /// Values 100–127 are invalid DPT 11 years and expand to 2000–2027.
     #[must_use]
     pub fn year(&self) -> u16 {
         let y = u16::from(self.0[2] & 0x7F);
@@ -335,6 +336,9 @@ impl<'payload> DateView<'payload> {
 }
 
 /// A borrowed view of the date and time fields in a DPT 19 payload.
+///
+/// Accessors return the encoded fields without checking their validity flags.
+/// Inspect [`Self::raw`] before using fields that may be marked absent.
 #[derive(Debug, Clone, Copy)]
 pub struct DateTimeView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> DateTimeView<'payload> {
@@ -433,6 +437,9 @@ impl<'payload> RgbView<'payload> {
 }
 
 /// A borrowed view of red, green, blue, and white channel values.
+///
+/// Accessors return the encoded channels without checking the DPT 251
+/// validity flags. Inspect [`Self::raw`] when channel validity matters.
 #[derive(Debug, Clone, Copy)]
 pub struct RgbwView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> RgbwView<'payload> {
@@ -460,6 +467,9 @@ impl<'payload> RgbwView<'payload> {
 }
 
 /// A borrowed view of xy chromaticity coordinates and brightness.
+///
+/// Accessors return the encoded fields without checking the DPT 242 validity
+/// flags. Inspect [`Self::raw`] when field validity matters.
 #[derive(Debug, Clone, Copy)]
 pub struct XyyView<'payload>(pub(crate) &'payload [u8]);
 impl<'payload> XyyView<'payload> {
