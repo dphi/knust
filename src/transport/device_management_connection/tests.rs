@@ -1,10 +1,12 @@
 use super::*;
-use std::sync::OnceLock;
 use tokio::time;
 
 /// Random device and user passwords shared by the test client and the mock
 /// gateway, so no password is hard-coded.
+#[cfg(feature = "secure")]
 fn test_passwords() -> &'static (String, String) {
+    use std::sync::OnceLock;
+
     static PASSWORDS: OnceLock<(String, String)> = OnceLock::new();
     PASSWORDS.get_or_init(|| {
         (
