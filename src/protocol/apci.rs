@@ -80,6 +80,32 @@ impl GroupValueService {
     /// is unsupported, a read has a payload, or a multi-octet response or
     /// write also sets compact payload bits.
     pub fn decode(tpci: u8, apci_data: &[u8]) -> Result<Self> {
+        match GroupValueKind::decode(tpci, apci_data)? {
+            GroupValueKind::Read => Ok(Self::Read),
+            GroupValueKind::Response => Ok(Self::Response(decode_payload(apci_data))),
+            GroupValueKind::Write => Ok(Self::Write(decode_payload(apci_data))),
+        }
+    }
+
+    /// Borrow the DPT payload for write/response services.
+    #[must_use]
+    pub fn payload(&self) -> Option<&[u8]> {
+        match self {
+            Self::Read => None,
+            Self::Response(payload) | Self::Write(payload) => Some(payload),
+        }
+    }
+}
+
+/// Validate the service without allocating a second copy of an owned frame.
+pub(super) enum GroupValueKind {
+    Read,
+    Response,
+    Write,
+}
+
+impl GroupValueKind {
+    pub(super) fn decode(tpci: u8, apci_data: &[u8]) -> Result<Self> {
         let first_apci = apci_data
             .first()
             .copied()
@@ -110,8 +136,8 @@ impl GroupValueService {
                 details: "Malformed GroupValueRead APCI data".to_string(),
             }
             .into()),
-            0x0040 => Ok(Self::Response(decode_payload(first_apci, apci_data))),
-            0x0080 => Ok(Self::Write(decode_payload(first_apci, apci_data))),
+            0x0040 => Ok(Self::Response),
+            0x0080 => Ok(Self::Write),
             _ => {
                 log_protocol!(
                     LogLevel::Warn,
@@ -124,15 +150,6 @@ impl GroupValueService {
                 }
                 .into())
             }
-        }
-    }
-
-    /// Borrow the DPT payload for write/response services.
-    #[must_use]
-    pub fn payload(&self) -> Option<&[u8]> {
-        match self {
-            Self::Read => None,
-            Self::Response(payload) | Self::Write(payload) => Some(payload),
         }
     }
 }
@@ -148,9 +165,9 @@ fn encode_payload(service_bits: u8, payload: &[u8], encoding: PayloadEncoding) -
     }
 }
 
-fn decode_payload(first_apci: u8, apci_data: &[u8]) -> Vec<u8> {
+fn decode_payload(apci_data: &[u8]) -> Vec<u8> {
     if apci_data.len() == 1 {
-        vec![first_apci & 0x3F]
+        vec![apci_data[0] & 0x3F]
     } else {
         apci_data[1..].to_vec()
     }

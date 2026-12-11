@@ -16,6 +16,10 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Incoming telegrams reuse the frame's payload buffer. Serialization writes
+  directly into one buffer, and disabled logging skips message formatting.
+- Group addresses reuse storage for same-size updates when the previous
+  value is unshared. Subscribers keep their own stable snapshots.
 - **Breaking:** the `application` module is now `client`
   (`knust::client::callbacks`, …). Root re-exports such as `knust::Knx` are
   unchanged.
@@ -71,9 +75,6 @@ All notable changes to this project are documented in this file.
   `new_with_device_management`; `TunnellingAck` convenience constructors use
   `new_with_ok_status` and `new_with_sequence_error`.
 
-- `MemoryMonitor::try_new` validates that its MiB limit fits in bytes; a zero
-  limit now reports zero usage rather than `NaN` when no memory is allocated.
-
 - Tunnel constructors are named `new_with_udp`, `new_with_tcp`,
   `new_with_udp_and_timeout`, and `new_with_tcp_and_timeout`;
   `TelegramQueue::with_config` is now `new_with_config`.
@@ -120,7 +121,7 @@ All notable changes to this project are documented in this file.
 - KNX/IP headers and frames provide checked `try_new` constructors; oversized
   dynamic outgoing frames return an error instead of wrapping their length.
 
-- Logging and memory statistics accessors omit the `get_` prefix.
+- Logging accessors omit the `get_` prefix.
 
 - `KeyRing` lookup methods are now named `group_key`, `sequence_number`,
   and `tunnel_credentials`.
@@ -186,8 +187,6 @@ All notable changes to this project are documented in this file.
   re-exports from `knust::transport` remain available.
 - `SecurityCredentials` is non-exhaustive; construct it with `new` and the
   optional builder methods.
-- `DptMetadata` is non-exhaustive; use `DptMetadata::new` and set optional
-  metadata fields when constructing it.
 - `TelegramType` is non-exhaustive; downstream matches must include a
   fallback for future telegram classifications.
 - Extensible public error, connection, configuration, logging and datapoint

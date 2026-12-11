@@ -1,7 +1,7 @@
 //! KNX telegram representation and handling.
 
-use super::apci::GroupValueServiceRef;
-use super::{CemiFrame, GroupValueService, PayloadEncoding, TpciFrame};
+use super::apci::{GroupValueKind, GroupValueServiceRef};
+use super::{CemiFrame, PayloadEncoding, TpciFrame};
 use crate::error::{ProtocolError, Result};
 use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
 #[cfg(feature = "dpt")]
@@ -140,26 +140,30 @@ impl Telegram {
             .into());
         }
 
-        let service = (!individual_data && !individual_control)
-            .then(|| GroupValueService::decode(frame.tpci, &frame.apci_data).ok())
-            .flatten();
-        let payload = if individual_data {
-            frame.apci_data.clone()
-        } else {
-            service
-                .as_ref()
-                .and_then(|service| service.payload().map(<[u8]>::to_vec))
-                .unwrap_or_else(|| frame.apci_data.clone())
-        };
+        let mut payload = frame.apci_data;
+        let compact_payload = payload.len() == 1;
         let telegram_type = if individual_data {
             TelegramType::IndividualData
         } else if individual_control {
             TelegramType::IndividualControl
         } else {
-            match &service {
-                Some(GroupValueService::Read) => TelegramType::GroupValueRead,
-                Some(GroupValueService::Response(_)) => TelegramType::GroupValueResponse,
-                Some(GroupValueService::Write(_)) | None => TelegramType::GroupValueWrite,
+            match GroupValueKind::decode(frame.tpci, &payload) {
+                Ok(GroupValueKind::Read) => TelegramType::GroupValueRead,
+                Ok(kind) => {
+                    // Strip the service bits or octet in the frame's own buffer.
+                    if compact_payload {
+                        payload[0] &= 0x3F;
+                    } else {
+                        payload.remove(0);
+                    }
+                    if matches!(kind, GroupValueKind::Response) {
+                        TelegramType::GroupValueResponse
+                    } else {
+                        TelegramType::GroupValueWrite
+                    }
+                }
+                // Preserve the raw APDU for unrecognized group services.
+                Err(_) => TelegramType::GroupValueWrite,
             }
         };
         Ok(Self {
@@ -169,7 +173,7 @@ impl Telegram {
             priority: frame.control_field.priority,
             direction: Direction::Incoming,
             telegram_type,
-            compact_payload: frame.apci_data.len() == 1,
+            compact_payload,
             tpci: frame.tpci,
             timestamp: SystemTime::now(),
         })
@@ -429,6 +433,7 @@ impl Display for Direction {
 mod staleness_tests {
     use super::*;
     use crate::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
+    use crate::protocol::{GroupValueService, MessageCode};
 
     #[test]
     fn priority_byte_conversion_preserves_wire_values() {
@@ -446,6 +451,45 @@ mod staleness_tests {
 
     fn ga() -> RawGroupAddress {
         RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3)
+    }
+
+    #[test]
+    fn incoming_telegrams_reuse_frame_storage_and_preserve_wire_format() {
+        let source = IndividualAddress::new(1, 2, 3);
+        let group = Address::Group(ga());
+        for (destination, data, kind, expected) in [
+            (group, vec![0], TelegramType::GroupValueRead, vec![0]),
+            (group, vec![0x81], TelegramType::GroupValueWrite, vec![1]),
+            (group, vec![0x42], TelegramType::GroupValueResponse, vec![2]),
+            (group, vec![0x80, 1], TelegramType::GroupValueWrite, vec![1]),
+            (
+                group,
+                vec![0x40, 1, 2],
+                TelegramType::GroupValueResponse,
+                vec![1, 2],
+            ),
+            (
+                group,
+                vec![0x81, 2],
+                TelegramType::GroupValueWrite,
+                vec![0x81, 2],
+            ),
+            (
+                Address::Individual(source),
+                vec![0x80, 1],
+                TelegramType::IndividualData,
+                vec![0x80, 1],
+            ),
+        ] {
+            let compact = data.len() == 1;
+            let storage = data.as_ptr();
+            let frame = CemiFrame::new(MessageCode::LDataInd, source, destination, data);
+            let telegram = Telegram::from_cemi_frame(frame).expect("valid frame");
+            assert_eq!(telegram.telegram_type, kind);
+            assert_eq!(telegram.compact_payload, compact);
+            assert_eq!(telegram.payload, expected);
+            assert_eq!(telegram.payload.as_ptr(), storage);
+        }
     }
 
     #[test]

@@ -295,11 +295,19 @@ impl GroupAddressRegistry {
         if let Some(binding) = read_lock(&self.entries).get(&address) {
             let mut binding = write_lock(binding);
             binding.last_seen = Some(Instant::now());
-            let value: Arc<[u8]> = value.into();
-            binding.last_seen_value = Some(value.clone());
-            if let Some(updates) = &binding.updates {
-                updates.send_replace(Some(value));
+            // Subscribers may retain the previous value. Only overwrite a unique buffer.
+            if binding.updates.is_none()
+                && let Some(previous) = binding.last_seen_value.as_mut().and_then(Arc::get_mut)
+                && previous.len() == value.len()
+            {
+                previous.copy_from_slice(value);
+                return;
             }
+            let value: Arc<[u8]> = value.into();
+            if let Some(updates) = &binding.updates {
+                updates.send_replace(Some(Arc::clone(&value)));
+            }
+            binding.last_seen_value = Some(value);
         }
     }
 
@@ -520,6 +528,25 @@ mod tests {
             .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
             .unwrap_err();
         assert!(err.to_string().contains("not registered"));
+    }
+
+    #[test]
+    fn record_seen_preserves_subscriber_snapshots_and_resizes_values() {
+        let registry = GroupAddressRegistry::new();
+        let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+        registry
+            .register(ga, DptType::Switch)
+            .expect("register switch");
+        registry.record_seen(ga, &[0]);
+        registry.record_seen(ga, &[1]);
+        let updates = registry.subscribe(ga, DptType::Switch).expect("subscribe");
+        let first = updates.borrow().clone().expect("initial value");
+        assert_eq!(&*first, &[1]);
+        registry.record_seen(ga, &[0]);
+        assert_eq!(&*first, &[1]);
+        assert_eq!(updates.borrow().as_deref(), Some([0].as_slice()));
+        registry.record_seen(ga, &[1, 2]);
+        assert_eq!(updates.borrow().as_deref(), Some([1, 2].as_slice()));
     }
 
     #[test]
