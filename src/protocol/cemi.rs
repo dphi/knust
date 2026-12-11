@@ -6,11 +6,27 @@
 
 use crate::error::{KnxError, ProtocolError, Result};
 use crate::log_protocol;
-use crate::logging::{Component, LogLevel, Timer};
+use crate::logging::LogLevel;
 use crate::protocol::address::{Address, IndividualAddress, RawGroupAddress};
 #[cfg(test)]
 use crate::protocol::address::{MainGroup, MiddleGroup};
 use crate::protocol::{Priority, Telegram, TelegramType};
+use std::fmt;
+use std::time::Instant;
+
+struct FrameHex<'a>(&'a [u8]);
+
+impl fmt::Display for FrameHex<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, byte) in self.0.iter().enumerate() {
+            if index != 0 {
+                f.write_str(" ")?;
+            }
+            write!(f, "{byte:02X}")?;
+        }
+        Ok(())
+    }
+}
 
 /// CEMI frame structure with all required fields
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,17 +69,12 @@ impl CemiFrame {
     /// APCI/data length; returns [`ProtocolError::InvalidAddress`] if a
     /// source or destination address field is malformed.
     pub fn parse(data: &[u8]) -> Result<Self> {
-        let timer = Timer::start(Component::Protocol, "cemi_parse");
+        let start = Instant::now();
         log_protocol!(LogLevel::Debug, "Parsing CEMI frame ({} bytes)", data.len());
 
         // Log complete raw data at trace level
         if !data.is_empty() {
-            let hex_data = data
-                .iter()
-                .map(|b| format!("{b:02X}"))
-                .collect::<Vec<_>>()
-                .join(" ");
-            log_protocol!(LogLevel::Trace, "Raw CEMI data: {}", hex_data);
+            log_protocol!(LogLevel::Trace, "Raw CEMI data: {}", FrameHex(data));
         }
 
         if data.is_empty() {
@@ -354,21 +365,15 @@ impl CemiFrame {
             "CEMI parsed: code=0x{:02x}, src={}, dst={}, payload={} bytes",
             message_code.to_u8(),
             source_addr,
-            match dest_addr {
-                Address::Group(addr) => addr.to_string(),
-                Address::Individual(addr) => addr.to_string(),
-            },
+            dest_addr,
             data_length as usize
         );
 
-        timer.finish_with_message(&format!(
-            "CEMI frame parsed: {} -> {}",
-            source_addr,
-            match dest_addr {
-                Address::Group(addr) => addr.to_string(),
-                Address::Individual(addr) => addr.to_string(),
-            }
-        ));
+        log_protocol!(
+            LogLevel::Debug,
+            "CEMI frame parsed: {source_addr} -> {dest_addr} (took {:?})",
+            start.elapsed()
+        );
 
         Ok(frame)
     }
@@ -403,44 +408,34 @@ impl CemiFrame {
         let additional_info_len = self.additional_info.iter().try_fold(0usize, |total, info| {
             total.checked_add(info.data.len())?.checked_add(2)
         });
-        if !matches!(additional_info_len, Some(len) if u8::try_from(len).is_ok()) {
-            return Err(ProtocolError::InvalidFrame {
+        let additional_info_len = additional_info_len
+            .and_then(|len| u8::try_from(len).ok())
+            .ok_or_else(|| ProtocolError::InvalidFrame {
                 details: "CEMI additional info exceeds the 255-byte wire limit".to_owned(),
-            }
-            .into());
-        }
+            })?;
 
-        let timer = Timer::start(Component::Protocol, "cemi_serialize");
+        let start = Instant::now();
         log_protocol!(
             LogLevel::Debug,
             "Serializing CEMI frame: {} -> {}",
             self.source_addr,
-            match self.dest_addr {
-                Address::Group(addr) => addr.to_string(),
-                Address::Individual(addr) => addr.to_string(),
-            }
+            self.dest_addr
         );
 
-        let mut result = Vec::new();
+        // Nine fixed header bytes and at most one TPCI byte precede the APDU.
+        let mut result =
+            Vec::with_capacity(10 + usize::from(additional_info_len) + self.apci_data.len());
         result.push(self.message_code.to_u8());
-
-        let additional_info_data: Vec<u8> = self
-            .additional_info
-            .iter()
-            .flat_map(|info| {
-                let mut info_bytes = vec![info.info_type, info.data.len() as u8];
-                info_bytes.extend_from_slice(&info.data);
-                info_bytes
-            })
-            .collect();
-
-        result.push(additional_info_data.len() as u8);
-        result.extend_from_slice(&additional_info_data);
+        result.push(additional_info_len);
+        for info in &self.additional_info {
+            result.push(info.info_type);
+            result.push(info.data.len() as u8);
+            result.extend_from_slice(&info.data);
+        }
 
         log_protocol!(
             LogLevel::Trace,
-            "CEMI additional info: {} bytes",
-            additional_info_data.len()
+            "CEMI additional info: {additional_info_len} bytes"
         );
 
         // Standard APDUs fit in 15 octets; longer ones use extended frames.
@@ -477,7 +472,12 @@ impl CemiFrame {
             "CEMI frame serialized: {} bytes",
             result.len()
         );
-        timer.finish_with_message(&format!("CEMI frame serialized ({} bytes)", result.len()));
+        log_protocol!(
+            LogLevel::Debug,
+            "CEMI frame serialized ({} bytes) (took {:?})",
+            result.len(),
+            start.elapsed()
+        );
 
         Ok(result)
     }

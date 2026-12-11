@@ -342,8 +342,8 @@ mod debug_tests {
     #[test]
     fn builder_debug_omits_credentials() {
         let mut builder = KnxBuilder::new();
-        let device_password = crate::security::generate_password();
-        let user_password = crate::security::generate_password();
+        let device_password = hex::encode(rand::random::<[u8; 16]>());
+        let user_password = hex::encode(rand::random::<[u8; 16]>());
         builder.config.security = Some(SecurityConfig::new(&device_password, &user_password));
         let output = format!("{builder:?}");
         assert!(!output.contains(&device_password));

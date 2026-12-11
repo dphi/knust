@@ -4,7 +4,7 @@
 //! log levels per component, protocol event logging, and debugging utilities
 //! for troubleshooting KNX/IP communication issues.
 
-use log::{debug, error, info, trace, warn};
+use log::debug;
 use std::collections::HashMap;
 use std::fmt::{self, Display, Formatter};
 use std::sync::{Arc, OnceLock, RwLock};
@@ -181,15 +181,14 @@ fn get_config() -> &'static LoggingConfig {
 
 /// Log a message for a specific component
 pub fn log_message(component: Component, level: LogLevel, message: &str) {
-    let config = get_config();
-    if config.is_enabled(component, level) {
-        match level {
-            log::Level::Error => error!(target: &component.to_string(), "{message}"),
-            log::Level::Warn => warn!(target: &component.to_string(), "{message}"),
-            log::Level::Info => info!(target: &component.to_string(), "{message}"),
-            log::Level::Debug => debug!(target: &component.to_string(), "{message}"),
-            log::Level::Trace => trace!(target: &component.to_string(), "{message}"),
-        }
+    log_args(component, level, format_args!("{message}"));
+}
+
+/// Pass borrowed formatting arguments through the exported logging macros.
+#[doc(hidden)]
+pub fn log_args(component: Component, level: LogLevel, message: fmt::Arguments<'_>) {
+    if get_config().is_enabled(component, level) {
+        log::log!(target: &component.to_string(), level, "{message}");
     }
 }
 
@@ -197,7 +196,7 @@ pub fn log_message(component: Component, level: LogLevel, message: &str) {
 #[macro_export]
 macro_rules! log_component {
     ($component:expr, $level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message($component, $level, &format!($($arg)*))
+        $crate::logging::log_args($component, $level, format_args!($($arg)*))
     };
 }
 
@@ -268,11 +267,7 @@ impl Timer {
 #[macro_export]
 macro_rules! log_transport {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Transport,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Transport, $level, $($arg)*)
     };
 }
 
@@ -280,11 +275,7 @@ macro_rules! log_transport {
 #[macro_export]
 macro_rules! log_protocol {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Protocol,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Protocol, $level, $($arg)*)
     };
 }
 
@@ -292,11 +283,7 @@ macro_rules! log_protocol {
 #[macro_export]
 macro_rules! log_device {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Device,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Device, $level, $($arg)*)
     };
 }
 
@@ -304,11 +291,7 @@ macro_rules! log_device {
 #[macro_export]
 macro_rules! log_security {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Security,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Security, $level, $($arg)*)
     };
 }
 
@@ -316,11 +299,7 @@ macro_rules! log_security {
 #[macro_export]
 macro_rules! log_config {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Configuration,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Configuration, $level, $($arg)*)
     };
 }
 
@@ -328,11 +307,7 @@ macro_rules! log_config {
 #[macro_export]
 macro_rules! log_discovery {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Discovery,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Discovery, $level, $($arg)*)
     };
 }
 
@@ -340,11 +315,7 @@ macro_rules! log_discovery {
 #[macro_export]
 macro_rules! log_application {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Application,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Application, $level, $($arg)*)
     };
 }
 
@@ -352,11 +323,7 @@ macro_rules! log_application {
 #[macro_export]
 macro_rules! log_queue {
     ($level:expr, $($arg:tt)*) => {
-        $crate::logging::log_message(
-            $crate::logging::Component::Queue,
-            $level,
-            &format!($($arg)*)
-        )
+        $crate::log_component!($crate::logging::Component::Queue, $level, $($arg)*)
     };
 }
 
@@ -395,6 +362,17 @@ mod tests {
 
         // Test other components still use default
         assert_eq!(config.component_level(Component::Protocol), LogLevel::Info);
+    }
+
+    #[test]
+    fn disabled_logs_skip_formatting() {
+        struct Unexpected;
+        impl Display for Unexpected {
+            fn fmt(&self, _: &mut Formatter<'_>) -> fmt::Result {
+                panic!("disabled log messages must not be formatted");
+            }
+        }
+        log_protocol!(LogLevel::Trace, "{}", Unexpected);
     }
 
     #[test]

@@ -2,6 +2,12 @@ use super::*;
 use proptest::prelude::*;
 
 #[test]
+fn frame_hex_formats_borrowed_bytes() {
+    assert_eq!(FrameHex(&[]).to_string(), "");
+    assert_eq!(FrameHex(&[0x01, 0xab, 0xff]).to_string(), "01 AB FF");
+}
+
+#[test]
 fn property_header_try_from_uses_wire_decoder() {
     let bytes = [0, 1, 2, 3, 0x10, 4];
     let decoded = CemiPropertyInfo::try_from(bytes.as_slice())
