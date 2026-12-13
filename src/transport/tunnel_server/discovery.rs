@@ -196,7 +196,11 @@ impl TunnelServer {
             }
         }
         if detailed {
-            body.extend_from_slice(&tunnelling_info(self.individual_address));
+            let slots = match self.access() {
+                Some(access) => access.tunnel_slots(),
+                None => vec![(self.individual_address, true)],
+            };
+            body.extend_from_slice(&tunnelling_info(&slots));
         }
 
         link.send_frame(&KnxIpFrame::new(response, body).serialize())
@@ -204,11 +208,15 @@ impl TunnelServer {
     }
 }
 
-/// Tunnelling Info DIB (type 0x07) with the one tunnel every client gets:
-/// max APDU length 248, then the tunnel address with status free,
-/// authorised and usable. The server accepts any number of clients on it,
-/// so it is always reported free.
-fn tunnelling_info(tunnel: IndividualAddress) -> [u8; 8] {
-    let [high, low] = u16::from(tunnel).to_be_bytes();
-    [8, 0x07, 0, 248, high, low, 0, 0b111]
+/// Tunnelling Info DIB (type 0x07): max APDU length 248, then each tunnel
+/// address with its status (usable and authorised, plus free when no
+/// client holds it).
+fn tunnelling_info(slots: &[(IndividualAddress, bool)]) -> Vec<u8> {
+    let mut dib = vec![0, 0x07, 0, 248];
+    for (address, free) in slots {
+        dib.extend_from_slice(&u16::from(*address).to_be_bytes());
+        dib.extend_from_slice(&[0, 0b110 | u8::from(*free)]);
+    }
+    dib[0] = u8::try_from(dib.len()).unwrap_or(u8::MAX);
+    dib
 }

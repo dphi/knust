@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `TunnelAccess` and `TunnelServer::set_access`: the application decides the
+  secure users and their passwords, which tunnel address each connecting
+  client gets, and which tunnel slots are reported. knust asks for every
+  client and hands the address back when the client leaves. Without it the
+  server works as before.
+
 ## [0.6.0]
 
 ### Added

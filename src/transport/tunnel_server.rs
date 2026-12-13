@@ -46,12 +46,14 @@ use crate::security::SecureSession;
 #[cfg(feature = "secure")]
 use crate::security::SessionConfig;
 
+mod access;
 mod addresses;
 mod device_management;
 mod discovery;
 #[cfg(feature = "secure")]
 mod secure;
 
+pub use access::TunnelAccess;
 pub use addresses::TunnelAddresses;
 
 #[cfg(feature = "secure")]
@@ -132,11 +134,28 @@ pub(super) enum ClientSessionKind {
     DeviceManagement,
 }
 
+/// A tunnel address held by one client; dropping it releases the address
+/// to the [`TunnelAccess`] that assigned it.
+struct TunnelLease {
+    address: IndividualAddress,
+    access: Option<Arc<dyn TunnelAccess>>,
+}
+
+impl Drop for TunnelLease {
+    fn drop(&mut self) {
+        if let Some(access) = &self.access {
+            access.release_tunnel(self.address);
+        }
+    }
+}
+
 pub(super) struct ClientSession {
     pub(super) channel_id: u8,
     control_link: ClientLink,
     pub(super) link: ClientLink,
     kind: ClientSessionKind,
+    /// The tunnel address this client holds; dropping the session gives it back.
+    _tunnel: Option<TunnelLease>,
     pub(super) send_seq: AtomicU8,
     recv_seq: AtomicU8,
     last_heartbeat: std::sync::Mutex<Instant>,
@@ -151,12 +170,14 @@ impl ClientSession {
         control_link: ClientLink,
         link: ClientLink,
         kind: ClientSessionKind,
+        tunnel: Option<TunnelLease>,
     ) -> Self {
         Self {
             channel_id,
             control_link,
             link,
             kind,
+            _tunnel: tunnel,
             send_seq: AtomicU8::new(0),
             recv_seq: AtomicU8::new(0),
             last_heartbeat: std::sync::Mutex::new(Instant::now()),
@@ -205,6 +226,8 @@ pub struct TunnelServer {
     /// The server's own address, reported in search and description responses.
     pub(super) device_address: IndividualAddress,
     sessions: RwLock<HashMap<u8, Arc<ClientSession>>>,
+    /// The application's policy for users and tunnel addresses, if set.
+    pub(super) access: std::sync::RwLock<Option<Arc<dyn TunnelAccess>>>,
     pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
     /// ConnectRequest/TunnellingRequest/etc. are rejected and clients must
@@ -294,6 +317,7 @@ impl TunnelServer {
             individual_address: addresses.tunnel,
             device_address: addresses.device,
             sessions: RwLock::new(HashMap::new()),
+            access: std::sync::RwLock::new(None),
             device_management_handler: RwLock::new(None),
             #[cfg(feature = "secure")]
             secure_config,
@@ -314,6 +338,24 @@ impl TunnelServer {
             local_addr
         );
         Ok(server)
+    }
+
+    /// Let `access` decide secure users and tunnel addresses from now on.
+    /// Without it every client gets the one tunnel address and a secure
+    /// server checks the user it was bound with.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the access lock was poisoned.
+    pub fn set_access(&self, access: Arc<dyn TunnelAccess>) {
+        *self.access.write().expect("tunnel access lock poisoned") = Some(access);
+    }
+
+    pub(super) fn access(&self) -> Option<Arc<dyn TunnelAccess>> {
+        self.access
+            .read()
+            .expect("tunnel access lock poisoned")
+            .clone()
     }
 
     /// Return the server's listening address.
@@ -584,6 +626,22 @@ impl TunnelServer {
         (1u8..=255).find(|id| !sessions.contains_key(id))
     }
 
+    /// The secure user the client on `link` authenticated as.
+    async fn secure_user(&self, link: &ClientLink) -> Option<u8> {
+        #[cfg(feature = "secure")]
+        return self
+            .secure_sessions
+            .read()
+            .await
+            .get(&link.session_peer())
+            .and_then(|entry| entry.user_id());
+        #[cfg(not(feature = "secure"))]
+        {
+            let _ = link;
+            None
+        }
+    }
+
     async fn handle_connect_request(&self, body: &[u8], link: ClientLink) -> Result<()> {
         let request = ConnectRequest::parse(body)?;
         let kind = match request.cri.connection_type {
@@ -618,6 +676,36 @@ impl TunnelServer {
         };
         let control_link = self.resolve_link(&request.control_endpoint, &link);
         let data_link = self.resolve_link(&request.data_endpoint, &link);
+        let tunnel = if kind == ClientSessionKind::Tunnel {
+            let access = self.access();
+            let address = match &access {
+                Some(access) => access.assign_tunnel(
+                    self.secure_user(&link).await,
+                    request.cri.individual_address,
+                ),
+                None => Some(self.individual_address),
+            };
+            let Some(address) = address else {
+                let response = ConnectResponse {
+                    channel_id: 0,
+                    status: ConnectResponse::STATUS_ERROR_NO_MORE_CONNECTIONS,
+                    data_endpoint: Hpai::new(self.local_addr),
+                    crd: Vec::new(),
+                    assigned_address: None,
+                };
+                self.send_reply(
+                    ServiceType::ConnectResponse,
+                    &response.serialize(),
+                    &control_link,
+                )
+                .await?;
+                return Ok(());
+            };
+            Some(TunnelLease { address, access })
+        } else {
+            None
+        };
+        let tunnel_address = tunnel.as_ref().map(|lease| lease.address);
 
         let channel_id = {
             let mut sessions = self.sessions.write().await;
@@ -629,6 +717,7 @@ impl TunnelServer {
                         control_link.clone(),
                         data_link.clone(),
                         kind,
+                        tunnel,
                     )),
                 );
                 id
@@ -657,8 +746,8 @@ impl TunnelServer {
                     ClientLink::Tcp { .. } => Hpai::new_with_tcp_route_back(),
                     ClientLink::Udp { .. } => Hpai::new(self.local_addr),
                 },
-                build_tunnel_crd(self.individual_address),
-                Some(self.individual_address),
+                build_tunnel_crd(tunnel_address.expect("tunnel sessions hold an address")),
+                tunnel_address,
             ),
             ClientSessionKind::DeviceManagement => (
                 match data_link {
