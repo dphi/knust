@@ -203,7 +203,7 @@ impl Knx {
                 let telegram =
                     Self::frame_to_telegram_with_security(frame, data_secure_keyring).await?;
                 #[cfg(not(feature = "secure"))]
-                let telegram = crate::protocol::telegram::Telegram::from_cemi_frame(frame)?;
+                let telegram = Telegram::from_cemi_frame(frame)?;
 
                 log_application!(
                     LogLevel::Debug,
@@ -306,7 +306,7 @@ impl Knx {
         #[cfg(feature = "secure")]
         let telegram = Self::frame_to_telegram_with_security(frame, data_secure_keyring).await?;
         #[cfg(not(feature = "secure"))]
-        let telegram = crate::protocol::telegram::Telegram::from_cemi_frame(frame)?;
+        let telegram = Telegram::from_cemi_frame(frame)?;
 
         log_application!(
             LogLevel::Debug,
