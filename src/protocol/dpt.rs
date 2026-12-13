@@ -20,6 +20,7 @@ mod dpt_type;
 mod dpt_value;
 mod group_address_registry;
 mod parse;
+mod refresh;
 mod table;
 mod unit;
 mod view;
@@ -84,6 +85,9 @@ pub use numeric::signed64::*;
 pub use numeric::unsigned8::*;
 pub use numeric::unsigned16::*;
 pub use numeric::unsigned32::*;
+pub use refresh::{
+    DEFAULT_ANSWER_TIMEOUT, RefreshConfig, RefreshEvent, RefreshListener, RefreshOutcome,
+};
 pub use scene::scene_control::*;
 pub use scene::scene_info::*;
 pub use scene::scene_number::*;

@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use super::DptType;
+use super::refresh::{
+    DEFAULT_ANSWER_TIMEOUT, RefreshConfig, RefreshEvent, RefreshListener, RefreshOutcome,
+};
 use crate::error::{ProtocolError, Result};
 use crate::protocol::address::RawGroupAddress;
 #[cfg(test)]
@@ -43,6 +46,14 @@ struct Binding {
     /// When we last sent a refresh `GroupValueRead` for this address.
     /// Independent of `last_seen` — only a real answer bumps that.
     last_tried: Option<Instant>,
+    /// How long a refresh read waits for a value.
+    answer_timeout: Duration,
+    /// Receives the refresh reports of this address.
+    listener: Option<RefreshListener>,
+    /// When the refresh read still waiting for a value was sent.
+    awaiting_answer: Option<Instant>,
+    /// Unanswered refresh reads in a row.
+    unanswered_in_a_row: u64,
 }
 
 pub(crate) type GroupValueUpdate = Option<Arc<[u8]>>;
@@ -63,6 +74,10 @@ impl Binding {
             last_seen_value: None,
             updates: None,
             last_tried: None,
+            answer_timeout: DEFAULT_ANSWER_TIMEOUT,
+            listener: None,
+            awaiting_answer: None,
+            unanswered_in_a_row: 0,
         }
     }
 }
@@ -266,16 +281,36 @@ impl GroupAddressRegistry {
         self.len() == 0
     }
 
-    /// Set (or clear, with `None`) the refresh TTL for `address`.
+    /// Set (or clear, with `None`) how `address` is refreshed. Clearing also
+    /// drops a read still waiting for its answer.
     ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `address` isn't registered.
-    pub fn set_refresh_ttl(&self, address: RawGroupAddress, ttl: Option<Duration>) -> Result<()> {
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
+    pub fn set_refresh(
+        &self,
+        address: RawGroupAddress,
+        config: Option<RefreshConfig>,
+    ) -> Result<()> {
         let entries = read_lock(&self.entries);
         match entries.get(&address) {
             Some(binding) => {
-                write_lock(binding).ttl = ttl;
+                let mut binding = write_lock(binding);
+                if let Some(config) = config {
+                    binding.ttl = Some(config.ttl);
+                    binding.answer_timeout = config.answer_timeout;
+                    binding.listener = config.listener;
+                } else {
+                    binding.ttl = None;
+                    binding.answer_timeout = DEFAULT_ANSWER_TIMEOUT;
+                    binding.listener = None;
+                    binding.awaiting_answer = None;
+                    binding.unanswered_in_a_row = 0;
+                }
                 Ok(())
             }
             None => Err(ProtocolError::DptError {
@@ -292,23 +327,35 @@ impl GroupAddressRegistry {
     /// `address` was just observed, remembering its payload. No-op if
     /// `address` isn't registered.
     pub fn record_seen(&self, address: RawGroupAddress, value: &[u8]) {
+        let mut answered = None;
         if let Some(binding) = read_lock(&self.entries).get(&address) {
             let mut binding = write_lock(binding);
             binding.last_seen = Some(Instant::now());
-            // Subscribers may retain the previous value. Only overwrite a unique buffer.
-            if binding.updates.is_none()
-                && let Some(previous) = binding.last_seen_value.as_mut().and_then(Arc::get_mut)
-                && previous.len() == value.len()
-            {
-                previous.copy_from_slice(value);
-                return;
+            if binding.awaiting_answer.take().is_some() {
+                binding.unanswered_in_a_row = 0;
+                answered.clone_from(&binding.listener);
             }
-            let value: Arc<[u8]> = value.into();
-            if let Some(updates) = &binding.updates {
-                updates.send_replace(Some(Arc::clone(&value)));
-            }
-            binding.last_seen_value = Some(value);
+            Self::store_value(&mut binding, value);
         }
+        if let Some(listener) = answered {
+            listener.report(RefreshEvent::new(address, RefreshOutcome::Answered));
+        }
+    }
+
+    fn store_value(binding: &mut Binding, value: &[u8]) {
+        // Subscribers may retain the previous value. Only overwrite a unique buffer.
+        if binding.updates.is_none()
+            && let Some(previous) = binding.last_seen_value.as_mut().and_then(Arc::get_mut)
+            && previous.len() == value.len()
+        {
+            previous.copy_from_slice(value);
+            return;
+        }
+        let value: Arc<[u8]> = value.into();
+        if let Some(updates) = &binding.updates {
+            updates.send_replace(Some(Arc::clone(&value)));
+        }
+        binding.last_seen_value = Some(value);
     }
 
     pub(crate) fn subscribe(
@@ -334,10 +381,59 @@ impl GroupAddressRegistry {
 
     /// Record that a refresh `GroupValueRead` was just sent for `address`.
     /// Does not affect `last_seen`/staleness. No-op if `address` isn't
-    /// registered.
+    /// registered. Its outcome is reported once a value arrives or the
+    /// answer timeout passes; a read still waiting then counts as unanswered.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
     pub fn record_tried(&self, address: RawGroupAddress) {
+        let now = Instant::now();
+        let mut report = None;
         if let Some(binding) = read_lock(&self.entries).get(&address) {
-            write_lock(binding).last_tried = Some(Instant::now());
+            let mut binding = write_lock(binding);
+            if binding.awaiting_answer.is_some() {
+                binding.unanswered_in_a_row += 1;
+                let outcome = RefreshOutcome::Unanswered {
+                    in_a_row: binding.unanswered_in_a_row,
+                };
+                report = binding.listener.clone().map(|listener| (listener, outcome));
+            }
+            binding.last_tried = Some(now);
+            binding.awaiting_answer = Some(now);
+        }
+        if let Some((listener, outcome)) = report {
+            listener.report(RefreshEvent::new(address, outcome));
+        }
+    }
+
+    /// Report every refresh read whose answer timeout has passed at `now`
+    /// as unanswered.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
+    pub fn expire_unanswered(&self, now: Instant) {
+        let mut reports = Vec::new();
+        for (address, binding) in read_lock(&self.entries).iter() {
+            let mut binding = write_lock(binding);
+            let Some(sent) = binding.awaiting_answer else {
+                continue;
+            };
+            if now.saturating_duration_since(sent) < binding.answer_timeout {
+                continue;
+            }
+            binding.awaiting_answer = None;
+            binding.unanswered_in_a_row += 1;
+            if let Some(listener) = binding.listener.clone() {
+                let outcome = RefreshOutcome::Unanswered {
+                    in_a_row: binding.unanswered_in_a_row,
+                };
+                reports.push((listener, RefreshEvent::new(*address, outcome)));
+            }
+        }
+        for (listener, event) in reports {
+            listener.report(event);
         }
     }
 
@@ -523,11 +619,11 @@ mod tests {
     }
 
     #[test]
-    fn set_refresh_ttl_requires_registration() {
+    fn set_refresh_requires_registration() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let err = registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
             .unwrap_err();
         assert!(err.to_string().contains("not registered"));
     }
@@ -604,8 +700,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
 
         assert_eq!(registry.next_stale(Instant::now()), Some(ga));
     }
@@ -618,8 +714,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
         registry.record_seen(ga, &[0x01]);
 
         assert_eq!(registry.next_stale(Instant::now()), None);
@@ -633,8 +729,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_millis(10)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_millis(10))))
+            .expect("registry.set_refresh should succeed");
         registry.record_seen(ga, &[0x01]);
 
         std::thread::sleep(Duration::from_millis(30));
@@ -653,11 +749,11 @@ mod tests {
             .register(second, DptType::Switch)
             .expect("registry.register(second, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(first, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(first, Some(Duration:... should succeed");
+            .set_refresh(first, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
         registry
-            .set_refresh_ttl(second, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(second, Some(Duration... should succeed");
+            .set_refresh(second, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
 
         // Both are never-seen and never-tried; either may come back first,
         // but trying it must hand priority to the other one next.
@@ -670,6 +766,73 @@ mod tests {
         assert_eq!(registry.next_stale(Instant::now()), Some(other));
     }
 
+    fn recording_listener(
+        registry: &GroupAddressRegistry,
+        ga: RawGroupAddress,
+        timeout: Duration,
+    ) -> Arc<std::sync::Mutex<Vec<RefreshOutcome>>> {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register should succeed");
+        registry
+            .set_refresh(
+                ga,
+                Some(
+                    RefreshConfig::new(Duration::from_secs(60))
+                        .with_answer_timeout(timeout)
+                        .on_event(move |event| {
+                            assert_eq!(event.address, ga);
+                            sink.lock().expect("test lock").push(event.outcome);
+                        }),
+                ),
+            )
+            .expect("registry.set_refresh should succeed");
+        seen
+    }
+
+    #[test]
+    fn refresh_read_answered_by_a_value_reports_answered_once() {
+        let registry = GroupAddressRegistry::new();
+        let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+        let seen = recording_listener(&registry, ga, Duration::from_secs(5));
+
+        registry.record_seen(ga, &[0x01]);
+        registry.record_tried(ga);
+        registry.record_seen(ga, &[0x01]);
+        registry.record_seen(ga, &[0x00]);
+        registry.expire_unanswered(Instant::now() + Duration::from_secs(10));
+
+        assert_eq!(
+            *seen.lock().expect("test lock"),
+            vec![RefreshOutcome::Answered]
+        );
+    }
+
+    #[test]
+    fn refresh_read_without_value_reports_unanswered_in_a_row() {
+        let registry = GroupAddressRegistry::new();
+        let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+        let seen = recording_listener(&registry, ga, Duration::from_millis(10));
+
+        registry.record_tried(ga);
+        registry.expire_unanswered(Instant::now());
+        registry.expire_unanswered(Instant::now() + Duration::from_millis(20));
+        registry.record_tried(ga);
+        registry.record_tried(ga);
+        registry.record_seen(ga, &[0x01]);
+
+        assert_eq!(
+            *seen.lock().expect("test lock"),
+            vec![
+                RefreshOutcome::Unanswered { in_a_row: 1 },
+                RefreshOutcome::Unanswered { in_a_row: 2 },
+                RefreshOutcome::Answered,
+            ]
+        );
+    }
+
     #[test]
     fn next_stale_waits_a_ttl_after_an_unanswered_read() {
         let registry = GroupAddressRegistry::new();
@@ -678,8 +841,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_millis(20)))
-            .expect("registry.set_refresh_ttl should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_millis(20))))
+            .expect("registry.set_refresh should succeed");
 
         registry.record_tried(ga);
         assert_eq!(registry.next_stale(Instant::now()), None);

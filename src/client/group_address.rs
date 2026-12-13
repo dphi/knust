@@ -6,7 +6,7 @@ use crate::log_application;
 use crate::logging::LogLevel;
 use crate::protocol::dpt::{
     DptType, DptValue, DptView, GroupAddressBinding, GroupAddressState, GroupValueUpdate,
-    WriteValue,
+    RefreshConfig, WriteValue,
 };
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::telegram_queue::OutgoingTelegram;
@@ -416,9 +416,30 @@ impl Knx {
         self.group_registry.entries()
     }
 
-    /// Configure a refresh TTL for `address`: if no real value is observed
-    /// for it within `ttl`, the background refresh task
-    /// sends a `GroupValueRead` for it.
+    /// Configure the refresh of `address`: if no real value is observed for
+    /// it within the TTL, the background refresh task sends a
+    /// `GroupValueRead` for it, at most once per TTL.
+    ///
+    /// `config` sets the TTL and, optionally, the answer timeout and a
+    /// listener. The listener gets one
+    /// [`RefreshEvent`](crate::protocol::dpt::RefreshEvent) per refresh
+    /// read: answered by a value in time, or not answered.
+    ///
+    /// ```no_run
+    /// # use std::time::Duration;
+    /// # use knust::protocol::dpt::{RefreshConfig, RefreshOutcome};
+    /// # fn demo(knx: &knust::Knx, address: knust::protocol::address::RawGroupAddress) -> knust::Result<()> {
+    /// knx.set_group_address_refresh(
+    ///     address,
+    ///     RefreshConfig::new(Duration::from_secs(900)).on_event(|event| {
+    ///         if let RefreshOutcome::Unanswered { in_a_row } = event.outcome {
+    ///             eprintln!("{} did not answer ({in_a_row} in a row)", event.address);
+    ///         }
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     ///
     /// The refresh task only runs once [`Self::start`] has been called; if
     /// `start()` hasn't run yet, this still records the TTL (it'll take
@@ -430,8 +451,16 @@ impl Knx {
     /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
     /// if `address` isn't registered — see [`Self::group_address`] or
     /// [`Self::register_group_address_dyn`].
-    pub fn set_group_address_refresh(&self, address: RawGroupAddress, ttl: Duration) -> Result<()> {
-        self.group_registry.set_refresh_ttl(address, Some(ttl))?;
+    ///
+    /// # Panics
+    ///
+    /// Panics if a group-address registry or binding lock was poisoned.
+    pub fn set_group_address_refresh(
+        &self,
+        address: RawGroupAddress,
+        config: RefreshConfig,
+    ) -> Result<()> {
+        self.group_registry.set_refresh(address, Some(config))?;
         if !self.refresh_task.is_running() {
             log_application!(
                 LogLevel::Warn,
@@ -449,7 +478,7 @@ impl Knx {
     /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
     /// if `address` isn't registered.
     pub fn clear_group_address_refresh(&self, address: RawGroupAddress) -> Result<()> {
-        self.group_registry.set_refresh_ttl(address, None)
+        self.group_registry.set_refresh(address, None)
     }
 
     /// Snapshot of `address`'s DPT, refresh TTL, and last known value — the

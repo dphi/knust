@@ -59,7 +59,9 @@ impl Knx {
                     break;
                 }
 
-                if let Some(address) = group_registry.next_stale(std::time::Instant::now()) {
+                let now = std::time::Instant::now();
+                group_registry.expire_unanswered(now);
+                if let Some(address) = group_registry.next_stale(now) {
                     let mut read_telegram = Telegram::group_read(address);
                     read_telegram.priority = Priority::Low;
 
