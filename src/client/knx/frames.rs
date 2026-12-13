@@ -176,9 +176,8 @@ impl Knx {
                     log_application!(LogLevel::Warn, "Failed to send TunnellingAck: {}", e);
                 }
 
-                if let Ok(frame) = CemiFrame::parse(&tunnelling_request.raw_cemi)
-                    && frame.message_code == MessageCode::LDataCon
-                {
+                let frame = CemiFrame::parse(&tunnelling_request.raw_cemi)?;
+                if frame.message_code == MessageCode::LDataCon {
                     if let Some(pending) = pending_cemi_confirmation {
                         let mut pending =
                             pending.lock().expect("pending confirmation lock poisoned");
@@ -201,13 +200,10 @@ impl Knx {
 
                 // Parse CEMI and enqueue telegram for processing
                 #[cfg(feature = "secure")]
-                let telegram = Self::parse_cemi_to_telegram_with_security(
-                    &tunnelling_request.raw_cemi,
-                    data_secure_keyring,
-                )
-                .await?;
+                let telegram =
+                    Self::frame_to_telegram_with_security(frame, data_secure_keyring).await?;
                 #[cfg(not(feature = "secure"))]
-                let telegram = Self::parse_cemi_to_telegram(&tunnelling_request.raw_cemi)?;
+                let telegram = crate::protocol::telegram::Telegram::from_cemi_frame(frame)?;
 
                 log_application!(
                     LogLevel::Debug,
@@ -303,16 +299,14 @@ impl Knx {
     ) -> Result<()> {
         // RoutingIndication format: [cemi_data...]
         let cemi_data = &knx_frame.body;
-        if CemiFrame::parse(cemi_data)
-            .is_ok_and(|frame| frame.message_code == MessageCode::LDataCon)
-        {
+        let frame = CemiFrame::parse(cemi_data)?;
+        if frame.message_code == MessageCode::LDataCon {
             return Ok(());
         }
         #[cfg(feature = "secure")]
-        let telegram =
-            Self::parse_cemi_to_telegram_with_security(cemi_data, data_secure_keyring).await?;
+        let telegram = Self::frame_to_telegram_with_security(frame, data_secure_keyring).await?;
         #[cfg(not(feature = "secure"))]
-        let telegram = Self::parse_cemi_to_telegram(cemi_data)?;
+        let telegram = crate::protocol::telegram::Telegram::from_cemi_frame(frame)?;
 
         log_application!(
             LogLevel::Debug,
@@ -538,12 +532,22 @@ impl Knx {
         );
     }
 
-    #[cfg(feature = "secure")]
+    #[cfg(all(test, feature = "secure"))]
     pub(super) async fn parse_cemi_to_telegram_with_security(
         cemi_data: &[u8],
         data_secure_keyring: &RwLock<Option<KeyRing>>,
     ) -> Result<Telegram> {
-        let mut frame = CemiFrame::parse(cemi_data)?;
+        Self::frame_to_telegram_with_security(CemiFrame::parse(cemi_data)?, data_secure_keyring)
+            .await
+    }
+
+    /// Turns an already parsed frame into a telegram, decrypting Data Secure
+    /// frames and rejecting plaintext for secured groups.
+    #[cfg(feature = "secure")]
+    pub(super) async fn frame_to_telegram_with_security(
+        mut frame: CemiFrame,
+        data_secure_keyring: &RwLock<Option<KeyRing>>,
+    ) -> Result<Telegram> {
         let is_data_secure = frame.tpci & 0x03 == 0x03 && frame.apci_data.first() == Some(&0xF1);
         if is_data_secure {
             let mut keyring = data_secure_keyring.write().await;
@@ -568,7 +572,7 @@ impl Knx {
         Telegram::from_cemi_frame(frame)
     }
 
-    #[cfg(any(test, not(feature = "secure")))]
+    #[cfg(test)]
     pub(super) fn parse_cemi_to_telegram(cemi_data: &[u8]) -> Result<Telegram> {
         crate::protocol::telegram::Telegram::from_cemi_frame(CemiFrame::parse(cemi_data)?)
     }
