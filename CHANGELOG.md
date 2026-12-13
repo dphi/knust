@@ -9,8 +9,15 @@ All notable changes to this project are documented in this file.
 - `RefreshConfig` for `Knx::set_group_address_refresh`: besides the TTL it
   sets an answer timeout (default 5 s) and a listener. The listener gets one
   `RefreshEvent` per refresh read, `Answered` when a value arrives in time
-  or `Unanswered { in_a_row }` when none does. A plain `Duration` still works.
+  or `Unanswered { in_a_row }` when none does.
 - `GroupAddressRegistry::set_refresh` and `expire_unanswered`.
+
+### Changed
+
+- **Breaking:** `Knx::set_group_address_refresh` takes a `RefreshConfig`
+  instead of a `Duration`; use `RefreshConfig::new(ttl)`.
+- **Breaking:** `GroupAddressRegistry::set_refresh_ttl` is removed; use
+  `set_refresh`.
 
 ### Fixed
 

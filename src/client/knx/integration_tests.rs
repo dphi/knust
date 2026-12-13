@@ -3976,8 +3976,11 @@ async fn incoming_group_value_clears_staleness_and_caches_value() {
     let address = RawGroupAddress::new(MainGroup::new(0), MiddleGroup::new(1), 1);
     knx.group_address::<DPTSwitch>(address)
         .expect("knx.group_address::<DPTSwitch>(address) should succeed");
-    knx.set_group_address_refresh(address, Duration::from_millis(10))
-        .expect("knx.set_group_address_refresh(address, Duration... should succeed");
+    knx.set_group_address_refresh(
+        address,
+        crate::protocol::dpt::RefreshConfig::new(Duration::from_millis(10)),
+    )
+    .expect("knx.set_group_address_refresh should succeed");
 
     // Never seen yet — stale as soon as the TTL is set.
     assert!(

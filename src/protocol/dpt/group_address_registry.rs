@@ -281,16 +281,6 @@ impl GroupAddressRegistry {
         self.len() == 0
     }
 
-    /// Set (or clear, with `None`) the refresh TTL for `address`, with the
-    /// default answer timeout and no listener.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ProtocolError::DptError`] if `address` isn't registered.
-    pub fn set_refresh_ttl(&self, address: RawGroupAddress, ttl: Option<Duration>) -> Result<()> {
-        self.set_refresh(address, ttl.map(RefreshConfig::new))
-    }
-
     /// Set (or clear, with `None`) how `address` is refreshed. Clearing also
     /// drops a read still waiting for its answer.
     ///
@@ -629,11 +619,11 @@ mod tests {
     }
 
     #[test]
-    fn set_refresh_ttl_requires_registration() {
+    fn set_refresh_requires_registration() {
         let registry = GroupAddressRegistry::new();
         let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
         let err = registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
             .unwrap_err();
         assert!(err.to_string().contains("not registered"));
     }
@@ -710,8 +700,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
 
         assert_eq!(registry.next_stale(Instant::now()), Some(ga));
     }
@@ -724,8 +714,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
         registry.record_seen(ga, &[0x01]);
 
         assert_eq!(registry.next_stale(Instant::now()), None);
@@ -739,8 +729,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_millis(10)))
-            .expect("registry .set_refresh_ttl(ga, Some(Duration::fr... should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_millis(10))))
+            .expect("registry.set_refresh should succeed");
         registry.record_seen(ga, &[0x01]);
 
         std::thread::sleep(Duration::from_millis(30));
@@ -759,11 +749,11 @@ mod tests {
             .register(second, DptType::Switch)
             .expect("registry.register(second, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(first, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(first, Some(Duration:... should succeed");
+            .set_refresh(first, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
         registry
-            .set_refresh_ttl(second, Some(Duration::from_secs(60)))
-            .expect("registry .set_refresh_ttl(second, Some(Duration... should succeed");
+            .set_refresh(second, Some(RefreshConfig::new(Duration::from_secs(60))))
+            .expect("registry.set_refresh should succeed");
 
         // Both are never-seen and never-tried; either may come back first,
         // but trying it must hand priority to the other one next.
@@ -851,8 +841,8 @@ mod tests {
             .register(ga, DptType::Switch)
             .expect("registry.register(ga, DptType::Switch) should succeed");
         registry
-            .set_refresh_ttl(ga, Some(Duration::from_millis(20)))
-            .expect("registry.set_refresh_ttl should succeed");
+            .set_refresh(ga, Some(RefreshConfig::new(Duration::from_millis(20))))
+            .expect("registry.set_refresh should succeed");
 
         registry.record_tried(ga);
         assert_eq!(registry.next_stale(Instant::now()), None);

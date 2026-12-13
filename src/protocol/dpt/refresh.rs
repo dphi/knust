@@ -63,9 +63,6 @@ impl Debug for RefreshListener {
 }
 
 /// How a group address is refreshed.
-///
-/// A plain [`Duration`] converts into a config with that TTL, the default
-/// answer timeout and no listener.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct RefreshConfig {
@@ -101,11 +98,5 @@ impl RefreshConfig {
     pub fn on_event(mut self, listener: impl Fn(RefreshEvent) + Send + Sync + 'static) -> Self {
         self.listener = Some(RefreshListener::new(listener));
         self
-    }
-}
-
-impl From<Duration> for RefreshConfig {
-    fn from(ttl: Duration) -> Self {
-        Self::new(ttl)
     }
 }

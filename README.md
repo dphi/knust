@@ -239,8 +239,22 @@ refresh TTL — if no real `GroupValueWrite`/`GroupValueResponse` is observed
 for it within that window, a background task sends a `GroupValueRead`:
 
 ```rust
-knx.set_group_address_refresh(address, Duration::from_secs(300))?;
+knx.set_group_address_refresh(address, RefreshConfig::new(Duration::from_secs(300)))?;
 knx.start().await?; // the refresh task only runs once start() has been called
+```
+
+Each address is read at most once per TTL. To learn whether a read was
+answered, add a listener; it gets one `RefreshEvent` per read:
+
+```rust
+knx.set_group_address_refresh(
+    address,
+    RefreshConfig::new(Duration::from_secs(300)).on_event(|event| {
+        if let RefreshOutcome::Unanswered { in_a_row } = event.outcome {
+            eprintln!("{} did not answer ({in_a_row} in a row)", event.address);
+        }
+    }),
+)?;
 ```
 
 `set_group_address_refresh` can be called before `start()` (it just

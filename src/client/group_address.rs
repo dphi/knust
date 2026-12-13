@@ -420,8 +420,8 @@ impl Knx {
     /// it within the TTL, the background refresh task sends a
     /// `GroupValueRead` for it, at most once per TTL.
     ///
-    /// `config` is a [`Duration`] (the TTL) or a [`RefreshConfig`], which can
-    /// also set the answer timeout and a listener. The listener gets one
+    /// `config` sets the TTL and, optionally, the answer timeout and a
+    /// listener. The listener gets one
     /// [`RefreshEvent`](crate::protocol::dpt::RefreshEvent) per refresh
     /// read: answered by a value in time, or not answered.
     ///
@@ -458,10 +458,9 @@ impl Knx {
     pub fn set_group_address_refresh(
         &self,
         address: RawGroupAddress,
-        config: impl Into<RefreshConfig>,
+        config: RefreshConfig,
     ) -> Result<()> {
-        self.group_registry
-            .set_refresh(address, Some(config.into()))?;
+        self.group_registry.set_refresh(address, Some(config))?;
         if !self.refresh_task.is_running() {
             log_application!(
                 LogLevel::Warn,
@@ -479,7 +478,7 @@ impl Knx {
     /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
     /// if `address` isn't registered.
     pub fn clear_group_address_refresh(&self, address: RawGroupAddress) -> Result<()> {
-        self.group_registry.set_refresh_ttl(address, None)
+        self.group_registry.set_refresh(address, None)
     }
 
     /// Snapshot of `address`'s DPT, refresh TTL, and last known value — the

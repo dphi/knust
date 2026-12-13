@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use knust::client::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
-use knust::protocol::dpt::{DPTOccupancy, DPTSwitch, DPTTemperature};
+use knust::protocol::dpt::{DPTOccupancy, DPTSwitch, DPTTemperature, RefreshConfig};
 use knust::protocol::telegram::{Telegram, TelegramType};
 use knust::{ConnectionConfig, ConnectionType, Knx};
 
@@ -71,7 +71,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // minutes, the background refresh task sends it a GroupValueRead.
     // `set_group_address_refresh` can be called before `start()` (as
     // here); it just has no effect until `start()` actually runs.
-    knx.set_group_address_refresh(temperature.address(), Duration::from_secs(300))?;
+    knx.set_group_address_refresh(
+        temperature.address(),
+        RefreshConfig::new(Duration::from_secs(300)),
+    )?;
 
     // React to new motion values immediately, instead of only polling.
     knx.register_telegram_callback_filtered(
