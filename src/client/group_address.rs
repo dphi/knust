@@ -416,9 +416,31 @@ impl Knx {
         self.group_registry.entries()
     }
 
-    /// Configure a refresh TTL for `address`: if no real value is observed
-    /// for it within `ttl`, the background refresh task
-    /// sends a `GroupValueRead` for it.
+    /// Configure the refresh of `address`: if no real value is observed for
+    /// it within the TTL, the background refresh task sends a
+    /// `GroupValueRead` for it, at most once per TTL.
+    ///
+    /// `config` is a [`Duration`] (the TTL) or a
+    /// [`RefreshConfig`](crate::protocol::dpt::RefreshConfig), which can also
+    /// set the answer timeout and a listener for
+    /// [`RefreshEvent`](crate::protocol::dpt::RefreshEvent)s: a read was
+    /// sent, answered by a value in time, or not answered.
+    ///
+    /// ```no_run
+    /// # use std::time::Duration;
+    /// # use knust::protocol::dpt::{RefreshConfig, RefreshOutcome};
+    /// # fn demo(knx: &knust::Knx, address: knust::protocol::address::RawGroupAddress) -> knust::Result<()> {
+    /// knx.set_group_address_refresh(
+    ///     address,
+    ///     RefreshConfig::new(Duration::from_secs(900)).on_event(|event| {
+    ///         if let RefreshOutcome::Unanswered { in_a_row } = event.outcome {
+    ///             eprintln!("{} did not answer ({in_a_row} in a row)", event.address);
+    ///         }
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     ///
     /// The refresh task only runs once [`Self::start`] has been called; if
     /// `start()` hasn't run yet, this still records the TTL (it'll take
@@ -430,8 +452,13 @@ impl Knx {
     /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
     /// if `address` isn't registered — see [`Self::group_address`] or
     /// [`Self::register_group_address_dyn`].
-    pub fn set_group_address_refresh(&self, address: RawGroupAddress, ttl: Duration) -> Result<()> {
-        self.group_registry.set_refresh_ttl(address, Some(ttl))?;
+    pub fn set_group_address_refresh(
+        &self,
+        address: RawGroupAddress,
+        config: impl Into<crate::protocol::dpt::RefreshConfig>,
+    ) -> Result<()> {
+        self.group_registry
+            .set_refresh(address, Some(config.into()))?;
         if !self.refresh_task.is_running() {
             log_application!(
                 LogLevel::Warn,
