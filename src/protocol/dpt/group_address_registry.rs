@@ -359,8 +359,10 @@ impl GroupAddressRegistry {
                 let Some(ttl) = binding.ttl else {
                     return false;
                 };
-                match binding.last_seen {
-                    Some(last_seen) => now.saturating_duration_since(last_seen) >= ttl,
+                // A read without an answer also counts, so an address nobody
+                // answers is tried once per TTL instead of on every pass.
+                match binding.last_seen.max(binding.last_tried) {
+                    Some(last) => now.saturating_duration_since(last) >= ttl,
                     None => true,
                 }
             })
@@ -666,5 +668,23 @@ mod tests {
         let other = if picked == first { second } else { first };
 
         assert_eq!(registry.next_stale(Instant::now()), Some(other));
+    }
+
+    #[test]
+    fn next_stale_waits_a_ttl_after_an_unanswered_read() {
+        let registry = GroupAddressRegistry::new();
+        let ga = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+        registry
+            .register(ga, DptType::Switch)
+            .expect("registry.register(ga, DptType::Switch) should succeed");
+        registry
+            .set_refresh_ttl(ga, Some(Duration::from_millis(20)))
+            .expect("registry.set_refresh_ttl should succeed");
+
+        registry.record_tried(ga);
+        assert_eq!(registry.next_stale(Instant::now()), None);
+
+        std::thread::sleep(Duration::from_millis(40));
+        assert_eq!(registry.next_stale(Instant::now()), Some(ga));
     }
 }
