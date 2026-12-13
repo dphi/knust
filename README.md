@@ -33,7 +33,7 @@ Add Knx to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-knust = "0.4"
+knust = "0.5"
 tokio = { version = "1.0", features = ["rt-multi-thread", "macros"] }
 ```
 
