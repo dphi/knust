@@ -14,6 +14,8 @@ pub mod ets_csv;
 #[cfg(feature = "secure")]
 pub mod keyring;
 #[cfg(feature = "secure")]
+pub mod keyring_export;
+#[cfg(feature = "secure")]
 pub mod validation;
 
 #[cfg(test)]
@@ -25,6 +27,8 @@ pub use ets_csv::{GroupAddressConfig, parse_ets_csv};
 pub use keyring::{
     KeyringConfig, KeyringDevice, KeyringGroupAssignment, KeyringInterface, KeyringParser,
 };
+#[cfg(feature = "secure")]
+pub use keyring_export::{KeyringExport, KeyringTunnel};
 #[cfg(feature = "secure")]
 pub use validation::{ConfigValidator, ValidationError, ValidationResult};
 

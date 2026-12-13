@@ -529,7 +529,7 @@ impl KeyringParser {
     }
 
     /// Derive the AES key that protects an ETS keyring, as ETS does.
-    fn derive_password_hash(password: &str) -> Zeroizing<[u8; 16]> {
+    pub(super) fn derive_password_hash(password: &str) -> Zeroizing<[u8; 16]> {
         let mut password_hash = Zeroizing::new([0u8; 16]);
         pbkdf2::pbkdf2_hmac::<Sha256>(
             password.as_bytes(),
@@ -582,7 +582,7 @@ impl KeyringParser {
         sealed.replacen("Signature=\"\"", &format!("Signature=\"{signature}\""), 1)
     }
 
-    fn keyring_signature_data(xml: &str, password_hash: &[u8; 16]) -> Result<Vec<u8>> {
+    pub(super) fn keyring_signature_data(xml: &str, password_hash: &[u8; 16]) -> Result<Vec<u8>> {
         let mut output = Vec::new();
         let mut pos = 0;
         while let Some(offset) = xml[pos..].find('<') {
