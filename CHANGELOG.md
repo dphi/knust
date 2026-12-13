@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `KeyringExport` and `KeyringTunnel` write signed, ETS-compatible
+  `.knxkeys` keyrings for KNX IP Secure tunnels. Passwords are encrypted
+  with the keyring password; xknx and knust verify the result.
+- `knust keyring` in knust-cli writes such a keyring, generating passwords
+  that are not given.
+
 ## [0.5.0]
 
 ### Added
