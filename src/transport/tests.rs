@@ -307,9 +307,9 @@ mod unit_tests {
         let backoff = BackoffConfig::default();
 
         assert_eq!(backoff.initial_delay_ms, 1000);
-        assert_eq!(backoff.max_delay_ms, 30000);
+        assert_eq!(backoff.max_delay_ms, 300_000);
         assert_eq!(backoff.multiplier, 2.0);
-        assert_eq!(backoff.max_attempts, 10);
+        assert_eq!(backoff.max_attempts, 0);
     }
 
     /// Test TCP tunneling connection creation and basic functionality

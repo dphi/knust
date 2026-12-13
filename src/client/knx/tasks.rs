@@ -280,7 +280,14 @@ impl Knx {
         tokio::spawn(async move {
             let backoff = &config.reconnect_backoff;
             let mut delay_ms = backoff.initial_delay_ms;
-            for attempt in 1..=backoff.max_attempts {
+            // `max_attempts == 0` retries until connected or shut down.
+            let unlimited = backoff.max_attempts == 0;
+            let mut attempt: u32 = 0;
+            loop {
+                attempt = attempt.saturating_add(1);
+                if !unlimited && attempt > backoff.max_attempts {
+                    break;
+                }
                 if shutdown_flag.load(Ordering::SeqCst)
                     || lifecycle
                         .lock()
@@ -324,7 +331,7 @@ impl Knx {
                         );
                     }
                 }
-                if attempt < backoff.max_attempts {
+                if unlimited || attempt < backoff.max_attempts {
                     tokio::time::sleep(Duration::from_millis(delay_ms)).await;
                     delay_ms =
                         ((delay_ms as f64 * backoff.multiplier) as u64).min(backoff.max_delay_ms);
