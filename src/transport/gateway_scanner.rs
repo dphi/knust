@@ -833,6 +833,30 @@ mod tests {
         server.shutdown();
     }
 
+    #[cfg(feature = "server")]
+    #[tokio::test]
+    async fn tunnel_server_reports_its_device_address_not_the_tunnel_address() {
+        use crate::transport::{TunnelAddresses, TunnelServer};
+
+        let device = IndividualAddress::new(1, 0, 253);
+        let tunnel = IndividualAddress::new(1, 0, 254);
+        let server = TunnelServer::bind(
+            "127.0.0.1:0".parse().expect("loopback address"),
+            TunnelAddresses::new(device, tunnel),
+        )
+        .await
+        .expect("TunnelServer::bind should succeed");
+        let scanner = GatewayScanner::try_new()
+            .await
+            .expect("GatewayScanner::try_new().await should succeed");
+        let info = scanner
+            .describe(server.local_addr(), Duration::from_secs(1))
+            .await
+            .expect("scanner.describe should succeed");
+        assert_eq!(info.individual_address, Some(device));
+        server.shutdown();
+    }
+
     #[cfg(all(feature = "server", feature = "secure"))]
     #[tokio::test]
     async fn scanner_describes_secure_knust_tunnel_server() {

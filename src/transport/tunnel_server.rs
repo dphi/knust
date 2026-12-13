@@ -46,10 +46,13 @@ use crate::security::SecureSession;
 #[cfg(feature = "secure")]
 use crate::security::SessionConfig;
 
+mod addresses;
 mod device_management;
 mod discovery;
 #[cfg(feature = "secure")]
 mod secure;
+
+pub use addresses::TunnelAddresses;
 
 #[cfg(feature = "secure")]
 use super::frame_transport::TransportKind;
@@ -197,7 +200,10 @@ impl ClientSession {
 pub struct TunnelServer {
     pub(super) socket: Weak<UdpSocket>,
     pub(super) local_addr: SocketAddr,
+    /// The address every connecting client is assigned.
     pub(super) individual_address: IndividualAddress,
+    /// The server's own address, reported in search and description responses.
+    pub(super) device_address: IndividualAddress,
     sessions: RwLock<HashMap<u8, Arc<ClientSession>>>,
     pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
@@ -224,6 +230,7 @@ impl Debug for TunnelServer {
         f.debug_struct("TunnelServer")
             .field("local_addr", &self.local_addr)
             .field("individual_address", &self.individual_address)
+            .field("device_address", &self.device_address)
             .finish_non_exhaustive()
     }
 }
@@ -231,10 +238,12 @@ impl Debug for TunnelServer {
 impl TunnelServer {
     /// Bind a plaintext-only tunneling server (UDP + TCP) on `addr`.
     ///
-    /// `individual_address` is reported to every connecting client as its
+    /// `addresses.tunnel` is reported to every connecting client as its
     /// assigned tunnel address (this server does not allocate distinct KNX
     /// individual addresses per client — it's a software bridge endpoint, not
-    /// a full line's worth of real device addresses).
+    /// a full line's worth of real device addresses). `addresses.device` is
+    /// the server's own address in search and description responses. A single
+    /// [`IndividualAddress`] uses one address for both.
     ///
     /// # Errors
     ///
@@ -242,17 +251,17 @@ impl TunnelServer {
     /// listener on `addr` fails.
     pub async fn bind(
         addr: SocketAddr,
-        individual_address: IndividualAddress,
+        addresses: impl Into<TunnelAddresses>,
     ) -> Result<Arc<Self>> {
         #[cfg(feature = "secure")]
-        return Self::bind_with_security(addr, individual_address, None).await;
+        return Self::bind_with_security(addr, addresses.into(), None).await;
         #[cfg(not(feature = "secure"))]
-        return Self::bind_with_security(addr, individual_address).await;
+        return Self::bind_with_security(addr, addresses.into()).await;
     }
 
     pub(super) async fn bind_with_security(
         addr: SocketAddr,
-        individual_address: IndividualAddress,
+        addresses: TunnelAddresses,
         #[cfg(feature = "secure")] secure_config: Option<SessionConfig>,
     ) -> Result<Arc<Self>> {
         let socket = UdpSocket::bind(addr)
@@ -282,7 +291,8 @@ impl TunnelServer {
         let server = Arc::new(Self {
             socket: Arc::downgrade(&socket),
             local_addr,
-            individual_address,
+            individual_address: addresses.tunnel,
+            device_address: addresses.device,
             sessions: RwLock::new(HashMap::new()),
             device_management_handler: RwLock::new(None),
             #[cfg(feature = "secure")]

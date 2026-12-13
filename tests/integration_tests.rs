@@ -419,7 +419,7 @@ async fn secure_tunnel_builder_exchanges_typed_telegrams() -> Result<(), KnxErro
         "127.0.0.1:0"
             .parse()
             .expect("\"127.0.0.1:0\".parse() should succeed"),
-        "1.1.240".parse()?,
+        "1.1.240".parse::<knust::protocol::address::IndividualAddress>()?,
         SessionConfig {
             user_id: 2,
             user_password: user_password.clone(),
