@@ -6,7 +6,7 @@ use crate::log_application;
 use crate::logging::LogLevel;
 use crate::protocol::dpt::{
     DptType, DptValue, DptView, GroupAddressBinding, GroupAddressState, GroupValueUpdate,
-    WriteValue,
+    RefreshConfig, WriteValue,
 };
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::telegram_queue::OutgoingTelegram;
@@ -420,11 +420,10 @@ impl Knx {
     /// it within the TTL, the background refresh task sends a
     /// `GroupValueRead` for it, at most once per TTL.
     ///
-    /// `config` is a [`Duration`] (the TTL) or a
-    /// [`RefreshConfig`](crate::protocol::dpt::RefreshConfig), which can also
-    /// set the answer timeout and a listener for
-    /// [`RefreshEvent`](crate::protocol::dpt::RefreshEvent)s: a read was
-    /// sent, answered by a value in time, or not answered.
+    /// `config` is a [`Duration`] (the TTL) or a [`RefreshConfig`], which can
+    /// also set the answer timeout and a listener. The listener gets one
+    /// [`RefreshEvent`](crate::protocol::dpt::RefreshEvent) per refresh
+    /// read: answered by a value in time, or not answered.
     ///
     /// ```no_run
     /// # use std::time::Duration;
@@ -452,10 +451,14 @@ impl Knx {
     /// Returns [`ProtocolError::DptError`](crate::error::ProtocolError::DptError)
     /// if `address` isn't registered — see [`Self::group_address`] or
     /// [`Self::register_group_address_dyn`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if a group-address registry or binding lock was poisoned.
     pub fn set_group_address_refresh(
         &self,
         address: RawGroupAddress,
-        config: impl Into<crate::protocol::dpt::RefreshConfig>,
+        config: impl Into<RefreshConfig>,
     ) -> Result<()> {
         self.group_registry
             .set_refresh(address, Some(config.into()))?;

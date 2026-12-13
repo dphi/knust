@@ -297,6 +297,10 @@ impl GroupAddressRegistry {
     /// # Errors
     ///
     /// Returns [`ProtocolError::DptError`] if `address` isn't registered.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
     pub fn set_refresh(
         &self,
         address: RawGroupAddress,
@@ -389,6 +393,10 @@ impl GroupAddressRegistry {
     /// Does not affect `last_seen`/staleness. No-op if `address` isn't
     /// registered. Its outcome is reported once a value arrives or the
     /// answer timeout passes; a read still waiting then counts as unanswered.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
     pub fn record_tried(&self, address: RawGroupAddress) {
         let now = Instant::now();
         let mut report = None;
@@ -411,6 +419,10 @@ impl GroupAddressRegistry {
 
     /// Report every refresh read whose answer timeout has passed at `now`
     /// as unanswered.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the registry or binding lock was poisoned.
     pub fn expire_unanswered(&self, now: Instant) {
         let mut reports = Vec::new();
         for (address, binding) in read_lock(&self.entries).iter() {
