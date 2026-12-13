@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.4.1]
+
+### Fixed
+
+- A lost gateway connection is retried until it succeeds or the client shuts
+  down. The reconnect task used to give up after ten attempts.
+- Each incoming frame is parsed once instead of twice, so `CEMI parsed` is
+  logged once per telegram.
+
+### Changed
+
+- `BackoffConfig::default()` now has `max_attempts: 0` (retry without limit)
+  and `max_delay_ms: 300_000` (five minutes). Set `max_attempts` to a
+  positive number to limit the retries.
+
 ## [0.4.0]
 
 ### Added

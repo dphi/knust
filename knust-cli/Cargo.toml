@@ -1,6 +1,6 @@
 [package]
 name = "knust-cli"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.89"
 authors = ["Philipp Dreimann <philipp@dreimann.net>"]
@@ -16,7 +16,7 @@ name = "knust"
 path = "src/main.rs"
 
 [dependencies]
-knust = { path = "..", version = "0.4.0", features = ["dpt"] }
+knust = { path = "..", version = "0.4.1", features = ["dpt"] }
 async-trait = "0.1.92"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 hex = "0.4.3"
