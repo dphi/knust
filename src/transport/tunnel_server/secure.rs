@@ -1,10 +1,9 @@
 //! KNX IP Secure handshakes and authenticated tunnel dispatch.
 
-use super::{ClientLink, TunnelServer};
+use super::{ClientLink, TunnelAddresses, TunnelServer};
 use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
-use crate::protocol::address::IndividualAddress;
 use crate::protocol::knxip::{
     KnxIpFrame, ServiceType, SessionAuthenticate, SessionRequest, SessionResponse, SessionStatus,
 };
@@ -33,10 +32,10 @@ impl TunnelServer {
     /// listener on `addr` fails.
     pub async fn bind_secure(
         addr: SocketAddr,
-        individual_address: IndividualAddress,
+        addresses: impl Into<TunnelAddresses>,
         security: SessionConfig,
     ) -> Result<Arc<Self>> {
-        Self::bind_with_security(addr, individual_address, Some(security)).await
+        Self::bind_with_security(addr, addresses.into(), Some(security)).await
     }
 
     pub(in crate::transport) async fn handle_session_request(

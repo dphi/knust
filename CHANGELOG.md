@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `TunnelAddresses` gives a `TunnelServer` its own device address next to
+  the tunnel address clients get. Search and description responses report
+  the device address, so clients find the server's credentials in a keyring.
+- Description and extended search responses carry a Tunnelling Info DIB with
+  the tunnel slot, and description responses the secure service families.
+- `KeyringExport` writes a `<Devices>` entry with the device authentication
+  code of each tunnel host, where ETS and xknx look for it.
+
+### Changed
+
+- **Breaking:** `TunnelServer::bind` and `bind_secure` take
+  `impl Into<TunnelAddresses>`; an `IndividualAddress` still converts, but a
+  bare `.parse()` argument now needs a type.
+
 ## [0.5.1]
 
 ### Added

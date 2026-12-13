@@ -32,7 +32,7 @@ async fn scan_discovers_a_knust_server() {
             .parse()
             .expect("\"127.0.0.1:0\".parse() should succeed"),
         "1.1.241"
-            .parse()
+            .parse::<knust::protocol::address::IndividualAddress>()
             .expect("\"1.1.241\".parse() should succeed"),
     )
     .await
@@ -74,7 +74,7 @@ async fn group_commands_exchange_telegram_values_with_a_knust_server() {
             .parse()
             .expect("\"127.0.0.1:0\".parse() should succeed"),
         "1.1.241"
-            .parse()
+            .parse::<knust::protocol::address::IndividualAddress>()
             .expect("\"1.1.241\".parse() should succeed"),
     )
     .await
@@ -181,7 +181,7 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
             .parse()
             .expect("\"127.0.0.1:0\".parse() should succeed"),
         "1.1.241"
-            .parse()
+            .parse::<knust::protocol::address::IndividualAddress>()
             .expect("\"1.1.241\".parse() should succeed"),
     )
     .await

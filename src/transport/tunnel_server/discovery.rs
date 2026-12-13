@@ -4,6 +4,7 @@ use super::{ClientLink, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
+use crate::protocol::address::IndividualAddress;
 use crate::protocol::knxip::{Hpai, KnxIpFrame, ServiceType};
 use crate::transport::routing_connection::{self, RoutingConnection};
 use std::net::Ipv4Addr;
@@ -165,7 +166,7 @@ impl TunnelServer {
         };
         let mut device = [0; 54];
         device[..4].copy_from_slice(&[54, 1, 0x20, 0]);
-        device[4..6].copy_from_slice(&u16::from(self.individual_address).to_be_bytes());
+        device[4..6].copy_from_slice(&u16::from(self.device_address).to_be_bytes());
         let name = b"Knust TunnelServer";
         device[24..24 + name.len()].copy_from_slice(name);
         body.extend_from_slice(&device);
@@ -179,20 +180,35 @@ impl TunnelServer {
         if management {
             families.extend_from_slice(&[3, 1]);
         }
-        if extended && secure {
+        // KNXnet/IP 1 clients expect only the device and families DIBs in a
+        // plain search response; description and extended search may carry more.
+        let detailed = extended || description;
+        if detailed && secure {
             families.extend_from_slice(&[9, 1]);
         }
         families[0] = families.len() as u8;
         body.extend_from_slice(&families);
-        if extended && secure {
+        if detailed && secure {
             if management {
                 body.extend_from_slice(&[6, 6, 4, 2, 3, 1]);
             } else {
                 body.extend_from_slice(&[4, 6, 4, 2]);
             }
         }
+        if detailed {
+            body.extend_from_slice(&tunnelling_info(self.individual_address));
+        }
 
         link.send_frame(&KnxIpFrame::new(response, body).serialize())
             .await
     }
+}
+
+/// Tunnelling Info DIB (type 0x07) with the one tunnel every client gets:
+/// max APDU length 248, then the tunnel address with status free,
+/// authorised and usable. The server accepts any number of clients on it,
+/// so it is always reported free.
+fn tunnelling_info(tunnel: IndividualAddress) -> [u8; 8] {
+    let [high, low] = u16::from(tunnel).to_be_bytes();
+    [8, 0x07, 0, 248, high, low, 0, 0b111]
 }

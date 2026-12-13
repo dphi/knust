@@ -136,6 +136,27 @@ impl KeyringExport {
         }
         // knust and ETS expect the section even when it holds no keys.
         out.push_str("  <GroupAddresses>\n  </GroupAddresses>\n");
+        // ETS keeps a device's authentication code on the device, and clients
+        // such as xknx read it from there to check the server.
+        let mut hosts: Vec<(IndividualAddress, &str)> = Vec::new();
+        for tunnel in &self.tunnels {
+            if let Some(host) = tunnel.host
+                && !hosts.iter().any(|(known, _)| *known == host)
+            {
+                hosts.push((host, tunnel.device_authentication.as_str()));
+            }
+        }
+        if !hosts.is_empty() {
+            out.push_str("  <Devices>\n");
+            for (host, device_authentication) in hosts {
+                let authentication = encrypt_password(device_authentication, &password_hash, &iv)?;
+                let _ = writeln!(
+                    out,
+                    "    <Device IndividualAddress=\"{host}\" Authentication=\"{authentication}\" />"
+                );
+            }
+            out.push_str("  </Devices>\n");
+        }
         out.push_str("</Keyring>\n");
 
         let signature_data =
@@ -282,6 +303,13 @@ mod tests {
             device_authentication
         );
         assert_eq!(attribute(&xml, "Host"), "1.0.250");
+        let device = &xml[xml.find("<Device ").expect("device entry")..];
+        assert_eq!(attribute(device, "IndividualAddress"), "1.0.250");
+        assert_eq!(
+            decrypt_password(attribute(device, "Authentication"), &key, &iv),
+            device_authentication
+        );
+        assert_eq!(parsed.devices.len(), 1);
         assert_eq!(attribute(&xml, "UserID"), "2");
     }
 
