@@ -262,7 +262,11 @@ mod tests {
             .expect("signature verifies");
         assert_eq!(parsed.interfaces.len(), 1);
         assert!(
-            KeyringParser::parse_bytes_with_password(xml.as_bytes(), "wrong").is_err(),
+            KeyringParser::parse_bytes_with_password(
+                xml.as_bytes(),
+                &primitives::generate_password()
+            )
+            .is_err(),
             "another password must not verify"
         );
 
@@ -291,6 +295,6 @@ mod tests {
 
     #[test]
     fn empty_password_is_refused() {
-        assert!(KeyringExport::new("p").write("").is_err());
+        assert!(KeyringExport::new("p").write(&String::new()).is_err());
     }
 }

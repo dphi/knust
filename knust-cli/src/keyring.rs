@@ -80,7 +80,6 @@ pub(super) fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
         for line in &generated {
             eprintln!("  {line}");
         }
-        eprintln!("  user id = {}", options.user_id);
     }
     Ok(())
 }
