@@ -1014,3 +1014,106 @@ async fn secure_wrapper_rejected_before_authentication_completes() {
     );
     assert_eq!(server.client_count().await, 0);
 }
+
+/// A policy as an application would keep it: users own tunnels.
+#[cfg(feature = "secure")]
+struct OwnTunnels {
+    users: Vec<(u8, String, Ia)>,
+    taken: std::sync::Mutex<Vec<Ia>>,
+}
+
+#[cfg(feature = "secure")]
+impl crate::transport::TunnelAccess for OwnTunnels {
+    fn user_password(&self, user_id: u8) -> Option<String> {
+        self.users
+            .iter()
+            .find(|(id, _, _)| *id == user_id)
+            .map(|(_, password, _)| password.clone())
+    }
+
+    fn assign_tunnel(&self, user_id: Option<u8>, _requested: Option<Ia>) -> Option<Ia> {
+        let (_, _, tunnel) = self.users.iter().find(|(id, _, _)| Some(*id) == user_id)?;
+        let mut taken = self.taken.lock().unwrap();
+        if taken.contains(tunnel) {
+            return None;
+        }
+        taken.push(*tunnel);
+        Some(*tunnel)
+    }
+
+    fn release_tunnel(&self, address: Ia) {
+        self.taken.lock().unwrap().retain(|t| *t != address);
+    }
+
+    fn tunnel_slots(&self) -> Vec<(Ia, bool)> {
+        let taken = self.taken.lock().unwrap();
+        self.users
+            .iter()
+            .map(|(_, _, tunnel)| (*tunnel, !taken.contains(tunnel)))
+            .collect()
+    }
+}
+
+#[cfg(feature = "secure")]
+#[tokio::test]
+async fn the_application_decides_users_and_tunnels() {
+    use crate::transport::SecurityConfig;
+
+    let device = crate::security::generate_password();
+    let (password_2, password_3) = (
+        crate::security::generate_password(),
+        crate::security::generate_password(),
+    );
+    let (tunnel_2, tunnel_3) = (Ia::new(1, 0, 251), Ia::new(1, 0, 252));
+    let server = TunnelServer::bind_secure(
+        "127.0.0.1:0".parse().expect("loopback address"),
+        TunnelAddresses::new(Ia::new(1, 0, 250), tunnel_2),
+        SessionConfig {
+            device_auth_password: Some(device.clone()),
+            ..SessionConfig::default()
+        },
+    )
+    .await
+    .expect("bind_secure should succeed");
+    let access = Arc::new(OwnTunnels {
+        users: vec![
+            (2, password_2.clone(), tunnel_2),
+            (3, password_3.clone(), tunnel_3),
+        ],
+        taken: std::sync::Mutex::new(Vec::new()),
+    });
+    server.set_access(access.clone());
+    let client = |user_id, password: &str| {
+        SecurityConfig::new(device.clone(), password)
+            .with_user_id(user_id)
+            .expect("valid user id")
+    };
+
+    let mut third = Tunnel::new_with_udp(server.local_addr());
+    third
+        .connect_secure(&client(3, &password_3))
+        .await
+        .expect("user 3 connects");
+    assert_eq!(third.individual_address(), Some(tunnel_3));
+    let mut second = Tunnel::new_with_tcp(server.local_addr());
+    second
+        .connect_secure(&client(2, &password_2))
+        .await
+        .expect("user 2 connects");
+    assert_eq!(second.individual_address(), Some(tunnel_2));
+
+    // User 3 is connected already, so a second user-3 client is refused.
+    let mut again = Tunnel::new_with_udp(server.local_addr());
+    assert!(again.connect_secure(&client(3, &password_3)).await.is_err());
+    // User 2's password does not open user 3.
+    let mut wrong = Tunnel::new_with_udp(server.local_addr());
+    assert!(wrong.connect_secure(&client(3, &password_2)).await.is_err());
+
+    third.send_disconnect().await.expect("disconnect");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(
+        *access.taken.lock().unwrap(),
+        vec![tunnel_2],
+        "the tunnel is given back"
+    );
+}

@@ -17,6 +17,14 @@ use std::sync::atomic::Ordering;
 pub(in crate::transport) struct SecureSessionEntry {
     session: tokio::sync::Mutex<SecureSession>,
     client_public_key: [u8; 32],
+    /// The user the client authenticated as, once it has.
+    user_id: std::sync::Mutex<Option<u8>>,
+}
+
+impl SecureSessionEntry {
+    pub(in crate::transport) fn user_id(&self) -> Option<u8> {
+        *self.user_id.lock().expect("secure user lock poisoned")
+    }
 }
 
 impl TunnelServer {
@@ -81,6 +89,7 @@ impl TunnelServer {
             Arc::new(SecureSessionEntry {
                 session: tokio::sync::Mutex::new(session),
                 client_public_key: request.public_key,
+                user_id: std::sync::Mutex::new(None),
             }),
         );
         Ok(())
@@ -95,9 +104,26 @@ impl TunnelServer {
         let auth = SessionAuthenticate::parse(body)?;
         let peer = link.peer_addr();
         let mut session = entry.session.lock().await;
-        let ok = session
-            .verify_authenticate_mac(&entry.client_public_key, auth.user_id, &auth.mac)
-            .await?;
+        let ok = match self.access() {
+            // The application knows the users; check the one the client names.
+            Some(access) => match access.user_password(auth.user_id) {
+                Some(password) => {
+                    session.select_user(auth.user_id, &password);
+                    session
+                        .verify_authenticate_mac(&entry.client_public_key, auth.user_id, &auth.mac)
+                        .await?
+                }
+                None => false,
+            },
+            None => {
+                session
+                    .verify_authenticate_mac(&entry.client_public_key, auth.user_id, &auth.mac)
+                    .await?
+            }
+        };
+        if ok {
+            *entry.user_id.lock().expect("secure user lock poisoned") = Some(auth.user_id);
+        }
 
         let status = if ok {
             SessionStatus::STATUS_OK

@@ -116,6 +116,15 @@ struct SessionKey {
 }
 
 impl SecureSession {
+    /// Check the client against `user_id` and its plain `password` instead of
+    /// the configured user, for servers whose application knows the users.
+    #[cfg(feature = "server")]
+    pub(crate) fn select_user(&mut self, user_id: u8, password: &str) {
+        self.user_password.zeroize();
+        self.user_password = primitives::derive_user_password(password);
+        self.user_id = user_id;
+    }
+
     /// Create a new secure session with the given configuration.
     #[must_use]
     pub fn new(config: &SessionConfig) -> Self {

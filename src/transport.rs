@@ -61,4 +61,4 @@ pub use security_config::SecurityConfig;
 pub use telegram_queue::{QueueConfig, QueueStats, TelegramQueue};
 pub use tunnel::{SequenceValidationResult, Tunnel};
 #[cfg(feature = "server")]
-pub use tunnel_server::{DeviceManagementHandler, TunnelAddresses, TunnelServer};
+pub use tunnel_server::{DeviceManagementHandler, TunnelAccess, TunnelAddresses, TunnelServer};
