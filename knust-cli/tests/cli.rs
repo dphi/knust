@@ -255,3 +255,34 @@ async fn monitor_filters_group_telegrams_and_disconnects_on_interrupt() {
     assert_eq!(server.client_count().await, 0);
     server.shutdown();
 }
+
+#[test]
+fn keyring_is_signed_with_the_given_password_and_reports_generated_ones() {
+    let keyring_password = knust::security::generate_password();
+    let output = Command::new(env!("CARGO_BIN_EXE_knust"))
+        .args([
+            "keyring",
+            "--tunnel-address",
+            "1.0.251",
+            "--host",
+            "1.0.250",
+        ])
+        .env("KNX_KEYRING_PASSWORD", &keyring_password)
+        .env_remove("KNX_TUNNEL_PASSWORD")
+        .env_remove("KNX_DEVICE_AUTH_PASSWORD")
+        .output()
+        .expect("knust keyring runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let parsed =
+        knust::config::KeyringParser::parse_bytes_with_password(&output.stdout, &keyring_password)
+            .expect("keyring verifies with the given password");
+    assert_eq!(parsed.interfaces.len(), 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("user password = "), "{stderr}");
+    assert!(!stderr.contains("keyring password"), "{stderr}");
+}

@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 mod group;
+mod keyring;
 mod scan;
 
 #[derive(Parser)]
@@ -29,6 +30,8 @@ enum Command {
     },
     /// Read, write or monitor group addresses on the KNX bus.
     Group(group::Options),
+    /// Write a signed keyring for a KNX IP Secure tunnel.
+    Keyring(keyring::Options),
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -38,6 +41,7 @@ async fn main() -> ExitCode {
             .await
             .map(|()| ExitCode::SUCCESS),
         Command::Group(options) => group::run(options).await,
+        Command::Keyring(options) => keyring::run(options).map(|()| ExitCode::SUCCESS),
     };
     match result {
         Ok(exit) => exit,
