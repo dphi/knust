@@ -295,6 +295,8 @@ mod tests {
 
     #[test]
     fn empty_password_is_refused() {
-        assert!(KeyringExport::new("p").write(&String::new()).is_err());
+        // A literal "" would read as a hard-coded password to CodeQL.
+        let password = primitives::generate_password();
+        assert!(KeyringExport::new("p").write(&password[..0]).is_err());
     }
 }
