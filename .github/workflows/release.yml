@@ -31,6 +31,16 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         # --allow-dirty: the version rewrite above is intentionally left
         # uncommitted (see "Set version from tag").
+        # A crate whose version is already on crates.io counts as published,
+        # so re-running a failed release publishes only what is still missing.
         run: |
-          cargo publish -p knust --all-features --allow-dirty
-          cargo publish -p knust-cli --allow-dirty
+          publish() {
+            if out=$("$@" 2>&1); then
+              echo "$out"
+            else
+              echo "$out"
+              grep -q "already exists" <<<"$out"
+            fi
+          }
+          publish cargo publish -p knust --all-features --allow-dirty
+          publish cargo publish -p knust-cli --allow-dirty
