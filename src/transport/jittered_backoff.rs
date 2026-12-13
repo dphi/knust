@@ -65,7 +65,7 @@ impl JitteredBackoff {
     /// Check if max attempts have been exhausted.
     #[must_use]
     pub fn is_exhausted(&self) -> bool {
-        let exhausted = self.attempt >= self.config.max_attempts;
+        let exhausted = self.config.max_attempts != 0 && self.attempt >= self.config.max_attempts;
         if exhausted {
             log_transport!(
                 LogLevel::Warn,
