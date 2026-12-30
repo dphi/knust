@@ -140,20 +140,6 @@ pub(in crate::protocol::dpt) fn parse(_dpt: DptType, s: &str) -> Result<DptPaylo
     s.parse().map(DptPayload::CombinedInfoOnOff)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{CombinedInfoOnOff, DPTCombinedInfoOnOff};
-
-    #[test]
-    fn conversion_preserves_all_output_states() {
-        let mut outputs = [None; 16];
-        outputs[0] = Some(true);
-        outputs[15] = Some(false);
-        let value = CombinedInfoOnOff { outputs };
-        assert_eq!(DPTCombinedInfoOnOff::from(value).value(), value);
-    }
-}
-
 /// Borrowed view of encoded DPT 27.001 combined on/off information.
 #[derive(Debug, Clone, Copy)]
 pub struct CombinedInfoOnOffView<'payload>(pub(in crate::protocol::dpt) &'payload [u8]);
@@ -167,5 +153,19 @@ impl<'payload> CombinedInfoOnOffView<'payload> {
     #[must_use]
     pub fn raw(&self) -> &'payload [u8] {
         self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CombinedInfoOnOff, DPTCombinedInfoOnOff};
+
+    #[test]
+    fn conversion_preserves_all_output_states() {
+        let mut outputs = [None; 16];
+        outputs[0] = Some(true);
+        outputs[15] = Some(false);
+        let value = CombinedInfoOnOff { outputs };
+        assert_eq!(DPTCombinedInfoOnOff::from(value).value(), value);
     }
 }
