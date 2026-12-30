@@ -14,81 +14,6 @@ use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
 use std::time::Duration;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::protocol::dpt::{DPTScaling, DPTSwitch};
-    use crate::transport::ConnectionType;
-
-    #[tokio::test]
-    async fn a_queued_typed_write_blocks_rebinding_until_discarded() {
-        let knx = Knx::builder()
-            .connection_type(ConnectionType::Routing)
-            .build()
-            .await
-            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
-        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
-        let switch = knx
-            .group_address::<DPTSwitch>(address)
-            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
-        switch
-            .enqueue_write(true)
-            .await
-            .expect("switch.enqueue_write(true).await should succeed");
-        assert!(knx.unregister_group_address(address).is_err());
-        knx.stop().await;
-        assert_eq!(
-            knx.unregister_group_address(address)
-                .expect("knx.unregister_group_address(address) should succeed"),
-            Some(DptType::Switch)
-        );
-        knx.group_address::<DPTScaling>(address)
-            .expect("knx.group_address::<DPTScaling>(address) should succeed");
-        assert!(switch.enqueue_write(false).await.is_err());
-    }
-
-    #[tokio::test]
-    async fn typed_subscription_coalesces_values_and_closes_when_unregistered() {
-        let knx = Knx::builder()
-            .connection_type(ConnectionType::Routing)
-            .build()
-            .await
-            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
-        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
-        let switch = knx
-            .group_address::<DPTSwitch>(address)
-            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
-        let mut subscription = switch
-            .subscribe()
-            .expect("switch.subscribe() should succeed");
-        assert!(subscription.latest().is_none());
-        knx.group_registry.record_seen(address, &[0]);
-        knx.group_registry.record_seen(address, &[1]);
-        assert!(
-            subscription
-                .recv()
-                .await
-                .expect("test value should be available")
-                .expect("awaited result should succeed")
-                .value()
-        );
-        assert!(
-            subscription
-                .latest()
-                .expect("subscription.latest() should succeed")
-                .expect("test value should be available")
-                .value()
-        );
-
-        knx.unregister_group_address(address)
-            .expect("knx.unregister_group_address(address) should succeed");
-        knx.group_address::<DPTScaling>(address)
-            .expect("knx.group_address::<DPTScaling>(address) should succeed");
-        assert!(subscription.recv().await.is_none());
-        assert!(switch.subscribe().is_err());
-    }
-}
-
 /// A group address bound to DPT `T`, constructible only via
 /// [`Knx::group_address`] — holding one is proof that this bus already
 /// knows `T` is the DPT for this address.
@@ -528,5 +453,80 @@ impl Knx {
         }
         let dpt = self.group_registry.get(address)?;
         Some(dpt.decode_ref(&telegram.payload))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::dpt::{DPTScaling, DPTSwitch};
+    use crate::transport::ConnectionType;
+
+    #[tokio::test]
+    async fn a_queued_typed_write_blocks_rebinding_until_discarded() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
+        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
+        switch
+            .enqueue_write(true)
+            .await
+            .expect("switch.enqueue_write(true).await should succeed");
+        assert!(knx.unregister_group_address(address).is_err());
+        knx.stop().await;
+        assert_eq!(
+            knx.unregister_group_address(address)
+                .expect("knx.unregister_group_address(address) should succeed"),
+            Some(DptType::Switch)
+        );
+        knx.group_address::<DPTScaling>(address)
+            .expect("knx.group_address::<DPTScaling>(address) should succeed");
+        assert!(switch.enqueue_write(false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn typed_subscription_coalesces_values_and_closes_when_unregistered() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("Knx::builder() .connection_type(ConnectionType:... should succeed");
+        let address = "1/2/3".parse().expect("\"1/2/3\".parse() should succeed");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("knx.group_address::<DPTSwitch>(address) should succeed");
+        let mut subscription = switch
+            .subscribe()
+            .expect("switch.subscribe() should succeed");
+        assert!(subscription.latest().is_none());
+        knx.group_registry.record_seen(address, &[0]);
+        knx.group_registry.record_seen(address, &[1]);
+        assert!(
+            subscription
+                .recv()
+                .await
+                .expect("test value should be available")
+                .expect("awaited result should succeed")
+                .value()
+        );
+        assert!(
+            subscription
+                .latest()
+                .expect("subscription.latest() should succeed")
+                .expect("test value should be available")
+                .value()
+        );
+
+        knx.unregister_group_address(address)
+            .expect("knx.unregister_group_address(address) should succeed");
+        knx.group_address::<DPTScaling>(address)
+            .expect("knx.group_address::<DPTScaling>(address) should succeed");
+        assert!(subscription.recv().await.is_none());
+        assert!(switch.subscribe().is_err());
     }
 }
