@@ -692,7 +692,9 @@ impl DeviceManagementConnection {
                     DeviceManagementEvent::Indication(indication) => {
                         self.pending_indications.push_back(indication);
                     }
-                    DeviceManagementEvent::Response(_) | DeviceManagementEvent::Ignored => {}
+                    DeviceManagementEvent::Response(_)
+                    | DeviceManagementEvent::Heartbeat(_)
+                    | DeviceManagementEvent::Ignored => {}
                 }
             }
             if acknowledged || response.is_some() {
@@ -723,6 +725,7 @@ impl DeviceManagementConnection {
                 }
                 Ok(Ok(
                     DeviceManagementEvent::Acknowledged
+                    | DeviceManagementEvent::Heartbeat(_)
                     | DeviceManagementEvent::Ignored
                     | DeviceManagementEvent::Response(_),
                 )) => {}
@@ -765,6 +768,7 @@ impl DeviceManagementConnection {
                 Ok(Ok(DeviceManagementEvent::Indication(indication))) => return Ok(indication),
                 Ok(Ok(
                     DeviceManagementEvent::Acknowledged
+                    | DeviceManagementEvent::Heartbeat(_)
                     | DeviceManagementEvent::Ignored
                     | DeviceManagementEvent::Response(_),
                 )) => {}
@@ -800,23 +804,26 @@ impl DeviceManagementConnection {
             .await?;
         let deadline = Instant::now() + timeout;
         loop {
-            let (frame, source) = tokio::time::timeout_at(deadline, self.transport.receive())
-                .await
-                .map_err(|_| TransportError::Timeout {
-                    timeout_ms: timeout.as_millis() as u64,
-                })??;
-            if source.is_some_and(|source| source != self.gateway)
-                || frame.header.service_type != ServiceType::ConnectionstateResponse
-            {
-                continue;
-            }
-            let response = ConnectionstateResponse::parse(&frame.body)?;
-            if response.communication_channel_id == self.channel_id {
-                return if response.is_success() {
-                    Ok(())
-                } else {
-                    Err(TransportError::ConnectionClosed.into())
-                };
+            let event =
+                tokio::time::timeout_at(deadline, self.next_event(MessageCode::MPropInfoInd))
+                    .await
+                    .map_err(|_| TransportError::Timeout {
+                        timeout_ms: timeout.as_millis() as u64,
+                    })??;
+            match event {
+                DeviceManagementEvent::Heartbeat(success) => {
+                    return if success {
+                        Ok(())
+                    } else {
+                        Err(TransportError::ConnectionClosed.into())
+                    };
+                }
+                DeviceManagementEvent::Indication(indication) => {
+                    self.pending_indications.push_back(indication);
+                }
+                DeviceManagementEvent::Acknowledged
+                | DeviceManagementEvent::Response(_)
+                | DeviceManagementEvent::Ignored => {}
             }
         }
     }
@@ -870,6 +877,14 @@ impl DeviceManagementConnection {
             return Ok(DeviceManagementEvent::Ignored);
         }
         match frame.header.service_type {
+            ServiceType::ConnectionstateResponse
+                if source.is_none_or(|source| source == self.gateway) =>
+            {
+                let response = ConnectionstateResponse::parse(&frame.body)?;
+                if response.communication_channel_id == self.channel_id {
+                    return Ok(DeviceManagementEvent::Heartbeat(response.is_success()));
+                }
+            }
             ServiceType::DeviceConfigurationAck => {
                 if self.transport.is_tcp() {
                     return Ok(DeviceManagementEvent::Ignored);
@@ -936,6 +951,7 @@ impl DeviceManagementConnection {
 
 enum DeviceManagementEvent {
     Acknowledged,
+    Heartbeat(bool),
     Response(Vec<u8>),
     Indication(CemiPropertyInfoIndication),
     Ignored,

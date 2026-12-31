@@ -289,6 +289,71 @@ async fn udp_device_management_client_reads_and_writes_properties_with_loopback_
 
         let (length, client) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
             .await
+            .expect("heartbeat timeout")
+            .expect("heartbeat request");
+        let heartbeat = KnxIpFrame::parse(&buffer[..length]).expect("parse heartbeat");
+        assert_eq!(
+            heartbeat.header.service_type,
+            ServiceType::ConnectionstateRequest
+        );
+        let indication = CemiPropertyInfoIndication {
+            object_type: 0x0012,
+            object_instance: 1,
+            property_id: 5,
+            element_count: 1,
+            start_index: 1,
+            data: vec![0x55],
+        }
+        .serialize()
+        .expect("encode indication");
+        let frame = KnxIpFrame::new(
+            ServiceType::DeviceConfigurationRequest,
+            TunnellingRequest::new(5, 3, indication).serialize(),
+        );
+        server
+            .send_to(&frame.serialize(), client)
+            .await
+            .expect("send indication");
+        let (length, _) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            .await
+            .expect("indication acknowledgement timeout")
+            .expect("indication acknowledgement");
+        let ack = KnxIpFrame::parse(&buffer[..length]).expect("parse indication acknowledgement");
+        assert_eq!(ack.header.service_type, ServiceType::DeviceConfigurationAck);
+        assert_eq!(
+            TunnellingAck::parse(&ack.body)
+                .expect("parse acknowledgement")
+                .sequence_counter,
+            3
+        );
+        server
+            .send_to(&frame.serialize(), client)
+            .await
+            .expect("resend indication");
+        let (length, _) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            .await
+            .expect("duplicate acknowledgement timeout")
+            .expect("duplicate acknowledgement");
+        let ack = KnxIpFrame::parse(&buffer[..length]).expect("parse duplicate acknowledgement");
+        assert_eq!(ack.header.service_type, ServiceType::DeviceConfigurationAck);
+        assert_eq!(
+            TunnellingAck::parse(&ack.body)
+                .expect("parse acknowledgement")
+                .sequence_counter,
+            3
+        );
+        let heartbeat = ConnectionstateResponse::new(5, ConnectionstateResponse::STATUS_OK);
+        server
+            .send_to(
+                &KnxIpFrame::new(ServiceType::ConnectionstateResponse, heartbeat.serialize())
+                    .serialize(),
+                client,
+            )
+            .await
+            .expect("send heartbeat response");
+
+        let (length, client) = time::timeout(Duration::from_secs(2), server.recv_from(&mut buffer))
+            .await
             .expect("time::timeout(Duration::from_secs(2), server.re... should succeed")
             .expect("time::timeout(Duration::from_secs(2), server.re... should succeed");
         let frame = KnxIpFrame::parse(&buffer[..length])
@@ -343,6 +408,21 @@ async fn udp_device_management_client_reads_and_writes_properties_with_loopback_
         .await
         .expect("connection .write_property(property, &[0x12, 0x... should succeed");
     connection
+        .heartbeat(Duration::from_secs(2))
+        .await
+        .expect("heartbeat");
+    let indication = connection
+        .receive_property_info_indication(Duration::from_secs(2))
+        .await
+        .expect("indication received during heartbeat");
+    assert_eq!(indication.data, [0x55]);
+    assert!(
+        connection
+            .receive_property_info_indication(Duration::from_millis(50))
+            .await
+            .is_err()
+    );
+    connection
         .disconnect(Duration::from_secs(2))
         .await
         .expect("connection.disconnect(Duration::from_secs(2)).a... should succeed");
@@ -352,8 +432,8 @@ async fn udp_device_management_client_reads_and_writes_properties_with_loopback_
 #[tokio::test]
 async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_server() {
     use crate::protocol::cemi::{
-        CemiPropertyInfo, CemiPropertyReadRequest, CemiPropertyReadResponse,
-        CemiPropertyWriteRequest, CemiPropertyWriteResponse,
+        CemiPropertyInfo, CemiPropertyInfoIndication, CemiPropertyReadRequest,
+        CemiPropertyReadResponse, CemiPropertyWriteRequest, CemiPropertyWriteResponse,
     };
     use tokio::net::TcpListener;
 
@@ -489,6 +569,26 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
         let request = ConnectionstateRequest::parse(&frame.body)
             .expect("ConnectionstateRequest::parse(&frame.body) should succeed");
         assert_eq!(request.communication_channel_id, 7);
+        let indication = CemiPropertyInfoIndication {
+            object_type: 0x0012,
+            object_instance: 1,
+            property_id: 5,
+            element_count: 1,
+            start_index: 1,
+            data: vec![0x55],
+        }
+        .serialize()
+        .expect("encode indication");
+        transport
+            .send_frame(
+                &KnxIpFrame::new(
+                    ServiceType::DeviceConfigurationRequest,
+                    TunnellingRequest::new(7, 99, indication).serialize(),
+                )
+                .serialize(),
+            )
+            .await
+            .expect("send indication");
         let response = ConnectionstateResponse::new(7, ConnectionstateResponse::STATUS_OK);
         transport
             .send_frame(
@@ -540,6 +640,11 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
         .heartbeat(Duration::from_secs(2))
         .await
         .expect("connection.heartbeat(Duration::from_secs(2)).await should succeed");
+    let indication = connection
+        .receive_property_info_indication(Duration::from_secs(2))
+        .await
+        .expect("indication received during heartbeat");
+    assert_eq!(indication.data, [0x55]);
     connection
         .disconnect(Duration::from_secs(2))
         .await

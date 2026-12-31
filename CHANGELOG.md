@@ -25,6 +25,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Preserve and acknowledge device-management indications during heartbeats.
 - Reject property reads when an element cannot fit in the APDU limit.
 - Reject out-of-range values in runtime DPT 1 and DPT 2 decoding.
 - Reject out-of-range values in DPT 3 control decoding.
