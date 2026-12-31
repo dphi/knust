@@ -11,8 +11,11 @@ use crate::protocol::dpt::{
 use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::telegram_queue::OutgoingTelegram;
 use std::fmt::{Debug, Formatter};
+use std::future::{Future, poll_fn};
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::Poll;
 use std::time::Duration;
 
 /// A group address bound to DPT `T`, constructible only via
@@ -70,22 +73,36 @@ pub enum ControlUpdateSource {
     Command,
     /// The state address, or a shared command and state address.
     State,
+    /// A passive address, identified by its input index.
+    Passive(usize),
 }
 
-/// Coalescing updates from a control's command and state addresses.
+type UpdateFuture<'a, T> = Pin<Box<dyn Future<Output = Option<Result<T>>> + Send + 'a>>;
+
+/// Coalescing updates from a control's command, state, and passive addresses.
 #[derive(Debug)]
 pub struct ControlSubscription<T: DptValue> {
     command: Option<GroupSubscription<T>>,
     state: Option<GroupSubscription<T>>,
+    passive: Vec<Option<GroupSubscription<T>>>,
+    next_poll: usize,
 }
 
 impl<T: DptValue> ControlSubscription<T> {
-    /// Wait for an update from either address.
+    /// Wait for an update from a subscribed address.
     ///
-    /// Returns `None` when both bindings close. Updates from each address
+    /// Returns `None` when all bindings close. Updates from each address
     /// may be coalesced, and their relative order is not guaranteed.
     pub async fn recv(&mut self) -> Option<(ControlUpdateSource, Result<T>)> {
         loop {
+            if self.passive.iter().any(Option::is_some) {
+                let (source, update) = self.recv_with_passive().await?;
+                if let Some(value) = update {
+                    return Some((source, value));
+                }
+                self.close_source(source);
+                continue;
+            }
             let (source, update) = match (&mut self.command, &mut self.state) {
                 (Some(command), Some(state)) => tokio::select! {
                     value = command.recv() => (ControlUpdateSource::Command, value),
@@ -98,11 +115,51 @@ impl<T: DptValue> ControlSubscription<T> {
             if let Some(value) = update {
                 return Some((source, value));
             }
-            match source {
-                ControlUpdateSource::Command => self.command = None,
-                ControlUpdateSource::State => self.state = None,
+            self.close_source(source);
+        }
+    }
+
+    fn close_source(&mut self, source: ControlUpdateSource) {
+        match source {
+            ControlUpdateSource::Command => self.command = None,
+            ControlUpdateSource::State => self.state = None,
+            ControlUpdateSource::Passive(index) => self.passive[index] = None,
+        }
+    }
+
+    async fn recv_with_passive(&mut self) -> Option<(ControlUpdateSource, Option<Result<T>>)> {
+        let mut futures: Vec<(ControlUpdateSource, UpdateFuture<'_, T>)> = Vec::new();
+        if let Some(command) = &mut self.command {
+            futures.push((ControlUpdateSource::Command, Box::pin(command.recv())));
+        }
+        if let Some(state) = &mut self.state {
+            futures.push((ControlUpdateSource::State, Box::pin(state.recv())));
+        }
+        for (index, passive) in self.passive.iter_mut().enumerate() {
+            if let Some(passive) = passive {
+                futures.push((
+                    ControlUpdateSource::Passive(index),
+                    Box::pin(passive.recv()),
+                ));
             }
         }
+        if futures.is_empty() {
+            return None;
+        }
+        let start = self.next_poll % futures.len();
+        let (index, update) = poll_fn(|cx| {
+            for offset in 0..futures.len() {
+                let index = (start + offset) % futures.len();
+                if let Poll::Ready(value) = futures[index].1.as_mut().poll(cx) {
+                    return Poll::Ready((index, value));
+                }
+            }
+            Poll::Pending
+        })
+        .await;
+        let source = futures[index].0;
+        self.next_poll = index + 1;
+        Some((source, update))
     }
 }
 
@@ -195,7 +252,41 @@ impl<T: DptValue> GroupControl<T> {
         Ok(ControlSubscription {
             command,
             state: Some(self.state.subscribe()?),
+            passive: Vec::new(),
+            next_poll: 0,
         })
+    }
+
+    /// Observe command, state, and additional passive addresses.
+    ///
+    /// Passive updates are labeled with their index in `passive`. Repeated
+    /// bindings emit once using their existing role or first passive index.
+    /// The subscription emits future updates, not existing cached values.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::subscribe`].
+    ///
+    /// # Panics
+    /// Panics if a group-address registry lock was poisoned.
+    pub fn subscribe_with(
+        &self,
+        passive: impl IntoIterator<Item = GroupAddress<T>>,
+    ) -> Result<ControlSubscription<T>> {
+        let mut subscription = self.subscribe_all()?;
+        let mut seen = vec![self.command.clone(), self.state.clone()];
+        for group in passive {
+            let duplicate = seen.iter().any(|other| {
+                other.address == group.address
+                    && Arc::ptr_eq(&other.knx.group_registry, &group.knx.group_registry)
+            });
+            if duplicate {
+                subscription.passive.push(None);
+            } else {
+                subscription.passive.push(Some(group.subscribe()?));
+                seen.push(group);
+            }
+        }
+        Ok(subscription)
     }
 }
 
@@ -933,6 +1024,74 @@ mod tests {
             updates.recv().await.expect("state update").0,
             ControlUpdateSource::State
         );
+    }
+
+    #[tokio::test]
+    async fn control_subscription_tracks_and_deduplicates_passive_addresses() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let command = "1/2/1".parse().expect("command address");
+        let state = "1/2/2".parse().expect("state address");
+        let first = "1/2/3".parse().expect("first passive address");
+        let second = "1/2/4".parse().expect("second passive address");
+        let command_group = knx.group_address::<DPTSwitch>(command).expect("command");
+        let state_group = knx.group_address::<DPTSwitch>(state).expect("state");
+        let first_group = knx
+            .group_address::<DPTSwitch>(first)
+            .expect("first passive");
+        let second_group = knx
+            .group_address::<DPTSwitch>(second)
+            .expect("second passive");
+        let control = GroupControl::new(command_group.clone(), state_group);
+        let mut updates = control
+            .subscribe_with([
+                command_group,
+                first_group.clone(),
+                first_group,
+                second_group,
+            ])
+            .expect("subscribe");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(5), updates.recv())
+                .await
+                .is_err()
+        );
+        knx.group_registry.record_seen(first, &[1]);
+        assert_eq!(
+            updates.recv().await.expect("first update").0,
+            ControlUpdateSource::Passive(1)
+        );
+        knx.unregister_group_address(first).expect("unbind first");
+        knx.group_registry.record_seen(second, &[0]);
+        assert_eq!(
+            updates.recv().await.expect("second update").0,
+            ControlUpdateSource::Passive(3)
+        );
+        knx.group_registry.record_seen(command, &[1]);
+        assert_eq!(
+            updates.recv().await.expect("command update").0,
+            ControlUpdateSource::Command
+        );
+        knx.group_registry.record_seen(state, &[1]);
+        knx.group_registry.record_seen(second, &[1]);
+        let first_source = updates.recv().await.expect("first ready update").0;
+        let second_source = updates.recv().await.expect("second ready update").0;
+        assert_ne!(first_source, second_source);
+        assert!(matches!(
+            first_source,
+            ControlUpdateSource::State | ControlUpdateSource::Passive(3)
+        ));
+        assert!(matches!(
+            second_source,
+            ControlUpdateSource::State | ControlUpdateSource::Passive(3)
+        ));
+        for address in [command, state, second] {
+            knx.unregister_group_address(address).expect("unbind");
+        }
+        assert!(updates.recv().await.is_none());
     }
 
     #[tokio::test]
