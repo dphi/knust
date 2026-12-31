@@ -3107,7 +3107,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     for (request_sequence, response_sequence, property_index, property_id) in
-        [(12, 5, 0, 2), (13, 6, 1, 3), (14, 7, 2, 0), (15, 8, 0, 0)]
+        [(12, 5, 1, 2), (13, 6, 2, 3), (14, 7, 3, 0), (15, 8, 0, 0)]
     {
         let property_probe = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -3171,9 +3171,10 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     assert_eq!(objects.len(), 1);
     assert_eq!(objects[0].object_index, 0);
     assert_eq!(objects[0].object_type, 0x0011);
-    assert_eq!(objects[0].properties.len(), 2);
-    assert_eq!(objects[0].properties[0].property_id, 2);
-    assert_eq!(objects[0].properties[1].property_id, 3);
+    assert_eq!(objects[0].properties.len(), 3);
+    assert_eq!(objects[0].properties[0].property_id, 1);
+    assert_eq!(objects[0].properties[1].property_id, 2);
+    assert_eq!(objects[0].properties[2].property_id, 3);
 
     assert!(
         p2p.master_reset(0, 2, Duration::from_secs(2))

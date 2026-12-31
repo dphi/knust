@@ -1084,9 +1084,9 @@ impl P2pConnection {
                 .into());
             }
 
-            let mut properties = Vec::new();
+            let mut properties = vec![first_property];
             let mut found_property_end = false;
-            for property_index in 0..=u8::MAX {
+            for property_index in 1..=u8::MAX {
                 let property = self
                     .read_property_description(
                         PropertyDescriptionRead {

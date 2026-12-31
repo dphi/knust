@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Interface-object scans reuse the first property response.
 - Memory verification stops after the first mismatching chunk.
 - Tunnel servers advertise a 15-byte APDU limit by default.
 - Tunnel servers report unknown bus status until the application supplies it.
