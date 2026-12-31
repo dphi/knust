@@ -292,7 +292,7 @@ setpoints_view!(SetpointShifts4View, RoomTemperatureSetpointShifts4, true);
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     match dpt.main() {
-        222 if dpt.sub() == 101 => {
+        222 if dpt.sub_or_zero() == 101 => {
             crate::protocol::dpt::hvac::setpoints::RoomTemperatureSetpointShifts3::decode(
                 bytes, true,
             )?;
@@ -304,7 +304,7 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
             crate::protocol::dpt::hvac::setpoints::RoomTemperatureSetpoints3::decode(bytes, false)?;
             Ok(DptView::Setpoints3(Setpoints3View { data: bytes }))
         }
-        275 if dpt.sub() == 101 => {
+        275 if dpt.sub_or_zero() == 101 => {
             crate::protocol::dpt::hvac::setpoints::RoomTemperatureSetpointShifts4::decode(
                 bytes, true,
             )?;
@@ -323,10 +323,10 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (222, DptPayload::Setpoints3(value)) if dpt.sub() == 100 => value.encode(false),
-        (222, DptPayload::SetpointShifts3(value)) if dpt.sub() == 101 => value.encode(true),
-        (275, DptPayload::Setpoints4(value)) if dpt.sub() == 100 => value.encode(false),
-        (275, DptPayload::SetpointShifts4(value)) if dpt.sub() == 101 => value.encode(true),
+        (222, DptPayload::Setpoints3(value)) if dpt.sub_or_zero() == 100 => value.encode(false),
+        (222, DptPayload::SetpointShifts3(value)) if dpt.sub_or_zero() == 101 => value.encode(true),
+        (275, DptPayload::Setpoints4(value)) if dpt.sub_or_zero() == 100 => value.encode(false),
+        (275, DptPayload::SetpointShifts4(value)) if dpt.sub_or_zero() == 101 => value.encode(true),
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }
@@ -334,9 +334,9 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
 /// Parse the text form for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayload> {
     match dpt.main() {
-        222 if dpt.sub() == 101 => s.parse().map(DptPayload::SetpointShifts3),
+        222 if dpt.sub_or_zero() == 101 => s.parse().map(DptPayload::SetpointShifts3),
         222 => s.parse().map(DptPayload::Setpoints3),
-        275 if dpt.sub() == 101 => s.parse().map(DptPayload::SetpointShifts4),
+        275 if dpt.sub_or_zero() == 101 => s.parse().map(DptPayload::SetpointShifts4),
         275 => s.parse().map(DptPayload::Setpoints4),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }

@@ -346,7 +346,7 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
         .into());
     }
     crate::protocol::dpt::numeric::float16::validate_subtype(
-        dpt.sub(),
+        dpt.sub_or_zero(),
         crate::protocol::dpt::numeric::float16::decode_wire_f64(bytes),
     )?;
     let raw = (u16::from(bytes[0]) << 8) | u16::from(bytes[1]);
@@ -372,11 +372,11 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match payload {
         DptPayload::Float(v) => {
-            crate::protocol::dpt::numeric::float16::validate_subtype(dpt.sub(), *v)?;
+            crate::protocol::dpt::numeric::float16::validate_subtype(dpt.sub_or_zero(), *v)?;
             let mut bytes = [0; 2];
             crate::protocol::dpt::numeric::float16::encode_2byte_float_to_bytes(*v, &mut bytes)?;
             crate::protocol::dpt::numeric::float16::validate_subtype(
-                dpt.sub(),
+                dpt.sub_or_zero(),
                 crate::protocol::dpt::numeric::float16::decode_wire_f64(&bytes),
             )?;
             Ok(bytes.to_vec())

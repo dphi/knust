@@ -78,7 +78,11 @@ fn every_dpt_type_has_consistent_metadata() {
     let mut count = 0;
     for dpt in DptType::iter() {
         count += 1;
-        assert_eq!(DptType::from_number(dpt.main(), dpt.sub()), Some(dpt));
+        assert_eq!(
+            dpt.sub()
+                .and_then(|sub| DptType::from_number(dpt.main(), sub)),
+            Some(dpt)
+        );
         assert_eq!(dpt.number_str().parse::<DptType>().ok(), Some(dpt));
         assert_eq!(DptType::from_value_type(dpt.value_type()), Some(dpt));
         assert_eq!(dpt.to_string(), dpt.number_str());

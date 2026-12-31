@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- **Breaking:** `DptType::sub` returns an optional subtype number.
 - **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
 
 ### Fixed

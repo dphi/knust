@@ -974,10 +974,17 @@ impl DptType {
         (*self as u32 / 100_000) as u16
     }
 
-    /// Get the sub DPT number (e.g., 1 for DPT 9.001).
+    /// Get the sub DPT number (e.g., 1 for DPT 9.001), if specified.
     #[must_use]
-    pub const fn sub(&self) -> u16 {
-        (*self as u32 % 100_000) as u16
+    pub const fn sub(&self) -> Option<u16> {
+        Some((*self as u32 % 100_000) as u16)
+    }
+
+    pub(in crate::protocol::dpt) const fn sub_or_zero(self) -> u16 {
+        match self.sub() {
+            Some(sub) => sub,
+            None => 0,
+        }
     }
 
     /// Format as "main.sub" string (e.g., "9.001").
@@ -1040,7 +1047,11 @@ impl DptType {
 
 impl Display for DptType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}.{:03}", self.main(), self.sub())
+        if let Some(sub) = self.sub() {
+            write!(f, "{}.{sub:03}", self.main())
+        } else {
+            write!(f, "{}", self.main())
+        }
     }
 }
 
