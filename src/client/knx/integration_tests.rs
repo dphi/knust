@@ -1915,6 +1915,22 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .is_err()
     );
+    for max_apdu_length in [0, 5] {
+        assert!(
+            p2p.read_property_values(
+                crate::protocol::management::PropertyValueRead {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 1,
+                    start_index: 1,
+                },
+                max_apdu_length,
+                Duration::from_secs(2),
+            )
+            .await
+            .is_err()
+        );
+    }
     assert!(
         tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
             .await
@@ -3450,6 +3466,68 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     assert_eq!(
         client_key_response_ack.tpci,
         TpciFrame::Ack { sequence: 14 }.encode()
+    );
+
+    let oversized_read = tokio::spawn(async move {
+        let result = p2p
+            .read_property_values(
+                crate::protocol::management::PropertyValueRead {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 2,
+                    start_index: 10,
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("property request timeout")
+        .expect("property request");
+    assert_eq!(
+        request.tpci,
+        TpciFrame::DataConnected { sequence: 6 }.encode()
+    );
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 6 }.encode();
+    server
+        .send(request_ack)
+        .await
+        .expect("send request acknowledgement");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 10,
+            data: vec![0xAA, 0xBB],
+        }
+        .encode()
+        .expect("encode property response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 15 }.encode();
+    server
+        .send(response)
+        .await
+        .expect("send oversized property response");
+    let (mut p2p, result) = oversized_read.await.expect("property read task");
+    assert!(result.is_err());
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response acknowledgement timeout")
+        .expect("response acknowledgement");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 15 }.encode());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
+            .await
+            .is_err()
     );
 
     p2p.close().await.expect("p2p.close().await should succeed");

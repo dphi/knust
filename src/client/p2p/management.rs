@@ -18,6 +18,21 @@ const USER_MEMORY_HEADER_OCTETS: usize = 4;
 // Extended APCI and the property address, excluding the leading TPCI octet.
 const PROPERTY_VALUE_HEADER_OCTETS: usize = 5;
 
+fn property_elements_per_apdu(max_apdu_length: usize, element_size: usize) -> Result<u8> {
+    let count = max_apdu_length
+        .saturating_sub(PROPERTY_VALUE_HEADER_OCTETS)
+        .checked_div(element_size)
+        .unwrap_or(0)
+        .min(15);
+    if count == 0 {
+        return Err(ProtocolError::InvalidFrame {
+            details: "One property element does not fit within the APDU length limit".to_owned(),
+        }
+        .into());
+    }
+    Ok(count as u8)
+}
+
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -73,9 +88,9 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
-        if max_apdu_length == 0 || request.count == 0 {
+        if max_apdu_length <= PROPERTY_VALUE_HEADER_OCTETS || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
-                details: "Property read requires a positive APDU length and element count"
+                details: "Property read requires an APDU large enough for one data byte and a positive element count"
                     .to_owned(),
             }
             .into());
@@ -140,8 +155,7 @@ impl P2pConnection {
                 }
                 element_size = Some(response_size);
                 max_elements_per_chunk =
-                    (max_apdu_length.saturating_sub(PROPERTY_VALUE_HEADER_OCTETS) / response_size)
-                        .clamp(1, 15) as u8;
+                    property_elements_per_apdu(max_apdu_length, response_size)?;
             }
             data.extend(response.data);
             remaining -= chunk_count;
@@ -295,21 +309,13 @@ impl P2pConnection {
             .into());
         }
         let element_size = request.data.len() / element_count;
-        let max_elements_per_chunk =
-            (max_apdu_length.saturating_sub(PROPERTY_VALUE_HEADER_OCTETS) / element_size).min(15);
-        if max_elements_per_chunk == 0 {
-            return Err(ProtocolError::InvalidFrame {
-                details: "One property element does not fit within the APDU length limit"
-                    .to_owned(),
-            }
-            .into());
-        }
+        let max_elements_per_chunk = property_elements_per_apdu(max_apdu_length, element_size)?;
 
         let mut current_index = request.start_index;
         let mut remaining = request.count;
         let mut data_offset = 0;
         while remaining > 0 {
-            let chunk_count = remaining.min(max_elements_per_chunk as u8);
+            let chunk_count = remaining.min(max_elements_per_chunk);
             let chunk_size = usize::from(chunk_count) * element_size;
             let response = self
                 .write_property_value(
@@ -1055,5 +1061,26 @@ impl P2pConnection {
             details: "Interface object scan ended without a terminator".to_owned(),
         }
         .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::property_elements_per_apdu;
+
+    #[test]
+    fn property_chunk_size_requires_one_complete_element() {
+        assert!(property_elements_per_apdu(5, 1).is_err());
+        assert!(property_elements_per_apdu(6, 2).is_err());
+        assert!(property_elements_per_apdu(15, 0).is_err());
+        assert_eq!(property_elements_per_apdu(6, 1).expect("one byte fits"), 1);
+        assert_eq!(
+            property_elements_per_apdu(9, 2).expect("two elements fit"),
+            2
+        );
+        assert_eq!(
+            property_elements_per_apdu(100, 1).expect("protocol count limit"),
+            15
+        );
     }
 }
