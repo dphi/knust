@@ -880,6 +880,42 @@ async fn secure_connect_rejects_wrong_user_password() {
 
 #[cfg(feature = "secure")]
 #[tokio::test]
+async fn secure_connect_makes_a_guesser_wait() {
+    let password = crate::security::generate_password();
+    let (server_config, client_security) =
+        matching_security_configs(crate::security::generate_password(), password);
+    let wrong_security = SecurityConfig::new(
+        server_config
+            .device_auth_password
+            .clone()
+            .expect("device authentication password"),
+        crate::security::generate_password(),
+    );
+    let server = TunnelServer::bind_secure(
+        "127.0.0.1:0".parse().expect("socket address"),
+        Ia::new(1, 1, 240),
+        server_config,
+    )
+    .await
+    .expect("bind secure server");
+
+    for _ in 0..3 {
+        let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+        assert!(tunnel.connect_secure(&wrong_security).await.is_err());
+    }
+    let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+    assert!(tunnel.connect_secure(&client_security).await.is_err());
+
+    time::sleep(Duration::from_millis(1100)).await;
+    let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+    tunnel
+        .connect_secure(&client_security)
+        .await
+        .expect("connect after the wait");
+}
+
+#[cfg(feature = "secure")]
+#[tokio::test]
 async fn plaintext_connect_rejected_when_secure_required() {
     let (server_config, _) = matching_security_configs(
         crate::security::generate_password(),
