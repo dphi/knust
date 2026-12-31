@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Routing supports a configurable multicast group and port through
+  `ConnectionConfig::routing_multicast` and `KnxBuilder::routing_multicast`.
+
+### Changed
+
+- **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
+
 ## [0.6.1]
 
 ### Added

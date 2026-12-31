@@ -1,9 +1,9 @@
 //! KNX/IP connection settings.
 
-use super::{BackoffConfig, SecurityConfig};
+use super::{BackoffConfig, RoutingConnection, SecurityConfig};
 use crate::error::{ConfigurationError, Result};
 use crate::protocol::address::IndividualAddress;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 
 /// Configuration for KNX/IP connections
@@ -17,6 +17,9 @@ pub struct ConnectionConfig {
 
     /// Local IP address to bind to
     pub local_ip: Option<IpAddr>,
+
+    /// Multicast group and port for routing connections.
+    pub routing_multicast: SocketAddrV4,
 
     /// Source address for routing and for tunnels that return no assigned address.
     pub individual_address: IndividualAddress,
@@ -40,6 +43,10 @@ impl Default for ConnectionConfig {
             connection_type: ConnectionType::Tunneling,
             gateway: None,
             local_ip: None,
+            routing_multicast: SocketAddrV4::new(
+                RoutingConnection::MULTICAST_ADDR,
+                RoutingConnection::MULTICAST_PORT,
+            ),
             individual_address: IndividualAddress::new(1, 1, 240), // Default client address
             security: None,
             timeout: Duration::from_secs(5),
@@ -80,6 +87,16 @@ impl ConnectionConfig {
             ConnectionType::Routing if self.local_ip.is_some_and(|ip| ip.is_ipv6()) => {
                 return Err(ConfigurationError::ValidationError {
                     details: "Routing requires an IPv4 interface".to_owned(),
+                }
+                .into());
+            }
+            ConnectionType::Routing
+                if !self.routing_multicast.ip().is_multicast()
+                    || self.routing_multicast.port() == 0 =>
+            {
+                return Err(ConfigurationError::ValidationError {
+                    details: "Routing requires a multicast IPv4 address and a nonzero port"
+                        .to_owned(),
                 }
                 .into());
             }
