@@ -403,6 +403,10 @@ impl<T: DptValue> GroupAddress<T> {
         self.address
     }
 
+    pub(super) fn client(&self) -> &Knx {
+        &self.knx
+    }
+
     /// Return the datapoint type used to encode and decode values.
     #[must_use]
     pub fn dpt(&self) -> DptType {

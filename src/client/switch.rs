@@ -1,8 +1,11 @@
 //! Typed switch control using separate command and feedback addresses.
 
-use super::{ControlChanges, ControlUpdateSource, GroupAddress, GroupControl};
+use super::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
+use super::{ControlChanges, ControlUpdateSource, GroupAddress, GroupControl, ReadCallbackGuard};
 use crate::error::Result;
 use crate::protocol::dpt::DPTSwitch;
+use crate::protocol::{Telegram, TelegramType};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 /// A switch with optional inversion of its KNX value.
@@ -93,6 +96,93 @@ impl Switch {
             inverted: self.inverted,
         })
     }
+
+    /// Answer incoming reads on the command address with cached feedback.
+    ///
+    /// No response is sent until feedback is available. The returned guard
+    /// controls the registration; dropping it disables future responses.
+    /// A callback already in progress may still queue a response.
+    pub async fn enable_read_responses(&self) -> SwitchReadResponder {
+        let switch = Arc::new(self.clone());
+        let client = self.control.command().client();
+        let callback = SwitchReadCallback {
+            switch: Arc::downgrade(&switch),
+        };
+        let handle = client
+            .register_telegram_callback_filtered(
+                callback,
+                TelegramFilter::GroupAddresses(vec![self.control.command().address()]),
+                OutgoingTelegrams::Exclude,
+            )
+            .await;
+        SwitchReadResponder {
+            switch,
+            guard: ReadCallbackGuard {
+                handler: client.event_handler.clone(),
+                handle: Some(handle),
+            },
+        }
+    }
+}
+
+struct SwitchReadCallback {
+    switch: Weak<Switch>,
+}
+
+#[async_trait::async_trait]
+impl TelegramCallbackFn for SwitchReadCallback {
+    async fn call(&self, telegram: &Telegram) {
+        if telegram.telegram_type != TelegramType::GroupValueRead {
+            return;
+        }
+        let Some(switch) = self.switch.upgrade() else {
+            return;
+        };
+        match switch.state() {
+            Ok(Some(on)) => {
+                if let Err(error) = switch
+                    .control
+                    .command()
+                    .enqueue_response(on ^ switch.inverted)
+                    .await
+                {
+                    log::warn!("Could not queue switch read response: {error}");
+                }
+            }
+            Ok(None) => {}
+            Err(error) => log::warn!("Could not read switch feedback: {error}"),
+        }
+    }
+}
+
+/// Keeps a switch read responder registered while it is held.
+#[must_use = "dropping the guard disables the responder"]
+pub struct SwitchReadResponder {
+    switch: Arc<Switch>,
+    guard: ReadCallbackGuard,
+}
+
+impl SwitchReadResponder {
+    /// Unregister the responder and wait for removal from the callback list.
+    ///
+    /// A callback already in progress may still queue a response.
+    pub async fn close(mut self) -> bool {
+        let Some(handle) = self.guard.handle else {
+            return false;
+        };
+        let removed = self.guard.handler.unregister_callback(handle).await;
+        self.guard.handle = None;
+        removed
+    }
+}
+
+impl std::fmt::Debug for SwitchReadResponder {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SwitchReadResponder")
+            .field("switch", &self.switch)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A switch subscription that yields logical changes as it is polled.
@@ -125,7 +215,7 @@ mod tests {
     use super::*;
     use crate::ConnectionType;
     use crate::client::Knx;
-    use crate::protocol::Address;
+    use crate::protocol::{Address, IndividualAddress};
 
     #[tokio::test]
     async fn switch_inverts_commands_and_tracks_feedback_and_passive_changes() {
@@ -207,5 +297,73 @@ mod tests {
                 .expect("valid state")
         );
         assert_eq!(switch.state().expect("state"), Some(true));
+    }
+
+    #[tokio::test]
+    async fn switch_read_responder_uses_feedback_and_stops_when_closed() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let command = "1/2/1".parse().expect("command address");
+        let feedback = "1/2/2".parse().expect("feedback address");
+        let switch = Switch::new(
+            GroupControl::new(
+                knx.group_address::<DPTSwitch>(command).expect("command"),
+                knx.group_address::<DPTSwitch>(feedback).expect("feedback"),
+            ),
+            true,
+        );
+        let responder = switch.enable_read_responses().await;
+        let source = IndividualAddress::new(1, 1, 1);
+        let read = Telegram::received(source, command, TelegramType::GroupValueRead, Vec::new());
+        knx.test_notify_telegram_received(&read).await;
+        assert!(knx.telegram_queue.is_empty().await);
+
+        knx.group_registry.record_seen(feedback, &[1]);
+        knx.test_notify_telegram_received(&Telegram::received(
+            source,
+            feedback,
+            TelegramType::GroupValueRead,
+            Vec::new(),
+        ))
+        .await;
+        knx.test_notify_telegram_received(&Telegram::received(
+            source,
+            command,
+            TelegramType::GroupValueWrite,
+            vec![0],
+        ))
+        .await;
+        assert!(knx.telegram_queue.is_empty().await);
+        knx.test_notify_telegram_received(&read).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(2),
+            knx.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("response timeout")
+        .expect("response");
+        assert_eq!(job.telegram.destination, Address::Group(command));
+        assert_eq!(job.telegram.telegram_type, TelegramType::GroupValueResponse);
+        assert_eq!(job.telegram.encode_apdu(), [0x41]);
+        drop(job);
+
+        knx.test_notify_telegram_received(&Telegram::group_read(command))
+            .await;
+        assert!(knx.telegram_queue.is_empty().await);
+        knx.group_registry.record_seen(feedback, &[2]);
+        knx.test_notify_telegram_received(&read).await;
+        assert!(knx.telegram_queue.is_empty().await);
+        knx.group_registry.record_seen(feedback, &[1]);
+
+        assert!(responder.close().await);
+        knx.test_notify_telegram_received(&read).await;
+        assert!(knx.telegram_queue.is_empty().await);
+        let responder = switch.enable_read_responses().await;
+        drop(responder);
+        knx.test_notify_telegram_received(&read).await;
+        assert!(knx.telegram_queue.is_empty().await);
     }
 }
