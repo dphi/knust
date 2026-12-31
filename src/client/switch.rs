@@ -6,7 +6,7 @@ use super::{
 };
 use crate::error::{ProtocolError, Result};
 use crate::protocol::dpt::DPTSwitch;
-use crate::protocol::{Telegram, TelegramType};
+use crate::protocol::{RawGroupAddress, Telegram, TelegramType};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -150,6 +150,21 @@ impl Switch {
     /// # Errors
     /// Returns an error if `delay` cannot be represented by the runtime clock.
     pub async fn enable_auto_off(&self, delay: Duration) -> Result<SwitchAutoOff> {
+        self.enable_auto_off_with_passive(delay, []).await
+    }
+
+    /// Enable auto-off while also observing writes to passive addresses.
+    ///
+    /// The timer and write behavior match [`Self::enable_auto_off`]. Passive
+    /// addresses may use different clients. Repeated bindings are observed once.
+    ///
+    /// # Errors
+    /// Returns an error if `delay` cannot be represented by the runtime clock.
+    pub async fn enable_auto_off_with_passive(
+        &self,
+        delay: Duration,
+        passive: impl IntoIterator<Item = GroupAddress<DPTSwitch>>,
+    ) -> Result<SwitchAutoOff> {
         if tokio::time::Instant::now().checked_add(delay).is_none() {
             return Err(ProtocolError::InvalidFrame {
                 details: "Switch auto-off delay exceeds the runtime clock range".to_owned(),
@@ -158,17 +173,39 @@ impl Switch {
         }
         let activity = self.activity.subscribe();
         let switch = Arc::new(self.clone());
-        let command_client = self.control.command().client();
-        let state_client = self.control.state().client();
-        let same_client = Arc::ptr_eq(&command_client.event_handler, &state_client.event_handler);
+        let groups = Arc::new(
+            [self.control.command().clone(), self.control.state().clone()]
+                .into_iter()
+                .chain(passive)
+                .collect::<Vec<_>>(),
+        );
+        let mut clients: Vec<AutoOffClient> = Vec::new();
+        for (index, group) in groups.iter().enumerate() {
+            let client = group.client();
+            if let Some(entry) = clients
+                .iter_mut()
+                .find(|entry| Arc::ptr_eq(&entry.client.event_handler, &client.event_handler))
+            {
+                if !entry.addresses.contains(&group.address()) {
+                    entry.addresses.push(group.address());
+                    entry.indices.push(index);
+                }
+            } else {
+                clients.push(AutoOffClient {
+                    client: client.clone(),
+                    addresses: vec![group.address()],
+                    indices: vec![index],
+                });
+            }
+        }
         let mut guards = Vec::new();
-        guards.push(register_auto_off_callback(&switch, command_client, true, same_client).await);
-        if !same_client {
-            guards.push(register_auto_off_callback(&switch, state_client, false, true).await);
+        for entry in clients {
+            guards.push(register_auto_off_callback(&switch, &groups, entry).await);
         }
         let task = tokio::spawn(run_auto_off(activity, Arc::downgrade(&switch), delay));
         Ok(SwitchAutoOff {
             switch,
+            groups,
             guards,
             task,
         })
@@ -177,8 +214,14 @@ impl Switch {
 
 struct SwitchAutoOffCallback {
     switch: Weak<Switch>,
-    command: bool,
-    state: bool,
+    groups: Weak<Vec<GroupAddress<DPTSwitch>>>,
+    indices: Vec<usize>,
+}
+
+struct AutoOffClient {
+    client: Knx,
+    addresses: Vec<RawGroupAddress>,
+    indices: Vec<usize>,
 }
 
 #[async_trait::async_trait]
@@ -190,18 +233,14 @@ impl TelegramCallbackFn for SwitchAutoOffCallback {
         let Some(switch) = self.switch.upgrade() else {
             return;
         };
-        let value = if self.command {
-            switch.control.command().decode(telegram)
-        } else {
-            None
-        }
-        .or_else(|| {
-            if self.state {
-                switch.control.state().decode(telegram)
-            } else {
-                None
-            }
-        });
+        let Some(groups) = self.groups.upgrade() else {
+            return;
+        };
+        let value = self
+            .indices
+            .iter()
+            .filter_map(|index| groups.get(*index))
+            .find_map(|group| group.decode(telegram));
         match value {
             Some(Ok(value)) => {
                 switch
@@ -216,30 +255,23 @@ impl TelegramCallbackFn for SwitchAutoOffCallback {
 
 async fn register_auto_off_callback(
     switch: &Arc<Switch>,
-    client: &Knx,
-    command: bool,
-    state: bool,
+    groups: &Arc<Vec<GroupAddress<DPTSwitch>>>,
+    entry: AutoOffClient,
 ) -> ReadCallbackGuard {
-    let mut addresses = Vec::new();
-    if command {
-        addresses.push(switch.control.command().address());
-    }
-    if state && !addresses.contains(&switch.control.state().address()) {
-        addresses.push(switch.control.state().address());
-    }
-    let handle = client
+    let handle = entry
+        .client
         .register_telegram_callback_filtered(
             SwitchAutoOffCallback {
                 switch: Arc::downgrade(switch),
-                command,
-                state,
+                groups: Arc::downgrade(groups),
+                indices: entry.indices,
             },
-            TelegramFilter::GroupAddresses(addresses),
+            TelegramFilter::GroupAddresses(entry.addresses),
             OutgoingTelegrams::Exclude,
         )
         .await;
     ReadCallbackGuard {
-        handler: client.event_handler.clone(),
+        handler: entry.client.event_handler.clone(),
         handle: Some(handle),
     }
 }
@@ -292,6 +324,7 @@ async fn run_auto_off(
 #[must_use = "dropping the guard cancels the timer"]
 pub struct SwitchAutoOff {
     switch: Arc<Switch>,
+    groups: Arc<Vec<GroupAddress<DPTSwitch>>>,
     guards: Vec<ReadCallbackGuard>,
     task: JoinHandle<()>,
 }
@@ -322,6 +355,7 @@ impl std::fmt::Debug for SwitchAutoOff {
         formatter
             .debug_struct("SwitchAutoOff")
             .field("switch", &self.switch)
+            .field("groups", &self.groups)
             .finish_non_exhaustive()
     }
 }
@@ -724,6 +758,85 @@ mod tests {
         tokio::time::advance(Duration::from_secs(6)).await;
         assert!(command_client.telegram_queue.is_empty().await);
         state_client.test_notify_telegram_received(&incoming).await;
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(command_client.telegram_queue.is_empty().await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn switch_auto_off_observes_passive_addresses_across_clients() {
+        use crate::protocol::dpt::DPTScaling;
+
+        let command_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("command client");
+        let passive_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("passive client");
+        let address = "1/2/1".parse().expect("address");
+        let command = command_client
+            .group_address::<DPTSwitch>(address)
+            .expect("command");
+        let passive = passive_client
+            .group_address::<DPTSwitch>(address)
+            .expect("passive");
+        let switch = Switch::new(GroupControl::new(command.clone(), command.clone()), false);
+        let guard = switch
+            .enable_auto_off_with_passive(
+                Duration::from_secs(5),
+                [command, passive.clone(), passive],
+            )
+            .await
+            .expect("enable");
+        assert_eq!(command_client.total_callback_count().await, 1);
+        assert_eq!(passive_client.total_callback_count().await, 1);
+        let source = IndividualAddress::new(1, 1, 1);
+        let response =
+            Telegram::received(source, address, TelegramType::GroupValueResponse, vec![1]);
+        passive_client
+            .test_notify_telegram_received(&response)
+            .await;
+        let invalid = Telegram::received(source, address, TelegramType::GroupValueWrite, vec![2]);
+        passive_client.test_notify_telegram_received(&invalid).await;
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(command_client.telegram_queue.is_empty().await);
+
+        let incoming = Telegram::received(source, address, TelegramType::GroupValueWrite, vec![1]);
+        passive_client
+            .test_notify_telegram_received(&incoming)
+            .await;
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(5)).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(1),
+            command_client.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("automatic off timeout")
+        .expect("automatic off");
+        assert_eq!(job.telegram.destination, Address::Group(address));
+        assert_eq!(job.telegram.encode_apdu(), [0x80]);
+        drop(job);
+        passive_client
+            .unregister_group_address(address)
+            .expect("unbind passive");
+        passive_client
+            .group_address::<DPTScaling>(address)
+            .expect("rebind passive");
+        passive_client
+            .test_notify_telegram_received(&incoming)
+            .await;
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(command_client.telegram_queue.is_empty().await);
+        guard.close().await;
+        assert_eq!(command_client.total_callback_count().await, 0);
+        assert_eq!(passive_client.total_callback_count().await, 0);
+        passive_client
+            .test_notify_telegram_received(&incoming)
+            .await;
         tokio::time::advance(Duration::from_secs(6)).await;
         assert!(command_client.telegram_queue.is_empty().await);
     }
