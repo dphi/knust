@@ -31,4 +31,4 @@ pub use p2p::{
     WriteVerification,
 };
 #[cfg(feature = "dpt")]
-pub use switch::{Switch, SwitchChanges, SwitchReadResponder};
+pub use switch::{Switch, SwitchAutoOff, SwitchChanges, SwitchReadResponder};

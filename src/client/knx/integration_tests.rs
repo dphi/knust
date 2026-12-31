@@ -109,6 +109,49 @@ fn parse_cemi_to_telegram_classifies_group_value_write() {
     assert_ne!(telegram.telegram_type, TelegramType::GroupValueResponse);
 }
 
+#[cfg(all(feature = "server", feature = "dpt"))]
+#[tokio::test]
+async fn switch_auto_off_follows_an_incoming_tunnel_write() {
+    use crate::client::{GroupControl, Switch};
+    use crate::protocol::dpt::DPTSwitch;
+    use crate::transport::TunnelServer;
+
+    let client_address = IndividualAddress::new(1, 1, 8);
+    let server = TunnelServer::bind("127.0.0.1:0".parse().expect("address"), client_address)
+        .await
+        .expect("bind server");
+    let knx = Knx::builder()
+        .connection_type(ConnectionType::Tunneling)
+        .gateway(server.local_addr())
+        .individual_address(client_address)
+        .build()
+        .await
+        .expect("build client");
+    knx.connect().await.expect("connect");
+    knx.start().await.expect("start");
+    let address = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+    let group = knx.group_address::<DPTSwitch>(address).expect("group");
+    let switch = Switch::new(GroupControl::new(group.clone(), group), false);
+    let timer = switch
+        .enable_auto_off(Duration::from_millis(20))
+        .await
+        .expect("enable timer");
+    let mut traffic = server.subscribe();
+    let mut incoming = Telegram::group_write(address, vec![1]);
+    incoming.source = IndividualAddress::new(1, 1, 9);
+    server.send(incoming).await.expect("send on");
+    let off = tokio::time::timeout(Duration::from_secs(2), traffic.recv())
+        .await
+        .expect("off timeout")
+        .expect("off telegram");
+    assert_eq!(off.destination, Address::Group(address));
+    assert_eq!(off.telegram_type, TelegramType::GroupValueWrite);
+    assert_eq!(off.payload, [0]);
+    timer.close().await;
+    knx.shutdown().await.expect("shutdown");
+    server.shutdown();
+}
+
 #[cfg(feature = "server")]
 #[tokio::test]
 async fn tunnel_server_loopback_round_trips_group_telegrams() {

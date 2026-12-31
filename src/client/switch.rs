@@ -1,12 +1,16 @@
 //! Typed switch control using separate command and feedback addresses.
 
 use super::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFilter};
-use super::{ControlChanges, ControlUpdateSource, GroupAddress, GroupControl, ReadCallbackGuard};
-use crate::error::Result;
+use super::{
+    ControlChanges, ControlUpdateSource, GroupAddress, GroupControl, Knx, ReadCallbackGuard,
+};
+use crate::error::{ProtocolError, Result};
 use crate::protocol::dpt::DPTSwitch;
 use crate::protocol::{Telegram, TelegramType};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 
 /// A switch with optional inversion of its KNX value.
 ///
@@ -27,13 +31,18 @@ use std::time::Duration;
 pub struct Switch {
     control: GroupControl<DPTSwitch>,
     inverted: bool,
+    activity: watch::Sender<Option<bool>>,
 }
 
 impl Switch {
     /// Create a switch from typed command and feedback addresses.
     #[must_use]
     pub fn new(control: GroupControl<DPTSwitch>, inverted: bool) -> Self {
-        Self { control, inverted }
+        Self {
+            control,
+            inverted,
+            activity: watch::channel(None).0,
+        }
     }
 
     /// Send a command and wait for transmission.
@@ -41,7 +50,9 @@ impl Switch {
     /// # Errors
     /// Returns the errors from [`GroupControl::write`].
     pub async fn set(&self, on: bool) -> Result<()> {
-        self.control.write(on ^ self.inverted).await
+        self.control.write(on ^ self.inverted).await?;
+        self.activity.send_replace(Some(on));
+        Ok(())
     }
 
     /// Queue a command without waiting for transmission.
@@ -49,7 +60,9 @@ impl Switch {
     /// # Errors
     /// Returns the errors from [`GroupControl::enqueue_write`].
     pub async fn enqueue(&self, on: bool) -> Result<()> {
-        self.control.enqueue_write(on ^ self.inverted).await
+        self.control.enqueue_write(on ^ self.inverted).await?;
+        self.activity.send_replace(Some(on));
+        Ok(())
     }
 
     /// Read the feedback address and return its logical state.
@@ -122,6 +135,194 @@ impl Switch {
                 handle: Some(handle),
             },
         }
+    }
+
+    /// Turn the switch off after an on-write has remained active for `delay`.
+    ///
+    /// Incoming writes to the command or feedback address and writes through
+    /// this switch are observed. A new on-write restarts the delay; an
+    /// off-write cancels it. Passive addresses are not observed. Dropping the
+    /// guard cancels the timer; an off-write already queued may still be sent.
+    /// Writes sent through other local handles are only observed if received
+    /// back from the bus. Failed automatic writes are logged.
+    /// An [`Self::enqueue`] starts the timer when queued, before transmission.
+    ///
+    /// # Errors
+    /// Returns an error if `delay` cannot be represented by the runtime clock.
+    pub async fn enable_auto_off(&self, delay: Duration) -> Result<SwitchAutoOff> {
+        if tokio::time::Instant::now().checked_add(delay).is_none() {
+            return Err(ProtocolError::InvalidFrame {
+                details: "Switch auto-off delay exceeds the runtime clock range".to_owned(),
+            }
+            .into());
+        }
+        let activity = self.activity.subscribe();
+        let switch = Arc::new(self.clone());
+        let command_client = self.control.command().client();
+        let state_client = self.control.state().client();
+        let same_client = Arc::ptr_eq(&command_client.event_handler, &state_client.event_handler);
+        let mut guards = Vec::new();
+        guards.push(register_auto_off_callback(&switch, command_client, true, same_client).await);
+        if !same_client {
+            guards.push(register_auto_off_callback(&switch, state_client, false, true).await);
+        }
+        let task = tokio::spawn(run_auto_off(activity, Arc::downgrade(&switch), delay));
+        Ok(SwitchAutoOff {
+            switch,
+            guards,
+            task,
+        })
+    }
+}
+
+struct SwitchAutoOffCallback {
+    switch: Weak<Switch>,
+    command: bool,
+    state: bool,
+}
+
+#[async_trait::async_trait]
+impl TelegramCallbackFn for SwitchAutoOffCallback {
+    async fn call(&self, telegram: &Telegram) {
+        if telegram.telegram_type != TelegramType::GroupValueWrite {
+            return;
+        }
+        let Some(switch) = self.switch.upgrade() else {
+            return;
+        };
+        let value = if self.command {
+            switch.control.command().decode(telegram)
+        } else {
+            None
+        }
+        .or_else(|| {
+            if self.state {
+                switch.control.state().decode(telegram)
+            } else {
+                None
+            }
+        });
+        match value {
+            Some(Ok(value)) => {
+                switch
+                    .activity
+                    .send_replace(Some(value.value() ^ switch.inverted));
+            }
+            Some(Err(error)) => log::warn!("Could not decode switch auto-off update: {error}"),
+            None => {}
+        }
+    }
+}
+
+async fn register_auto_off_callback(
+    switch: &Arc<Switch>,
+    client: &Knx,
+    command: bool,
+    state: bool,
+) -> ReadCallbackGuard {
+    let mut addresses = Vec::new();
+    if command {
+        addresses.push(switch.control.command().address());
+    }
+    if state && !addresses.contains(&switch.control.state().address()) {
+        addresses.push(switch.control.state().address());
+    }
+    let handle = client
+        .register_telegram_callback_filtered(
+            SwitchAutoOffCallback {
+                switch: Arc::downgrade(switch),
+                command,
+                state,
+            },
+            TelegramFilter::GroupAddresses(addresses),
+            OutgoingTelegrams::Exclude,
+        )
+        .await;
+    ReadCallbackGuard {
+        handler: client.event_handler.clone(),
+        handle: Some(handle),
+    }
+}
+
+async fn run_auto_off(
+    mut activity: watch::Receiver<Option<bool>>,
+    switch: Weak<Switch>,
+    delay: Duration,
+) {
+    loop {
+        if activity.changed().await.is_err() {
+            return;
+        }
+        if *activity.borrow_and_update() != Some(true) {
+            continue;
+        }
+        loop {
+            let Some(deadline) = tokio::time::Instant::now().checked_add(delay) else {
+                log::warn!("Switch auto-off delay exceeds the runtime clock range");
+                break;
+            };
+            tokio::select! {
+                biased;
+                changed = activity.changed() => {
+                    if changed.is_err() { return; }
+                    if *activity.borrow_and_update() != Some(true) { break; }
+                }
+                () = tokio::time::sleep_until(deadline) => {
+                    let Some(switch) = switch.upgrade() else { return; };
+                    tokio::select! {
+                        biased;
+                        changed = activity.changed() => {
+                            if changed.is_err() { return; }
+                            if *activity.borrow_and_update() == Some(true) { continue; }
+                        }
+                        result = switch.enqueue(false) => {
+                            if let Err(error) = result {
+                                log::warn!("Could not queue switch auto-off: {error}");
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Keeps an automatic switch timer active while it is held.
+#[must_use = "dropping the guard cancels the timer"]
+pub struct SwitchAutoOff {
+    switch: Arc<Switch>,
+    guards: Vec<ReadCallbackGuard>,
+    task: JoinHandle<()>,
+}
+
+impl SwitchAutoOff {
+    /// Cancel the timer and wait for callback removal.
+    ///
+    /// An off-write already queued may still be sent.
+    pub async fn close(mut self) {
+        self.task.abort();
+        for guard in &mut self.guards {
+            if let Some(handle) = guard.handle {
+                guard.handler.unregister_callback(handle).await;
+                guard.handle = None;
+            }
+        }
+    }
+}
+
+impl Drop for SwitchAutoOff {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl std::fmt::Debug for SwitchAutoOff {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SwitchAutoOff")
+            .field("switch", &self.switch)
+            .finish_non_exhaustive()
     }
 }
 
@@ -365,5 +566,212 @@ mod tests {
         drop(responder);
         knx.test_notify_telegram_received(&read).await;
         assert!(knx.telegram_queue.is_empty().await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn switch_auto_off_restarts_cancels_and_stops() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/1".parse().expect("address");
+        let group = knx.group_address::<DPTSwitch>(address).expect("group");
+        let switch = Switch::new(GroupControl::new(group.clone(), group), false);
+        let guard = switch
+            .enable_auto_off(Duration::from_secs(10))
+            .await
+            .expect("enable");
+        switch.enqueue(true).await.expect("queue on");
+        let (job, _) = knx.telegram_queue.dequeue_outgoing_job().await.expect("on");
+        assert_eq!(job.telegram.encode_apdu(), [0x81]);
+        drop(job);
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(9)).await;
+        switch.enqueue(true).await.expect("queue another on");
+        let (job, _) = knx.telegram_queue.dequeue_outgoing_job().await.expect("on");
+        drop(job);
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(9)).await;
+        tokio::task::yield_now().await;
+        assert!(knx.telegram_queue.is_empty().await);
+        tokio::time::advance(Duration::from_secs(1)).await;
+        tokio::task::yield_now().await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(1),
+            knx.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("automatic off timeout")
+        .expect("automatic off");
+        assert_eq!(job.telegram.encode_apdu(), [0x80]);
+        drop(job);
+
+        switch.enqueue(true).await.expect("queue on");
+        let (job, _) = knx.telegram_queue.dequeue_outgoing_job().await.expect("on");
+        drop(job);
+        tokio::task::yield_now().await;
+        switch.enqueue(false).await.expect("queue off");
+        let (job, _) = knx
+            .telegram_queue
+            .dequeue_outgoing_job()
+            .await
+            .expect("off");
+        drop(job);
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        tokio::task::yield_now().await;
+        assert!(knx.telegram_queue.is_empty().await);
+
+        let incoming = Telegram::received(
+            IndividualAddress::new(1, 1, 1),
+            address,
+            TelegramType::GroupValueWrite,
+            vec![1],
+        );
+        let response = Telegram::received(
+            IndividualAddress::new(1, 1, 1),
+            address,
+            TelegramType::GroupValueResponse,
+            vec![1],
+        );
+        knx.test_notify_telegram_received(&response).await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        assert!(knx.telegram_queue.is_empty().await);
+        knx.test_notify_telegram_received(&incoming).await;
+        tokio::task::yield_now().await;
+        let off = Telegram::received(
+            IndividualAddress::new(1, 1, 1),
+            address,
+            TelegramType::GroupValueWrite,
+            vec![0],
+        );
+        knx.test_notify_telegram_received(&off).await;
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        assert!(knx.telegram_queue.is_empty().await);
+        knx.test_notify_telegram_received(&incoming).await;
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(10)).await;
+        tokio::task::yield_now().await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(1),
+            knx.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("automatic off timeout")
+        .expect("automatic off");
+        assert_eq!(job.telegram.encode_apdu(), [0x80]);
+        drop(job);
+        guard.close().await;
+        knx.test_notify_telegram_received(&incoming).await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        assert!(knx.telegram_queue.is_empty().await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn switch_auto_off_observes_feedback_on_another_client() {
+        let command_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("command client");
+        let state_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("state client");
+        let command = "1/2/1".parse().expect("command address");
+        let state = "1/2/2".parse().expect("state address");
+        let switch = Switch::new(
+            GroupControl::new(
+                command_client
+                    .group_address::<DPTSwitch>(command)
+                    .expect("command"),
+                state_client
+                    .group_address::<DPTSwitch>(state)
+                    .expect("state"),
+            ),
+            true,
+        );
+        let guard = switch
+            .enable_auto_off(Duration::from_secs(5))
+            .await
+            .expect("enable");
+        let incoming = Telegram::received(
+            IndividualAddress::new(1, 1, 1),
+            state,
+            TelegramType::GroupValueWrite,
+            vec![0],
+        );
+        state_client.test_notify_telegram_received(&incoming).await;
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(5)).await;
+        tokio::task::yield_now().await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(1),
+            command_client.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("automatic off timeout")
+        .expect("off");
+        assert_eq!(job.telegram.destination, Address::Group(command));
+        assert_eq!(job.telegram.encode_apdu(), [0x81]);
+        drop(job);
+        state_client.test_notify_telegram_received(&incoming).await;
+        tokio::task::yield_now().await;
+        drop(guard);
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(command_client.telegram_queue.is_empty().await);
+        state_client.test_notify_telegram_received(&incoming).await;
+        tokio::time::advance(Duration::from_secs(6)).await;
+        assert!(command_client.telegram_queue.is_empty().await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn switch_auto_off_restarts_while_an_off_write_waits_for_the_queue() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/1".parse().expect("address");
+        let group = knx.group_address::<DPTSwitch>(address).expect("group");
+        let switch = Switch::new(GroupControl::new(group.clone(), group), false);
+        let _guard = switch
+            .enable_auto_off(Duration::from_secs(5))
+            .await
+            .expect("enable");
+        switch.enqueue(true).await.expect("queue on");
+        let (job, _) = knx.telegram_queue.dequeue_outgoing_job().await.expect("on");
+        drop(job);
+        tokio::task::yield_now().await;
+        knx.telegram_queue
+            .while_locked(async {
+                tokio::time::advance(Duration::from_secs(5)).await;
+                tokio::task::yield_now().await;
+                let incoming = Telegram::received(
+                    IndividualAddress::new(1, 1, 1),
+                    address,
+                    TelegramType::GroupValueWrite,
+                    vec![1],
+                );
+                knx.test_notify_telegram_received(&incoming).await;
+                tokio::task::yield_now().await;
+            })
+            .await;
+        assert!(knx.telegram_queue.is_empty().await);
+        tokio::time::advance(Duration::from_secs(4)).await;
+        tokio::task::yield_now().await;
+        assert!(knx.telegram_queue.is_empty().await);
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(1),
+            knx.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("automatic off timeout")
+        .expect("automatic off");
+        assert_eq!(job.telegram.encode_apdu(), [0x80]);
     }
 }
