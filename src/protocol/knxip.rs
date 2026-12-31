@@ -46,6 +46,14 @@ pub enum ServiceType {
     TunnellingRequest = 0x0420,
     /// Service code `0x0421`.
     TunnellingAck = 0x0421,
+    /// Service code `0x0422`.
+    TunnellingFeatureGet = 0x0422,
+    /// Service code `0x0423`.
+    TunnellingFeatureResponse = 0x0423,
+    /// Service code `0x0424`.
+    TunnellingFeatureSet = 0x0424,
+    /// Service code `0x0425`.
+    TunnellingFeatureInfo = 0x0425,
     /// Service code `0x0530`.
     RoutingIndication = 0x0530,
     /// Service code `0x0531`.
@@ -87,6 +95,10 @@ impl ServiceType {
             0x0311 => Some(Self::DeviceConfigurationAck),
             0x0420 => Some(Self::TunnellingRequest),
             0x0421 => Some(Self::TunnellingAck),
+            0x0422 => Some(Self::TunnellingFeatureGet),
+            0x0423 => Some(Self::TunnellingFeatureResponse),
+            0x0424 => Some(Self::TunnellingFeatureSet),
+            0x0425 => Some(Self::TunnellingFeatureInfo),
             0x0530 => Some(Self::RoutingIndication),
             0x0531 => Some(Self::RoutingLostMessage),
             0x0532 => Some(Self::RoutingBusy),
@@ -1581,6 +1593,101 @@ impl TunnellingAck {
     }
 }
 
+/// Tunnelling feature frame (KNXnet/IP tunnelling v2): the body of
+/// `TUNNELLING_FEATURE_GET`, `_RESPONSE`, `_SET` and `_INFO`.
+///
+/// These frames share the tunnelling connection header, and with it the
+/// sequence counter of `TUNNELLING_REQUEST` frames on the same channel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TunnellingFeature {
+    /// Communication channel assigned during connection setup.
+    pub communication_channel_id: u8,
+    /// Sequence number shared with tunnelling requests on the channel.
+    pub sequence_counter: u8,
+    /// Interface feature identifier, for example [`Self::MAX_APDU_LENGTH`].
+    pub feature_id: u8,
+    /// Return code in responses; reserved (zero) in other feature frames.
+    pub return_code: u8,
+    /// Feature value; empty in a `TUNNELLING_FEATURE_GET`.
+    pub data: Vec<u8>,
+}
+
+impl TunnellingFeature {
+    /// Length in bytes of the connection header.
+    pub const HEADER_LENGTH: usize = 4;
+    /// Supported EMI types (2-byte bit set).
+    pub const SUPPORTED_EMI_TYPE: u8 = 0x01;
+    /// Device descriptor type 0 of the host device (2 bytes).
+    pub const DEVICE_DESCRIPTOR_TYPE_0: u8 = 0x02;
+    /// Bus connection status (1 byte).
+    pub const BUS_CONNECTION_STATUS: u8 = 0x03;
+    /// KNX manufacturer code of the host device (2 bytes).
+    pub const MANUFACTURER_CODE: u8 = 0x04;
+    /// Active EMI type (1 byte).
+    pub const ACTIVE_EMI_TYPE: u8 = 0x05;
+    /// Individual address of the tunnel (2 bytes).
+    pub const INTERFACE_INDIVIDUAL_ADDRESS: u8 = 0x06;
+    /// Maximum APDU length (2 bytes).
+    pub const MAX_APDU_LENGTH: u8 = 0x07;
+    /// Enables the `TUNNELLING_FEATURE_INFO` service (1 byte).
+    pub const INTERFACE_FEATURE_INFO_ENABLE: u8 = 0x08;
+    /// Return code: success.
+    pub const RETURN_SUCCESS: u8 = 0x00;
+    /// Return code: the feature or command is not supported.
+    pub const RETURN_COMMAND_INVALID: u8 = 0xF2;
+    /// Return code: the feature cannot be written.
+    pub const RETURN_ACCESS_READ_ONLY: u8 = 0xFB;
+
+    /// # Errors
+    ///
+    /// Returns [`ProtocolError::ParseError`] if `data` is shorter than the
+    /// connection header plus feature identifier, or the declared structure
+    /// length is wrong.
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        if data.len() < Self::HEADER_LENGTH + 2 {
+            return Err(ProtocolError::ParseError {
+                offset: 0,
+                reason: format!("Tunnelling feature frame too short: {} bytes", data.len()),
+            }
+            .into());
+        }
+        if usize::from(data[0]) != Self::HEADER_LENGTH {
+            return Err(ProtocolError::ParseError {
+                offset: 0,
+                reason: format!("Invalid tunnelling feature header length: {}", data[0]),
+            }
+            .into());
+        }
+        Ok(Self {
+            communication_channel_id: data[1],
+            sequence_counter: data[2],
+            feature_id: data[Self::HEADER_LENGTH],
+            return_code: data[Self::HEADER_LENGTH + 1],
+            data: data[Self::HEADER_LENGTH + 2..].to_vec(),
+        })
+    }
+
+    /// Serialize this structure into its KNX/IP wire representation, padding
+    /// the feature value to an even length.
+    #[must_use]
+    pub fn serialize(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(Self::HEADER_LENGTH + 3 + self.data.len());
+        out.extend_from_slice(&[
+            Self::HEADER_LENGTH as u8,
+            self.communication_channel_id,
+            self.sequence_counter,
+            0x00,
+            self.feature_id,
+            self.return_code,
+        ]);
+        out.extend_from_slice(&self.data);
+        if self.data.len() % 2 == 1 {
+            out.push(0x00);
+        }
+        out
+    }
+}
+
 impl TryFrom<&[u8]> for KnxIpHeader {
     type Error = KnxError;
 
@@ -1769,9 +1876,43 @@ mod tests {
     }
 
     #[test]
+    fn tunnelling_features_match_wire_vectors() {
+        for (body, feature) in [
+            (
+                vec![4, 1, 23, 0, 3, 0],
+                TunnellingFeature {
+                    communication_channel_id: 1,
+                    sequence_counter: 23,
+                    feature_id: TunnellingFeature::BUS_CONNECTION_STATUS,
+                    return_code: 0,
+                    data: Vec::new(),
+                },
+            ),
+            (
+                vec![4, 1, 23, 0, 8, 0, 1, 0],
+                TunnellingFeature {
+                    communication_channel_id: 1,
+                    sequence_counter: 23,
+                    feature_id: TunnellingFeature::INTERFACE_FEATURE_INFO_ENABLE,
+                    return_code: 0,
+                    data: vec![1, 0],
+                },
+            ),
+        ] {
+            assert_eq!(
+                TunnellingFeature::parse(&body).expect("feature body should parse"),
+                feature
+            );
+            assert_eq!(feature.serialize(), body);
+        }
+        assert!(TunnellingFeature::parse(&[4, 1, 23]).is_err());
+        assert!(TunnellingFeature::parse(&[3, 1, 23, 0, 3, 0]).is_err());
+    }
+
+    #[test]
     fn service_type_conversions_preserve_known_wire_codes() {
         for raw in u16::MIN..=u16::MAX {
-            let known = matches!(raw, 0x0201..=0x020c | 0x0310..=0x0311 | 0x0420..=0x0421 | 0x0530..=0x0532 | 0x0950..=0x0955);
+            let known = matches!(raw, 0x0201..=0x020c | 0x0310..=0x0311 | 0x0420..=0x0425 | 0x0530..=0x0532 | 0x0950..=0x0955);
             let service = ServiceType::from_u16(raw);
             assert_eq!(service.is_some(), known, "service code {raw:#06x}");
             assert_eq!(ServiceType::try_from(raw).ok(), service);
