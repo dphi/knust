@@ -145,12 +145,49 @@ impl<T: DptValue> GroupAddress<T> {
             .await
     }
 
+    /// Send a typed `GroupValueResponse` and wait for transmission.
+    ///
+    /// This is useful when answering a group read. The caller decides when
+    /// a response is appropriate and supplies the current value.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same validation, binding, and transport errors as
+    /// [`Self::write`].
+    pub async fn respond(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.require_running()?;
+        self.knx.send_tracked_job(self.response_job(value)?).await
+    }
+
+    /// Queue a typed `GroupValueResponse` without waiting for transmission.
+    ///
+    /// The DPT binding remains reserved until the response is sent or dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a DPT validation error or a queue error.
+    pub async fn enqueue_response(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.knx
+            .telegram_queue
+            .enqueue_job(self.response_job(value)?)
+            .await
+    }
+
     fn write_job(&self, value: impl WriteValue<T>) -> Result<OutgoingTelegram> {
         let permit = self
             .knx
             .group_registry
             .reserve_write(self.address, self.dpt)?;
         let telegram = Telegram::group_write_value(self.address, value)?;
+        Ok(OutgoingTelegram::typed(telegram, permit))
+    }
+
+    fn response_job(&self, value: impl WriteValue<T>) -> Result<OutgoingTelegram> {
+        let permit = self
+            .knx
+            .group_registry
+            .reserve_write(self.address, self.dpt)?;
+        let telegram = Telegram::group_response_value(self.address, value)?;
         Ok(OutgoingTelegram::typed(telegram, permit))
     }
 
@@ -461,6 +498,61 @@ mod tests {
     use super::*;
     use crate::protocol::dpt::{DPTScaling, DPTSwitch};
     use crate::transport::ConnectionType;
+
+    #[tokio::test]
+    async fn typed_responses_preserve_encoding_and_binding_until_sent() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/3".parse().expect("group address");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("bind switch");
+        assert!(matches!(
+            switch.respond(true).await,
+            Err(crate::error::KnxError::Transport(
+                TransportError::ClientNotRunning
+            ))
+        ));
+        assert!(switch.enqueue_response("invalid").await.is_err());
+        assert!(knx.telegram_queue.is_empty().await);
+
+        switch.enqueue_response(true).await.expect("queue response");
+        assert!(knx.unregister_group_address(address).is_err());
+        let (job, _) = knx
+            .telegram_queue
+            .dequeue_outgoing_job()
+            .await
+            .expect("queued response");
+        assert_eq!(job.telegram.destination, Address::Group(address));
+        assert_eq!(job.telegram.telegram_type, TelegramType::GroupValueResponse);
+        assert_eq!(job.telegram.encode_apdu(), [0x41]);
+        assert!(knx.unregister_group_address(address).is_err());
+        drop(job);
+        assert_eq!(
+            knx.unregister_group_address(address)
+                .expect("remove switch"),
+            Some(DptType::Switch)
+        );
+
+        let scaling = knx
+            .group_address::<DPTScaling>(address)
+            .expect("bind scaling");
+        assert!(switch.enqueue_response(false).await.is_err());
+        scaling
+            .enqueue_response(50_u8)
+            .await
+            .expect("queue scaling response");
+        let response = knx
+            .telegram_queue
+            .dequeue_outgoing()
+            .await
+            .expect("queued response");
+        assert_eq!(response.encode_apdu(), [0x40, 50]);
+        knx.stop().await;
+    }
 
     #[tokio::test]
     async fn a_queued_typed_write_blocks_rebinding_until_discarded() {
