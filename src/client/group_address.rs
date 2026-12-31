@@ -80,6 +80,26 @@ impl<T: DptValue> GroupSubscription<T> {
         let value = self.updates.borrow_and_update().clone();
         value.as_deref().map(T::decode)
     }
+
+    /// Wait until the cached value satisfies `predicate`.
+    ///
+    /// Checks the current value first, then observes updates. Updates may be
+    /// coalesced, so this is suited to state rather than counting events.
+    /// Returns `None` if the binding closes, or a decoding error for an
+    /// invalid value.
+    pub async fn wait_for(&mut self, mut predicate: impl FnMut(&T) -> bool) -> Option<Result<T>> {
+        loop {
+            let value = self.updates.borrow_and_update().clone();
+            if let Some(value) = value.as_deref() {
+                match T::decode(value) {
+                    Ok(value) if predicate(&value) => return Some(Ok(value)),
+                    Ok(_) => {}
+                    Err(error) => return Some(Err(error)),
+                }
+            }
+            self.updates.changed().await.ok()?;
+        }
+    }
 }
 
 impl<T: DptValue> GroupAddress<T> {
@@ -631,6 +651,51 @@ mod tests {
         knx.group_address::<DPTScaling>(address)
             .expect("knx.group_address::<DPTScaling>(address) should succeed");
         assert!(switch.enqueue_write(false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn subscription_wait_for_checks_state_and_handles_errors_and_closure() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/3".parse().expect("group address");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("bind switch");
+        let mut subscription = switch.subscribe().expect("subscribe");
+        knx.group_registry.record_seen(address, &[1]);
+        assert!(
+            subscription
+                .wait_for(DPTSwitch::value)
+                .await
+                .expect("value")
+                .expect("valid")
+                .value()
+        );
+
+        let waiting = tokio::spawn(async move {
+            let result = subscription.wait_for(|value| !value.value()).await;
+            (subscription, result)
+        });
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+        knx.group_registry.record_seen(address, &[0]);
+        let (mut subscription, result) = waiting.await.expect("wait task");
+        assert!(!result.expect("value").expect("valid").value());
+
+        knx.group_registry.record_seen(address, &[2]);
+        assert!(
+            subscription
+                .wait_for(|_| true)
+                .await
+                .expect("value")
+                .is_err()
+        );
+        knx.group_registry.record_seen(address, &[0]);
+        knx.unregister_group_address(address).expect("unbind");
+        assert!(subscription.wait_for(|_| false).await.is_none());
     }
 
     #[tokio::test]
