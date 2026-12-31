@@ -343,6 +343,13 @@ impl GroupAddressRegistry {
     }
 
     fn store_value(binding: &mut Binding, value: &[u8]) {
+        if binding
+            .updates
+            .as_ref()
+            .is_some_and(|updates| updates.receiver_count() == 0)
+        {
+            binding.updates = None;
+        }
         // Subscribers may retain the previous value. Only overwrite a unique buffer.
         if binding.updates.is_none()
             && let Some(previous) = binding.last_seen_value.as_mut().and_then(Arc::get_mut)
@@ -662,6 +669,18 @@ mod tests {
         assert_eq!(updates.borrow().as_deref(), Some([0].as_slice()));
         registry.record_seen(ga, &[1, 2]);
         assert_eq!(updates.borrow().as_deref(), Some([1, 2].as_slice()));
+        let retained = updates.borrow().clone().expect("retained value");
+        drop(updates);
+        registry.record_seen(ga, &[3, 4]);
+        assert_eq!(&*retained, &[1, 2]);
+        drop(retained);
+        registry.record_seen(ga, &[5, 6]);
+        let updates = registry
+            .subscribe(ga, DptType::Switch)
+            .expect("resubscribe");
+        assert_eq!(updates.borrow().as_deref(), Some([5, 6].as_slice()));
+        registry.record_seen(ga, &[7, 8]);
+        assert_eq!(updates.borrow().as_deref(), Some([7, 8].as_slice()));
     }
 
     #[test]
