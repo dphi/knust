@@ -13,6 +13,8 @@ use std::time::Duration;
 
 // APCI/count and the two-byte address, excluding the leading TPCI octet.
 const MEMORY_HEADER_OCTETS: usize = 3;
+// Extended APCI and the two-byte address, excluding the leading TPCI octet.
+const USER_MEMORY_HEADER_OCTETS: usize = 4;
 
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -541,6 +543,8 @@ impl P2pConnection {
 
     /// Read a user-memory range in response-sized chunks.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
@@ -554,7 +558,7 @@ impl P2pConnection {
         timeout: Duration,
     ) -> Result<Vec<u8>> {
         if count == 0
-            || max_apdu_length <= 5
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
             || address > 0x10_0000
             || count > 0x10_0000 - address as usize
         {
@@ -564,7 +568,7 @@ impl P2pConnection {
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 5).min(15);
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
         let mut data = Vec::with_capacity(count);
         let mut current_address = address;
         while data.len() < count {
@@ -665,7 +669,7 @@ impl P2pConnection {
         timeout: Duration,
     ) -> Result<()> {
         if data.is_empty()
-            || max_apdu_length <= 5
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
             || address > 0x10_0000
             || data.len() > 0x10_0000 - address as usize
         {
@@ -675,7 +679,7 @@ impl P2pConnection {
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 5).min(15);
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
         let mut offset = 0;
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];

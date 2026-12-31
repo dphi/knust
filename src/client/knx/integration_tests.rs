@@ -2522,7 +2522,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryRead::decode(&first_user_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        10
+        11
     );
     let mut first_user_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     first_user_memory_chunk_ack.source = device_address;
@@ -2536,8 +2536,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::UserMemoryResponse {
             address: 0xABCDE,
-            count: 10,
-            data: vec![0x33; 10],
+            count: 11,
+            data: vec![0x33; 11],
         }
         .encode()
         .expect("crate::protocol::management::UserMemoryResponse... should succeed"),
@@ -2566,7 +2566,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryRead::decode(&second_user_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        6
+        5
     );
     let mut second_user_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     second_user_memory_chunk_ack.source = device_address;
@@ -2579,9 +2579,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut second_user_memory_chunk_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::UserMemoryResponse {
-            address: 0xABCE8,
-            count: 6,
-            data: vec![0x44; 6],
+            address: 0xABCE9,
+            count: 5,
+            data: vec![0x44; 5],
         }
         .encode()
         .expect("crate::protocol::management::UserMemoryResponse... should succeed"),
@@ -2596,8 +2596,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_user_memory_range.await should succeed")
         .expect("reading_user_memory_range.await.expect(\"reading... should succeed");
-    assert_eq!(&user_memory_data[..10], &[0x33; 10]);
-    assert_eq!(&user_memory_data[10..], &[0x44; 6]);
+    assert_eq!(&user_memory_data[..11], &[0x33; 11]);
+    assert_eq!(&user_memory_data[11..], &[0x44; 5]);
     let second_user_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -2656,8 +2656,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             .expect("value should be present"),
         crate::protocol::management::UserMemoryWrite {
             address: 0xABC00,
-            count: 10,
-            data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            count: 11,
+            data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
         }
     );
     let mut first_user_memory_write_ack = Telegram::individual_data(client_address, Vec::new());
@@ -2677,9 +2677,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryWrite::decode(&second_user_memory_write.payload)
             .expect("value should be present"),
         crate::protocol::management::UserMemoryWrite {
-            address: 0xABC0A,
-            count: 6,
-            data: vec![11, 12, 13, 14, 15, 16],
+            address: 0xABC0B,
+            count: 5,
+            data: vec![12, 13, 14, 15, 16],
         }
     );
     let mut second_user_memory_write_ack = Telegram::individual_data(client_address, Vec::new());
