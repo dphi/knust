@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Memory verification stops after the first mismatching chunk.
 - Tunnel servers advertise a 15-byte APDU limit by default.
 - Tunnel servers report unknown bus status until the application supplies it.
 - **Breaking:** `DptType::sub` returns an optional subtype number.

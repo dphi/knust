@@ -612,7 +612,7 @@ impl P2pConnection {
     }
 
     /// Compare a standard-memory range with expected data without writing it.
-    /// Returns `false` when the bytes differ.
+    /// Returns `false` at the first mismatching chunk, without reading further.
     ///
     /// # Errors
     ///
@@ -625,14 +625,46 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<bool> {
-        Ok(self
-            .read_memory_range(address, expected.len(), max_apdu_length, timeout)
-            .await?
-            == expected)
+        if expected.is_empty()
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || expected.len() > 0x1_0000 - usize::from(address)
+        {
+            return Err(ProtocolError::InvalidFrame {
+                details: "Memory read count, APDU length, or address range is invalid".to_owned(),
+            }
+            .into());
+        }
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
+        for (index, chunk) in expected.chunks(chunk_limit).enumerate() {
+            let current_address = usize::from(address) + index * chunk_limit;
+            let response = self
+                .read_memory(
+                    MemoryRead {
+                        address: current_address as u16,
+                        count: chunk.len() as u8,
+                    },
+                    timeout,
+                )
+                .await?;
+            if usize::from(response.count) != chunk.len() || response.data.len() != chunk.len() {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!(
+                        "Memory read at 0x{current_address:04X} requested {} bytes, got {}",
+                        chunk.len(),
+                        response.count
+                    ),
+                }
+                .into());
+            }
+            if response.data != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Compare a user-memory range with expected data without writing it.
-    /// Returns `false` when the bytes differ.
+    /// Returns `false` at the first mismatching chunk, without reading further.
     ///
     /// # Errors
     ///
@@ -645,10 +677,44 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<bool> {
-        Ok(self
-            .read_user_memory_range(address, expected.len(), max_apdu_length, timeout)
-            .await?
-            == expected)
+        if expected.is_empty()
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
+            || address > 0x10_0000
+            || expected.len() > 0x10_0000 - address as usize
+        {
+            return Err(ProtocolError::InvalidFrame {
+                details: "User memory read count, APDU length, or address range is invalid"
+                    .to_owned(),
+            }
+            .into());
+        }
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
+        for (index, chunk) in expected.chunks(chunk_limit).enumerate() {
+            let current_address = address + (index * chunk_limit) as u32;
+            let response = self
+                .read_user_memory(
+                    UserMemoryRead {
+                        address: current_address,
+                        count: chunk.len() as u8,
+                    },
+                    timeout,
+                )
+                .await?;
+            if usize::from(response.count) != chunk.len() || response.data.len() != chunk.len() {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!(
+                        "User memory read at 0x{current_address:05X} requested {} bytes, got {}",
+                        chunk.len(),
+                        response.count
+                    ),
+                }
+                .into());
+            }
+            if response.data != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Write a standard-memory range in bounded chunks, optionally reading each back.
