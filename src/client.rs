@@ -17,7 +17,7 @@ mod thread_safety_test;
 pub use builder::{AutoReconnect, KnxBuilder};
 pub use callbacks::{CallbackHandle, ConnectionState, EventHandler, OutgoingTelegrams};
 #[cfg(feature = "dpt")]
-pub use group_address::{GroupAddress, GroupSubscription};
+pub use group_address::{GroupAddress, GroupControl, GroupSubscription};
 use knx::ReadCallbackGuard;
 pub use knx::{ConnectionControlEvent, Knx};
 pub use p2p::management::ScannedInterfaceObject;

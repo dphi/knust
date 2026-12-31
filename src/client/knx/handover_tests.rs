@@ -902,6 +902,46 @@ async fn shutdown_fails_unsent_reads_promptly() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn control_reads_the_state_address() {
+    use crate::client::GroupControl;
+    use crate::protocol::dpt::DPTSwitch;
+
+    let knx = knx().await;
+    let (connection, _incoming, mut sent) = peer();
+    knx.connection.send_replace(Some(connection));
+    knx.sending_task.replace(knx.start_telegram_sending_task());
+    let command = RawGroupAddress::try_from_raw(1).expect("command address");
+    let state = RawGroupAddress::try_from_raw(2).expect("state address");
+    let control = GroupControl::new(
+        knx.group_address::<DPTSwitch>(command).expect("command"),
+        knx.group_address::<DPTSwitch>(state).expect("state"),
+    );
+    let reading = tokio::spawn(async move { control.read(Duration::from_secs(60)).await });
+    let sent_frame = time::timeout(Duration::from_secs(1), sent.recv())
+        .await
+        .expect("read sent")
+        .expect("connection open");
+    let frame = crate::protocol::knxip::KnxIpFrame::parse(&sent_frame).expect("frame");
+    let cemi = CemiFrame::parse(&frame.body).expect("cemi");
+    assert_eq!(cemi.dest_addr, Address::Group(state));
+    knx.test_notify_telegram_received(&Telegram::received(
+        IndividualAddress::new(1, 1, 2),
+        state,
+        crate::protocol::TelegramType::GroupValueResponse,
+        vec![1],
+    ))
+    .await;
+    assert!(
+        reading
+            .await
+            .expect("read task")
+            .expect("read state")
+            .value()
+    );
+    knx.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn typed_read_rejects_response_after_binding_changes() {
     use crate::protocol::dpt::{DPTScaling, DPTSwitch};
 

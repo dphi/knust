@@ -39,6 +39,95 @@ pub struct GroupAddress<T: DptValue> {
     _dpt_value: PhantomData<T>,
 }
 
+/// A command address and its separately reported state address.
+///
+/// Writes go to `command`; reads and subscriptions use `state`. The two
+/// addresses may be the same. A successful write does not imply the device
+/// has reached the requested state.
+///
+/// ```
+/// use knust::{GroupControl, Knx};
+/// use knust::protocol::dpt::DPTSwitch;
+///
+/// fn light(knx: &Knx) -> knust::Result<GroupControl<DPTSwitch>> {
+///     Ok(GroupControl::new(
+///         knx.group_address("1/2/3".parse()?)?,
+///         knx.group_address("1/2/4".parse()?)?,
+///     ))
+/// }
+/// ```
+#[derive(Clone, Debug)]
+pub struct GroupControl<T: DptValue> {
+    command: GroupAddress<T>,
+    state: GroupAddress<T>,
+}
+
+impl<T: DptValue> GroupControl<T> {
+    /// Pair typed addresses, which may refer to different KNX clients.
+    #[must_use]
+    pub fn new(command: GroupAddress<T>, state: GroupAddress<T>) -> Self {
+        Self { command, state }
+    }
+
+    /// The address used for writes.
+    #[must_use]
+    pub fn command(&self) -> &GroupAddress<T> {
+        &self.command
+    }
+
+    /// The address used for state reads and subscriptions.
+    #[must_use]
+    pub fn state(&self) -> &GroupAddress<T> {
+        &self.state
+    }
+
+    /// Send a command and wait for transmission.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::write`].
+    pub async fn write(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.command.write(value).await
+    }
+
+    /// Queue a command without waiting for transmission.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::enqueue_write`].
+    pub async fn enqueue_write(&self, value: impl WriteValue<T>) -> Result<()> {
+        self.command.enqueue_write(value).await
+    }
+
+    /// Read the state address from the bus.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::read`].
+    pub async fn read(&self, timeout: Duration) -> Result<T> {
+        self.state.read(timeout).await
+    }
+
+    /// Decode the latest state without sending a bus read.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::latest`].
+    ///
+    /// # Panics
+    /// Panics if a group-address registry lock was poisoned.
+    pub fn latest(&self) -> Result<Option<T>> {
+        self.state.latest()
+    }
+
+    /// Observe state address updates.
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::subscribe`].
+    ///
+    /// # Panics
+    /// Panics if a group-address registry lock was poisoned.
+    pub fn subscribe(&self) -> Result<GroupSubscription<T>> {
+        self.state.subscribe()
+    }
+}
+
 impl<T: DptValue> Debug for GroupAddress<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GroupAddress")
@@ -651,6 +740,48 @@ mod tests {
         knx.group_address::<DPTScaling>(address)
             .expect("knx.group_address::<DPTScaling>(address) should succeed");
         assert!(switch.enqueue_write(false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn control_sends_commands_and_observes_state_separately() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let command = "1/2/3".parse().expect("command address");
+        let state = "1/2/4".parse().expect("state address");
+        let control = GroupControl::new(
+            knx.group_address::<DPTSwitch>(command).expect("command"),
+            knx.group_address::<DPTSwitch>(state).expect("state"),
+        );
+        let mut updates = control.subscribe().expect("subscribe");
+        control.enqueue_write(true).await.expect("queue command");
+        let (job, _) = knx
+            .telegram_queue
+            .dequeue_outgoing_job()
+            .await
+            .expect("command");
+        assert_eq!(job.telegram.destination, Address::Group(command));
+        assert_eq!(job.telegram.encode_apdu(), [0x81]);
+        assert!(control.latest().expect("state").is_none());
+        knx.group_registry.record_seen(command, &[1]);
+        assert!(control.latest().expect("state").is_none());
+        knx.group_registry.record_seen(state, &[0]);
+        assert!(!control.latest().expect("state").expect("value").value());
+        assert!(
+            !updates
+                .recv()
+                .await
+                .expect("update")
+                .expect("valid")
+                .value()
+        );
+        drop(job);
+        knx.unregister_group_address(state).expect("unbind state");
+        assert!(control.latest().is_err());
+        assert!(updates.recv().await.is_none());
+        knx.stop().await;
     }
 
     #[tokio::test]
