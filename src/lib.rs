@@ -90,7 +90,7 @@ pub use client::{
 #[cfg(feature = "dpt")]
 pub use client::{
     ControlChanges, ControlSubscription, ControlUpdateSource, GroupAddress, GroupControl,
-    GroupSubscription,
+    GroupSubscription, Switch, SwitchChanges,
 };
 #[cfg(feature = "secure")]
 pub use config::KeyringConfig;

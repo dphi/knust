@@ -7,6 +7,8 @@ pub mod callbacks;
 mod group_address;
 mod knx;
 mod p2p;
+#[cfg(feature = "dpt")]
+mod switch;
 
 #[cfg(test)]
 mod tests;
@@ -28,3 +30,5 @@ pub use p2p::{
     P2pAcknowledgement, P2pConnection, P2pConnectionless, ProgrammingMode, ProgrammingResponders,
     WriteVerification,
 };
+#[cfg(feature = "dpt")]
+pub use switch::{Switch, SwitchChanges};

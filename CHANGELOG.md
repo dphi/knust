@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Typed switch control with feedback, inversion, and change subscriptions.
 - Typed group controls with separate command, state, and passive addresses, and change tracking.
 - Optional response-echo checks and response data for chunked property writes.
 
