@@ -1930,7 +1930,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
                     count: 3,
                     start_index: 10,
                 },
-                15,
+                9,
                 Duration::from_secs(2),
             )
             .await?;
@@ -2070,7 +2070,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
                 start_index: 20,
                 data: vec![1, 2, 3, 4, 5, 6],
             },
-            10,
+            9,
             Duration::from_secs(2),
         )
         .await?;

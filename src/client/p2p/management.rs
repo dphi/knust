@@ -15,6 +15,8 @@ use std::time::Duration;
 const MEMORY_HEADER_OCTETS: usize = 3;
 // Extended APCI and the two-byte address, excluding the leading TPCI octet.
 const USER_MEMORY_HEADER_OCTETS: usize = 4;
+// Extended APCI and the property address, excluding the leading TPCI octet.
+const PROPERTY_VALUE_HEADER_OCTETS: usize = 5;
 
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +59,8 @@ impl P2pConnection {
     }
 
     /// Read a property value range, splitting it into APDUs that fit the negotiated limit.
+    ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
     ///
     /// # Errors
     ///
@@ -136,7 +140,8 @@ impl P2pConnection {
                 }
                 element_size = Some(response_size);
                 max_elements_per_chunk =
-                    (max_apdu_length.saturating_sub(6) / response_size).clamp(1, 15) as u8;
+                    (max_apdu_length.saturating_sub(PROPERTY_VALUE_HEADER_OCTETS) / response_size)
+                        .clamp(1, 15) as u8;
             }
             data.extend(response.data);
             remaining -= chunk_count;
@@ -254,6 +259,8 @@ impl P2pConnection {
 
     /// Write a property value range, splitting it into APDUs that fit the negotiated limit.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid range, APDU limit,
@@ -288,7 +295,8 @@ impl P2pConnection {
             .into());
         }
         let element_size = request.data.len() / element_count;
-        let max_elements_per_chunk = (max_apdu_length.saturating_sub(6) / element_size).min(15);
+        let max_elements_per_chunk =
+            (max_apdu_length.saturating_sub(PROPERTY_VALUE_HEADER_OCTETS) / element_size).min(15);
         if max_elements_per_chunk == 0 {
             return Err(ProtocolError::InvalidFrame {
                 details: "One property element does not fit within the APDU length limit"
