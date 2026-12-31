@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- `TunnelServer::set_max_apdu_length` sets the advertised APDU limit.
 - `TunnelServer::set_bus_connected` reports the application's bus status.
 - Generic DPT identities for common bit, integer, and floating-point values.
 - Read-only verification of standard and user memory ranges.
@@ -14,6 +15,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Tunnel servers advertise a 15-byte APDU limit by default.
 - Tunnel servers report unknown bus status until the application supplies it.
 - **Breaking:** `DptType::sub` returns an optional subtype number.
 - **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.

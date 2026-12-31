@@ -5,7 +5,7 @@
 //! server must consume and acknowledge them even for features it does not
 //! support. Otherwise every later tunnelling request fails its sequence check.
 
-use super::{ClientSession, MAX_APDU_LENGTH, TunnelServer};
+use super::{ClientSession, TunnelServer};
 use crate::error::Result;
 use crate::log_transport;
 use crate::logging::LogLevel;
@@ -74,7 +74,9 @@ impl TunnelServer {
                 .tunnel
                 .as_ref()
                 .map(|lease| u16::from(lease.address).to_be_bytes().to_vec()),
-            TunnellingFeature::MAX_APDU_LENGTH => Some(MAX_APDU_LENGTH.to_be_bytes().to_vec()),
+            TunnellingFeature::MAX_APDU_LENGTH => {
+                Some(u16::from(self.max_apdu_length()).to_be_bytes().to_vec())
+            }
             TunnellingFeature::INTERFACE_FEATURE_INFO_ENABLE => Some(vec![0]),
             _ => None,
         };

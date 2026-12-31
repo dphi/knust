@@ -1131,6 +1131,88 @@ async fn recv_service(tunnel: &Tunnel) -> KnxIpFrame {
 }
 
 #[tokio::test]
+async fn apdu_limit_is_consistent_in_features_and_descriptions() {
+    let server = bind_server().await;
+    assert_eq!(server.max_apdu_length(), 15);
+    assert!(server.set_max_apdu_length(0).is_err());
+    assert!(server.set_max_apdu_length(255).is_err());
+    assert_eq!(server.max_apdu_length(), 15);
+    server
+        .set_max_apdu_length(1)
+        .expect("set minimum APDU limit");
+    assert_eq!(server.max_apdu_length(), 1);
+    server
+        .set_max_apdu_length(254)
+        .expect("set maximum APDU limit");
+    assert_eq!(server.max_apdu_length(), 254);
+    server.set_max_apdu_length(120).expect("set APDU limit");
+
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+    let get = TunnellingFeature {
+        communication_channel_id: channel,
+        sequence_counter: 0,
+        feature_id: TunnellingFeature::MAX_APDU_LENGTH,
+        return_code: 0,
+        data: Vec::new(),
+    };
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, get.serialize()).serialize(),
+        )
+        .await
+        .expect("send feature request");
+    assert_eq!(
+        recv_service(&tunnel).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    let response = recv_service(&tunnel).await;
+    assert_eq!(
+        response.header.service_type,
+        ServiceType::TunnellingFeatureResponse
+    );
+    let feature = TunnellingFeature::parse(&response.body).expect("parse feature response");
+    assert_eq!(feature.return_code, TunnellingFeature::RETURN_SUCCESS);
+    assert_eq!(feature.data, 120u16.to_be_bytes());
+    let ack = TunnellingAck::new_with_ok_status(channel, feature.sequence_counter);
+    tunnel
+        .send_frame(&KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize())
+        .await
+        .expect("acknowledge feature response");
+
+    let socket = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind discovery socket");
+    let endpoint = Hpai::new(socket.local_addr().expect("discovery socket address"));
+    let request = KnxIpFrame::new(ServiceType::DescriptionRequest, endpoint.serialize());
+    socket
+        .send_to(&request.serialize(), server.local_addr())
+        .await
+        .expect("send description request");
+    let mut buffer = [0; 1024];
+    let (length, _) = time::timeout(Duration::from_secs(1), socket.recv_from(&mut buffer))
+        .await
+        .expect("description timeout")
+        .expect("receive description");
+    let response = KnxIpFrame::parse(&buffer[..length]).expect("parse description");
+    assert_eq!(
+        response.header.service_type,
+        ServiceType::DescriptionResponse
+    );
+    let mut dibs = response.body.as_slice();
+    let mut reported = None;
+    while !dibs.is_empty() {
+        let length = usize::from(dibs[0]);
+        assert!(length >= 2 && length <= dibs.len());
+        if dibs[1] == 7 {
+            reported = Some(u16::from_be_bytes([dibs[2], dibs[3]]));
+        }
+        dibs = &dibs[length..];
+    }
+    assert_eq!(reported, Some(120));
+}
+
+#[tokio::test]
 async fn bus_connection_feature_reports_the_application_status() {
     let server = bind_server().await;
     let tunnel = connected_client(server.local_addr()).await;
@@ -1222,7 +1304,10 @@ async fn feature_get_is_answered_and_keeps_the_sequence_in_step() {
         TunnellingFeature::parse(&response.body).expect("TunnellingFeature::parse should succeed");
     assert_eq!(response.feature_id, TunnellingFeature::MAX_APDU_LENGTH);
     assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
-    assert_eq!(response.data, MAX_APDU_LENGTH.to_be_bytes());
+    assert_eq!(
+        response.data,
+        u16::from(DEFAULT_MAX_APDU_LENGTH).to_be_bytes()
+    );
     let response_ack = TunnellingAck::new_with_ok_status(channel, response.sequence_counter);
     tunnel
         .send_frame(
@@ -1429,7 +1514,10 @@ async fn a_buffered_feature_request_is_answered_after_the_gap_closes() {
     let response =
         TunnellingFeature::parse(&response.body).expect("TunnellingFeature::parse should succeed");
     assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
-    assert_eq!(response.data, MAX_APDU_LENGTH.to_be_bytes());
+    assert_eq!(
+        response.data,
+        u16::from(DEFAULT_MAX_APDU_LENGTH).to_be_bytes()
+    );
 
     server.shutdown();
 }

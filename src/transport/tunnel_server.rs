@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{RwLock, broadcast, oneshot, watch};
 
-use crate::error::{Result, TransportError};
+use crate::error::{ConfigurationError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::address::IndividualAddress;
@@ -75,8 +75,8 @@ const CLIENT_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 /// How long to wait for a `TunnellingAck` before retrying once.
 pub(super) const ACK_TIMEOUT: Duration = Duration::from_secs(1);
-/// Maximum APDU length reported in descriptions and feature responses.
-pub(super) const MAX_APDU_LENGTH: u16 = 248;
+/// Conservative standard-frame limit until the application reports another.
+pub(super) const DEFAULT_MAX_APDU_LENGTH: u8 = 15;
 
 /// How to reach one connected client, abstracting over the shared UDP
 /// socket (`send_to` a specific peer) vs. a TCP connection's own stream.
@@ -238,6 +238,7 @@ pub struct TunnelServer {
     pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
     /// Application-reported bus connection: unknown, disconnected, connected.
     bus_connection_status: AtomicU8,
+    max_apdu_length: AtomicU8,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
     /// ConnectRequest/TunnellingRequest/etc. are rejected and clients must
     /// complete a SessionRequest/Response/Authenticate/Status handshake
@@ -329,6 +330,7 @@ impl TunnelServer {
             access: std::sync::RwLock::new(None),
             device_management_handler: RwLock::new(None),
             bus_connection_status: AtomicU8::new(0),
+            max_apdu_length: AtomicU8::new(DEFAULT_MAX_APDU_LENGTH),
             #[cfg(feature = "secure")]
             secure_config,
             #[cfg(feature = "secure")]
@@ -371,6 +373,34 @@ impl TunnelServer {
             2 => Some(true),
             _ => None,
         }
+    }
+
+    /// Set the maximum APDU length reported to clients.
+    ///
+    /// The default is 15, the standard-frame limit. Applications should
+    /// report no more than the connected bus and this server can transport.
+    /// The length excludes the leading TPCI octet.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigurationError::InvalidValue`] unless `length` is 1–254.
+    pub fn set_max_apdu_length(&self, length: u8) -> Result<()> {
+        if !(1..=254).contains(&length) {
+            return Err(ConfigurationError::InvalidValue {
+                parameter: "max_apdu_length".to_owned(),
+                value: length.to_string(),
+                reason: "must be between 1 and 254".to_owned(),
+            }
+            .into());
+        }
+        self.max_apdu_length.store(length, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Return the maximum APDU length reported to clients.
+    #[must_use]
+    pub fn max_apdu_length(&self) -> u8 {
+        self.max_apdu_length.load(Ordering::Relaxed)
     }
 
     /// Let `access` decide secure users and tunnel addresses from now on.
