@@ -28,6 +28,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Allow property writes at index zero for array resets.
 - Preserve and acknowledge device-management indications during heartbeats.
 - Reject property reads when an element cannot fit in the APDU limit.
 - Reject out-of-range values in runtime DPT 1 and DPT 2 decoding.

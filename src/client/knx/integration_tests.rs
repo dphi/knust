@@ -3616,6 +3616,59 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         );
     }
 
+    let resetting_array = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 1,
+                    start_index: 0,
+                    data: vec![0, 0],
+                },
+                15,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("property reset timeout")
+        .expect("property reset");
+    let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+        .expect("decode property reset");
+    assert_eq!(decoded.start_index, 0);
+    assert_eq!(decoded.count, 1);
+    assert_eq!(decoded.data, [0, 0]);
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 9 }.encode();
+    server.send(request_ack).await.expect("acknowledge reset");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 0,
+            data: vec![0, 0],
+        }
+        .encode()
+        .expect("encode reset response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 2 }.encode();
+    server.send(response).await.expect("send reset response");
+    let (mut p2p, result) = resetting_array.await.expect("reset task");
+    result.expect("reset property");
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response ack timeout")
+        .expect("response ack");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 2 }.encode());
+
     p2p.close().await.expect("p2p.close().await should succeed");
     let disconnect = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
         .await

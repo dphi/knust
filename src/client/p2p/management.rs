@@ -273,6 +273,8 @@ impl P2pConnection {
 
     /// Write a property value range, splitting it into APDUs that fit the negotiated limit.
     ///
+    /// Index zero may be used to reset an array property. As with other
+    /// writes, the caller is responsible for supplying the correct value.
     /// `max_apdu_length` excludes the leading TPCI octet.
     ///
     /// # Errors
@@ -286,10 +288,9 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
-        if max_apdu_length == 0 || request.count == 0 || request.start_index == 0 {
+        if max_apdu_length == 0 || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
-                details: "Property write requires a positive APDU length, count, and start index"
-                    .to_owned(),
+                details: "Property write requires a positive APDU length and count".to_owned(),
             }
             .into());
         }
