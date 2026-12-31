@@ -14,6 +14,10 @@ All notable changes to this project are documented in this file.
 
 - **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
 
+### Fixed
+
+- Reconnect UDP tunnels when an incoming sequence gap persists for two seconds.
+
 ## [0.6.1]
 
 ### Added

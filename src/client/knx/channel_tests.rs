@@ -409,6 +409,83 @@ async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
 }
 
 #[tokio::test]
+async fn udp_sequence_gap_recovers_or_marks_tunnel_lost() {
+    use crate::protocol::address::{Address, IndividualAddress};
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::{CemiFrame, GroupValueService};
+
+    let (connection, peer) = connected_tunnel().await;
+    let destination = connection
+        .as_any()
+        .downcast_ref::<Tunnel>()
+        .expect("connection is a tunnel")
+        .local_addr();
+    let knx = Knx::try_new(ConnectionConfig {
+        connection_type: ConnectionType::Routing,
+        ..Default::default()
+    })
+    .await
+    .expect("create client");
+    let mut control_rx = knx
+        .control_rx
+        .write()
+        .await
+        .take()
+        .expect("control receiver");
+    knx.connection.send_replace(Some(connection));
+    knx.start_telegram_receiving_task()
+        .await
+        .expect("start receiver");
+
+    let cemi = CemiFrame::new(
+        MessageCode::LDataInd,
+        IndividualAddress::new(1, 1, 1),
+        Address::Group(RawGroupAddress::try_from_raw(1).expect("group address")),
+        GroupValueService::Write(vec![1]).encode(),
+    )
+    .serialize()
+    .expect("serialize cEMI");
+    let request = |sequence| {
+        KnxIpFrame::new(
+            ServiceType::TunnellingRequest,
+            TunnellingRequest::new(7, sequence, cemi.clone()).serialize(),
+        )
+        .serialize()
+    };
+
+    peer.send_to(&request(1), destination)
+        .await
+        .expect("send gap");
+    assert_no_reply(&peer).await;
+    peer.send_to(&request(0), destination)
+        .await
+        .expect("fill gap");
+    assert_eq!(
+        receive(&peer).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    assert!(
+        time::timeout(Duration::from_millis(2200), control_rx.recv())
+            .await
+            .is_err()
+    );
+
+    peer.send_to(&request(3), destination)
+        .await
+        .expect("send another gap");
+    assert_no_reply(&peer).await;
+    let lost = time::timeout(Duration::from_secs(3), control_rx.recv())
+        .await
+        .expect("gap should expire")
+        .expect("control channel remains open");
+    assert!(matches!(
+        lost.event,
+        ConnectionControlEvent::TunnelLost { channel_id: 7, .. }
+    ));
+    knx.stop().await;
+}
+
+#[tokio::test]
 async fn foreign_disconnect_replies_with_channel_error_without_losing_tunnel() {
     let (connection, peer) = connected_tunnel().await;
     let queue = TelegramQueue::new();
