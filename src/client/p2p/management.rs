@@ -288,7 +288,7 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
-        self.write_property_values_inner(request, max_apdu_length, timeout, false)
+        self.write_property_values_inner(request, max_apdu_length, timeout, false, None)
             .await
     }
 
@@ -307,8 +307,35 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
-        self.write_property_values_inner(request, max_apdu_length, timeout, true)
+        self.write_property_values_inner(request, max_apdu_length, timeout, true, None)
             .await
+    }
+
+    /// Write a property range and collect the data returned by each response.
+    ///
+    /// Responses are concatenated in request order. Devices may return empty
+    /// data; use [`Self::write_property_values_verify_echo`] to check an echo.
+    /// If a later chunk fails, earlier writes may already have taken effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::write_property_values`].
+    pub async fn write_property_values_with_response(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<Vec<u8>> {
+        let mut responses = Vec::new();
+        self.write_property_values_inner(
+            request,
+            max_apdu_length,
+            timeout,
+            false,
+            Some(&mut responses),
+        )
+        .await?;
+        Ok(responses)
     }
 
     async fn write_property_values_inner(
@@ -317,6 +344,7 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
         verify_echo: bool,
+        mut responses: Option<&mut Vec<u8>>,
     ) -> Result<()> {
         if max_apdu_length == 0 || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
@@ -374,6 +402,9 @@ impl P2pConnection {
                     details: format!("Property write response differs at index {current_index}"),
                 }
                 .into());
+            }
+            if let Some(responses) = &mut responses {
+                responses.extend_from_slice(&response.data);
             }
             current_index += u16::from(chunk_count);
             remaining -= chunk_count;

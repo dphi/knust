@@ -3735,6 +3735,74 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             .is_err()
     );
 
+    let collecting = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values_with_response(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 2,
+                    start_index: 50,
+                    data: vec![1, 2],
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    for (send_sequence, receive_sequence, index, input, output) in
+        [(11, 4, 50, 1, 0xAA), (12, 5, 51, 2, 0xBB)]
+    {
+        let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("write timeout")
+            .expect("write");
+        let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+            .expect("decode write");
+        assert_eq!(decoded.start_index, index);
+        assert_eq!(decoded.data, [input]);
+        let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+        request_ack.source = device_address;
+        request_ack.telegram_type = TelegramType::IndividualControl;
+        request_ack.tpci = TpciFrame::Ack {
+            sequence: send_sequence,
+        }
+        .encode();
+        server.send(request_ack).await.expect("acknowledge write");
+        let mut response = Telegram::individual_data(
+            client_address,
+            crate::protocol::management::PropertyValueResponse {
+                object_index: 1,
+                property_id: 2,
+                count: 1,
+                start_index: index,
+                data: vec![output],
+            }
+            .encode()
+            .expect("encode response"),
+        );
+        response.source = device_address;
+        response.tpci = TpciFrame::DataConnected {
+            sequence: receive_sequence,
+        }
+        .encode();
+        server.send(response).await.expect("send response");
+        let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("response ack timeout")
+            .expect("response ack");
+        assert_eq!(
+            ack.tpci,
+            TpciFrame::Ack {
+                sequence: receive_sequence
+            }
+            .encode()
+        );
+    }
+    let (mut p2p, result) = collecting.await.expect("collect task");
+    assert_eq!(result.expect("response data"), [0xAA, 0xBB]);
+
     p2p.close().await.expect("p2p.close().await should succeed");
     let disconnect = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
         .await

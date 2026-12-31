@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file.
 ### Added
 
 - Typed group controls with separate command, state, and passive addresses, and change tracking.
-- Optional response-echo checks for chunked property writes.
+- Optional response-echo checks and response data for chunked property writes.
 
 - Typed access to the latest cached group-address value.
 - Typed group-address responses for applications that answer group reads.
