@@ -33,7 +33,7 @@ impl TunnelServer {
         );
         self.send_tunnel_ack(ack, &session.link).await?;
         let (return_code, data) = if service_type == ServiceType::TunnellingFeatureGet {
-            feature_value(session, request.feature_id)
+            self.feature_value(session, request.feature_id)
         } else {
             (TunnellingFeature::RETURN_ACCESS_READ_ONLY, Vec::new())
         };
@@ -62,25 +62,25 @@ impl TunnelServer {
         });
         Ok(())
     }
-}
-
-/// Return code and value of a feature, or "command invalid" for features the
-/// server does not report.
-fn feature_value(session: &ClientSession, feature_id: u8) -> (u8, Vec<u8>) {
-    let value = match feature_id {
-        TunnellingFeature::SUPPORTED_EMI_TYPE => Some(EMI_TYPES_CEMI.to_be_bytes().to_vec()),
-        TunnellingFeature::BUS_CONNECTION_STATUS => Some(vec![1]),
-        TunnellingFeature::ACTIVE_EMI_TYPE => Some(vec![ACTIVE_EMI_CEMI]),
-        TunnellingFeature::INTERFACE_INDIVIDUAL_ADDRESS => session
-            .tunnel
-            .as_ref()
-            .map(|lease| u16::from(lease.address).to_be_bytes().to_vec()),
-        TunnellingFeature::MAX_APDU_LENGTH => Some(MAX_APDU_LENGTH.to_be_bytes().to_vec()),
-        TunnellingFeature::INTERFACE_FEATURE_INFO_ENABLE => Some(vec![0]),
-        _ => None,
-    };
-    match value {
-        Some(data) => (TunnellingFeature::RETURN_SUCCESS, data),
-        None => (TunnellingFeature::RETURN_COMMAND_INVALID, Vec::new()),
+    /// Return a feature value, or "command invalid" when it is unavailable.
+    fn feature_value(&self, session: &ClientSession, feature_id: u8) -> (u8, Vec<u8>) {
+        let value = match feature_id {
+            TunnellingFeature::SUPPORTED_EMI_TYPE => Some(EMI_TYPES_CEMI.to_be_bytes().to_vec()),
+            TunnellingFeature::BUS_CONNECTION_STATUS => {
+                self.bus_connected().map(|status| vec![u8::from(status)])
+            }
+            TunnellingFeature::ACTIVE_EMI_TYPE => Some(vec![ACTIVE_EMI_CEMI]),
+            TunnellingFeature::INTERFACE_INDIVIDUAL_ADDRESS => session
+                .tunnel
+                .as_ref()
+                .map(|lease| u16::from(lease.address).to_be_bytes().to_vec()),
+            TunnellingFeature::MAX_APDU_LENGTH => Some(MAX_APDU_LENGTH.to_be_bytes().to_vec()),
+            TunnellingFeature::INTERFACE_FEATURE_INFO_ENABLE => Some(vec![0]),
+            _ => None,
+        };
+        match value {
+            Some(data) => (TunnellingFeature::RETURN_SUCCESS, data),
+            None => (TunnellingFeature::RETURN_COMMAND_INVALID, Vec::new()),
+        }
     }
 }

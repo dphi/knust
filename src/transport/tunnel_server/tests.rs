@@ -1131,6 +1131,61 @@ async fn recv_service(tunnel: &Tunnel) -> KnxIpFrame {
 }
 
 #[tokio::test]
+async fn bus_connection_feature_reports_the_application_status() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+    assert_eq!(server.bus_connected(), None);
+
+    for (sequence, status) in [None, Some(false), Some(true), None]
+        .into_iter()
+        .enumerate()
+    {
+        server.set_bus_connected(status);
+        assert_eq!(server.bus_connected(), status);
+        let request = TunnellingFeature {
+            communication_channel_id: channel,
+            sequence_counter: u8::try_from(sequence).expect("short sequence"),
+            feature_id: TunnellingFeature::BUS_CONNECTION_STATUS,
+            return_code: 0,
+            data: Vec::new(),
+        };
+        tunnel
+            .send_frame(
+                &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, request.serialize())
+                    .serialize(),
+            )
+            .await
+            .expect("send feature request");
+        assert_eq!(
+            recv_service(&tunnel).await.header.service_type,
+            ServiceType::TunnellingAck
+        );
+        let response = recv_service(&tunnel).await;
+        assert_eq!(
+            response.header.service_type,
+            ServiceType::TunnellingFeatureResponse
+        );
+        let response = TunnellingFeature::parse(&response.body).expect("parse feature response");
+        if let Some(connected) = status {
+            assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
+            assert_eq!(response.data, [u8::from(connected), 0]);
+        } else {
+            assert_eq!(
+                response.return_code,
+                TunnellingFeature::RETURN_COMMAND_INVALID
+            );
+            assert_eq!(response.data, []);
+        }
+        let ack = TunnellingAck::new_with_ok_status(channel, response.sequence_counter);
+        tunnel
+            .send_frame(&KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize())
+            .await
+            .expect("acknowledge feature response");
+    }
+}
+
+#[tokio::test]
 async fn feature_get_is_answered_and_keeps_the_sequence_in_step() {
     let server = bind_server().await;
     let tunnel = connected_client(server.local_addr()).await;

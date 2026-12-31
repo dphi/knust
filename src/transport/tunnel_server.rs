@@ -236,6 +236,8 @@ pub struct TunnelServer {
     /// The application's policy for users and tunnel addresses, if set.
     pub(super) access: std::sync::RwLock<Option<Arc<dyn TunnelAccess>>>,
     pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
+    /// Application-reported bus connection: unknown, disconnected, connected.
+    bus_connection_status: AtomicU8,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
     /// ConnectRequest/TunnellingRequest/etc. are rejected and clients must
     /// complete a SessionRequest/Response/Authenticate/Status handshake
@@ -326,6 +328,7 @@ impl TunnelServer {
             sessions: RwLock::new(HashMap::new()),
             access: std::sync::RwLock::new(None),
             device_management_handler: RwLock::new(None),
+            bus_connection_status: AtomicU8::new(0),
             #[cfg(feature = "secure")]
             secure_config,
             #[cfg(feature = "secure")]
@@ -345,6 +348,29 @@ impl TunnelServer {
             local_addr
         );
         Ok(server)
+    }
+
+    /// Set the downstream bus connection status reported to tunnel clients.
+    ///
+    /// The status is initially unknown. Pass `None` when the application
+    /// cannot determine whether the bus is connected.
+    pub fn set_bus_connected(&self, connected: Option<bool>) {
+        let value = match connected {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        };
+        self.bus_connection_status.store(value, Ordering::Relaxed);
+    }
+
+    /// Return the last bus connection status supplied by the application.
+    #[must_use]
+    pub fn bus_connected(&self) -> Option<bool> {
+        match self.bus_connection_status.load(Ordering::Relaxed) {
+            1 => Some(false),
+            2 => Some(true),
+            _ => None,
+        }
     }
 
     /// Let `access` decide secure users and tunnel addresses from now on.

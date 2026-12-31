@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- `TunnelServer::set_bus_connected` reports the application's bus status.
 - Generic DPT identities for common bit, integer, and floating-point values.
 - Read-only verification of standard and user memory ranges.
 - Routing supports a configurable multicast group and port through
@@ -13,6 +14,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Tunnel servers report unknown bus status until the application supplies it.
 - **Breaking:** `DptType::sub` returns an optional subtype number.
 - **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
 
