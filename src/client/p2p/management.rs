@@ -11,6 +11,9 @@ use crate::protocol::management::{
 };
 use std::time::Duration;
 
+// APCI/count and the two-byte address, excluding the leading TPCI octet.
+const MEMORY_HEADER_OCTETS: usize = 3;
+
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -484,6 +487,8 @@ impl P2pConnection {
 
     /// Read a standard-memory range in response-sized chunks.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
@@ -496,13 +501,16 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
-        if count == 0 || max_apdu_length <= 4 || count > 0x1_0000 - usize::from(address) {
+        if count == 0
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || count > 0x1_0000 - usize::from(address)
+        {
             return Err(ProtocolError::InvalidFrame {
                 details: "Memory read count, APDU length, or address range is invalid".to_owned(),
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 4).min(63);
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
         let mut data = Vec::with_capacity(count);
         let mut current_address = usize::from(address);
         while data.len() < count {
@@ -600,13 +608,16 @@ impl P2pConnection {
         verify: WriteVerification,
         timeout: Duration,
     ) -> Result<()> {
-        if data.is_empty() || max_apdu_length <= 4 || data.len() > 0x1_0000 - usize::from(address) {
+        if data.is_empty()
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || data.len() > 0x1_0000 - usize::from(address)
+        {
             return Err(ProtocolError::InvalidFrame {
                 details: "Memory write data, APDU length, or address range is invalid".to_owned(),
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 4).min(63);
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
         let mut offset = 0;
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];

@@ -2423,7 +2423,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&first_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        11
+        12
     );
     let mut first_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     first_memory_chunk_ack.source = device_address;
@@ -2437,8 +2437,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::MemoryResponse {
             address: 0x1000,
-            count: 11,
-            data: vec![0x11; 11],
+            count: 12,
+            data: vec![0x11; 12],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2466,7 +2466,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&second_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        4
+        3
     );
     let mut second_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     second_memory_chunk_ack.source = device_address;
@@ -2479,9 +2479,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut second_memory_chunk_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::MemoryResponse {
-            address: 0x100B,
-            count: 4,
-            data: vec![0x22; 4],
+            address: 0x100C,
+            count: 3,
+            data: vec![0x22; 3],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2496,8 +2496,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_memory_range.await should succeed")
         .expect("reading_memory_range.await.expect(\"reading_memo... should succeed");
-    assert_eq!(&memory_data[..11], &[0x11; 11]);
-    assert_eq!(&memory_data[11..], &[0x22; 4]);
+    assert_eq!(&memory_data[..12], &[0x11; 12]);
+    assert_eq!(&memory_data[12..], &[0x22; 3]);
     let second_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -2715,7 +2715,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryWrite::decode(&first_verified_write.payload)
             .expect("value should be present")
             .count,
-        6
+        7
     );
     let mut first_verified_write_ack = Telegram::individual_data(client_address, Vec::new());
     first_verified_write_ack.source = device_address;
@@ -2747,8 +2747,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::MemoryResponse {
             address: 0x2000,
-            count: 6,
-            data: vec![1, 2, 3, 4, 5, 6],
+            count: 7,
+            data: vec![1, 2, 3, 4, 5, 6, 7],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2776,7 +2776,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryWrite::decode(&second_verified_write.payload)
             .expect("value should be present")
             .address,
-        0x2006
+        0x2007
     );
     let mut second_verified_write_ack = Telegram::individual_data(client_address, Vec::new());
     second_verified_write_ack.source = device_address;
@@ -2795,7 +2795,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&second_verification_read.payload)
             .expect("value should be present")
             .address,
-        0x2006
+        0x2007
     );
     let mut second_verification_read_ack = Telegram::individual_data(client_address, Vec::new());
     second_verification_read_ack.source = device_address;
@@ -2808,9 +2808,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut mismatched_verification_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::MemoryResponse {
-            address: 0x2006,
-            count: 6,
-            data: vec![0xFF; 6],
+            address: 0x2007,
+            count: 7,
+            data: vec![0xFF; 7],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
