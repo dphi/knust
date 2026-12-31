@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `TunnelServer::disconnect_user` closes the sessions of one secure user and
+  leaves everyone else connected.
+
 ### Security
 
 - A secure `TunnelServer` slows down password guessing. After three failed

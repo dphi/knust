@@ -5,9 +5,11 @@ use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::knxip::{
-    KnxIpFrame, ServiceType, SessionAuthenticate, SessionRequest, SessionResponse, SessionStatus,
+    DisconnectRequest, Hpai, KnxIpFrame, ServiceType, SessionAuthenticate, SessionRequest,
+    SessionResponse, SessionStatus,
 };
 use crate::security::{SecureSession, SessionConfig};
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -169,6 +171,57 @@ impl TunnelServer {
     }
 
     /// Serialize secure sequence assignment and delivery on each session.
+    /// Close every session `user_id` is logged in with and return how many
+    /// there were. Other users stay connected. Use this after a user's
+    /// password changed or the user was removed.
+    pub async fn disconnect_user(&self, user_id: u8) -> usize {
+        let peers: HashSet<_> = self
+            .secure_sessions
+            .read()
+            .await
+            .iter()
+            .filter(|(_, entry)| entry.user_id() == Some(user_id))
+            .map(|(peer, _)| *peer)
+            .collect();
+        let channels: Vec<_> = {
+            let mut sessions = self.sessions.write().await;
+            let ids: Vec<u8> = sessions
+                .iter()
+                .filter(|(_, session)| peers.contains(&session.link.session_peer()))
+                .map(|(id, _)| *id)
+                .collect();
+            ids.iter().filter_map(|id| sessions.remove(id)).collect()
+        };
+        // Tell the clients while their secure session can still encrypt.
+        for channel in &channels {
+            let control = match channel.link {
+                ClientLink::Udp { .. } => Hpai::new_with_route_back(),
+                ClientLink::Tcp { .. } => Hpai::new_with_tcp_route_back(),
+            };
+            let request = DisconnectRequest::new(channel.channel_id, control);
+            if let Err(error) = self
+                .send_reply(
+                    ServiceType::DisconnectRequest,
+                    &request.serialize(),
+                    &channel.link,
+                )
+                .await
+            {
+                log_transport!(
+                    LogLevel::Debug,
+                    "TunnelServer: could not tell {} to disconnect: {}",
+                    channel.link.peer_addr(),
+                    error
+                );
+            }
+        }
+        let mut secure_sessions = self.secure_sessions.write().await;
+        for peer in &peers {
+            secure_sessions.remove(peer);
+        }
+        channels.len()
+    }
+
     pub(in crate::transport) async fn send_session_frame(
         &self,
         frame: &[u8],

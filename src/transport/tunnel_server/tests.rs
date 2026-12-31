@@ -1145,11 +1145,21 @@ async fn the_application_decides_users_and_tunnels() {
     let mut wrong = Tunnel::new_with_udp(server.local_addr());
     assert!(wrong.connect_secure(&client(3, &password_2)).await.is_err());
 
-    third.send_disconnect().await.expect("disconnect");
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Cutting user 3 off leaves user 2 connected.
+    assert_eq!(server.disconnect_user(3).await, 1);
+    assert_eq!(server.disconnect_user(3).await, 0);
+    assert_eq!(server.client_count().await, 1);
     assert_eq!(
         *access.taken.lock().unwrap(),
         vec![tunnel_2],
         "the tunnel is given back"
     );
+    let told = time::timeout(Duration::from_secs(1), third.recv_frame())
+        .await
+        .expect("user 3 is told")
+        .expect("a frame");
+    let told = KnxIpFrame::parse(&told).expect("a KNXnet/IP frame");
+    assert_eq!(told.header.service_type, ServiceType::DisconnectRequest);
+    second.send_disconnect().await.expect("user 2 still works");
+    assert_eq!(server.client_count().await, 0);
 }
