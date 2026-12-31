@@ -88,7 +88,50 @@ pub struct ControlSubscription<T: DptValue> {
     next_poll: usize,
 }
 
+/// Tracks distinct control values while updates are received.
+///
+/// This adapter has no background task. Its state changes only when
+/// [`Self::recv`] is polled. Values are compared using `T`'s `PartialEq`.
+#[derive(Debug)]
+pub struct ControlChanges<T: DptValue> {
+    updates: ControlSubscription<T>,
+    current: Option<T>,
+}
+
+impl<T: DptValue> ControlChanges<T> {
+    /// Return the last value accepted by this adapter.
+    #[must_use]
+    pub fn current(&self) -> Option<&T> {
+        self.current.as_ref()
+    }
+
+    /// Wait for a value different from the current value.
+    ///
+    /// Decoding errors are returned without changing the current value.
+    /// Returns `None` when all subscribed bindings close. Updates may be
+    /// coalesced, so this is not suitable for counting events.
+    pub async fn recv(&mut self) -> Option<(ControlUpdateSource, Result<&T>)> {
+        loop {
+            let (source, update) = self.updates.recv().await?;
+            match update {
+                Ok(value) if self.current.as_ref() == Some(&value) => {}
+                Ok(value) => return Some((source, Ok(self.current.insert(value)))),
+                Err(error) => return Some((source, Err(error))),
+            }
+        }
+    }
+}
+
 impl<T: DptValue> ControlSubscription<T> {
+    /// Track changes from an optional initial value.
+    #[must_use]
+    pub fn changes(self, initial: Option<T>) -> ControlChanges<T> {
+        ControlChanges {
+            updates: self,
+            current: initial,
+        }
+    }
+
     /// Wait for an update from a subscribed address.
     ///
     /// Returns `None` when all bindings close. Updates from each address
@@ -1092,6 +1135,73 @@ mod tests {
             knx.unregister_group_address(address).expect("unbind");
         }
         assert!(updates.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn control_changes_deduplicates_values_and_preserves_state_on_errors() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let command = "1/2/1".parse().expect("command address");
+        let state = "1/2/2".parse().expect("state address");
+        let passive = "1/2/3".parse().expect("passive address");
+        let control = GroupControl::new(
+            knx.group_address::<DPTSwitch>(command).expect("command"),
+            knx.group_address::<DPTSwitch>(state).expect("state"),
+        );
+        let passive_group = knx.group_address::<DPTSwitch>(passive).expect("passive");
+        knx.group_registry.record_seen(state, &[1]);
+        let mut changes = control
+            .subscribe_with([passive_group])
+            .expect("subscribe")
+            .changes(control.latest().expect("initial"));
+        assert!(changes.current().expect("initial value").value());
+        knx.group_registry.record_seen(command, &[1]);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(5), changes.recv())
+                .await
+                .is_err()
+        );
+        knx.group_registry.record_seen(passive, &[0]);
+        let (source, value) = changes.recv().await.expect("change");
+        assert_eq!(source, ControlUpdateSource::Passive(0));
+        assert!(!value.expect("valid").value());
+        knx.group_registry.record_seen(state, &[2]);
+        assert!(changes.recv().await.expect("invalid").1.is_err());
+        assert!(!changes.current().expect("preserved value").value());
+        for address in [command, state, passive] {
+            knx.unregister_group_address(address).expect("unbind");
+        }
+        assert!(changes.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn control_changes_initializes_from_first_update() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/1".parse().expect("address");
+        let group = knx.group_address::<DPTSwitch>(address).expect("group");
+        let mut changes = GroupControl::new(group.clone(), group)
+            .subscribe_all()
+            .expect("subscribe")
+            .changes(None);
+        assert!(changes.current().is_none());
+        knx.group_registry.record_seen(address, &[0]);
+        assert!(
+            !changes
+                .recv()
+                .await
+                .expect("change")
+                .1
+                .expect("valid")
+                .value()
+        );
+        assert!(!changes.current().expect("current").value());
     }
 
     #[tokio::test]

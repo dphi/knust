@@ -18,7 +18,8 @@ pub use builder::{AutoReconnect, KnxBuilder};
 pub use callbacks::{CallbackHandle, ConnectionState, EventHandler, OutgoingTelegrams};
 #[cfg(feature = "dpt")]
 pub use group_address::{
-    ControlSubscription, ControlUpdateSource, GroupAddress, GroupControl, GroupSubscription,
+    ControlChanges, ControlSubscription, ControlUpdateSource, GroupAddress, GroupControl,
+    GroupSubscription,
 };
 use knx::ReadCallbackGuard;
 pub use knx::{ConnectionControlEvent, Knx};

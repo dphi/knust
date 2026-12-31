@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Typed group controls with separate command, state, and passive addresses.
+- Typed group controls with separate command, state, and passive addresses, and change tracking.
 
 - Typed access to the latest cached group-address value.
 - Typed group-address responses for applications that answer group reads.
