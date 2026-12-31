@@ -1,6 +1,7 @@
 //! Runtime datapoint tests.
 
 use super::*;
+use crate::protocol::ControlBlinds;
 
 #[test]
 fn component_validity_flags_round_trip() {
@@ -193,5 +194,19 @@ fn runtime_bit_values_reject_out_of_range_payloads() {
             DptType::SwitchControl.decode_ref(&bytes).is_ok(),
             BinaryControl::from_bytes(&bytes).is_ok()
         );
+    }
+}
+
+#[test]
+fn dimming_control_rejects_payloads_wider_than_four_bits() {
+    for raw in u8::MIN..=u8::MAX {
+        let bytes = [raw];
+        assert_eq!(
+            DptType::ControlDimming.decode_ref(&bytes).is_ok(),
+            raw <= 15
+        );
+        assert_eq!(DptType::ControlBlinds.decode_ref(&bytes).is_ok(), raw <= 15);
+        assert_eq!(ControlDimming::from_bytes(&bytes).is_ok(), raw <= 15);
+        assert_eq!(ControlBlinds::from_bytes(&bytes).is_ok(), raw <= 15);
     }
 }
