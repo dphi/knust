@@ -11,6 +11,7 @@ use crate::security::{SecureSession, SessionConfig};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 
 /// A pending or established KNX IP Secure session for one peer, plus the
 /// client's ECDH public key (needed again to verify `SessionAuthenticate`).
@@ -103,25 +104,35 @@ impl TunnelServer {
     ) -> Result<()> {
         let auth = SessionAuthenticate::parse(body)?;
         let peer = link.peer_addr();
+        // A refused attempt gets the same answer as a wrong password.
+        let allowed = self
+            .auth_limiter
+            .try_attempt(peer.ip(), auth.user_id, Instant::now());
         let mut session = entry.session.lock().await;
-        let ok = match self.access() {
-            // The application knows the users; check the one the client names.
-            Some(access) => match access.user_password(auth.user_id) {
-                Some(password) => {
-                    session.select_user(auth.user_id, &password);
+        let ok = allowed
+            && match self.access() {
+                // The application knows the users; check the one the client names.
+                Some(access) => match access.user_password(auth.user_id) {
+                    Some(password) => {
+                        session.select_user(auth.user_id, &password);
+                        session
+                            .verify_authenticate_mac(
+                                &entry.client_public_key,
+                                auth.user_id,
+                                &auth.mac,
+                            )
+                            .await?
+                    }
+                    None => false,
+                },
+                None => {
                     session
                         .verify_authenticate_mac(&entry.client_public_key, auth.user_id, &auth.mac)
                         .await?
                 }
-                None => false,
-            },
-            None => {
-                session
-                    .verify_authenticate_mac(&entry.client_public_key, auth.user_id, &auth.mac)
-                    .await?
-            }
-        };
+            };
         if ok {
+            self.auth_limiter.succeeded(peer.ip(), auth.user_id);
             *entry.user_id.lock().expect("secure user lock poisoned") = Some(auth.user_id);
         }
 
@@ -145,7 +156,8 @@ impl TunnelServer {
         } else {
             log_transport!(
                 LogLevel::Warn,
-                "TunnelServer: secure authentication failed for {}",
+                "TunnelServer: secure authentication {} for {}",
+                if allowed { "failed" } else { "rate limited" },
                 peer
             );
             self.secure_sessions
