@@ -427,16 +427,6 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
             property
         );
 
-        transport
-            .send_frame(
-                &KnxIpFrame::new(
-                    ServiceType::DeviceConfigurationAck,
-                    TunnellingAck::new_with_ok_status(7, 0).serialize(),
-                )
-                .serialize(),
-            )
-            .await
-            .expect("transport .send_frame( &KnxIpFrame::new( Servic... should succeed");
         let response = CemiPropertyReadResponse {
             property,
             data: vec![0x24],
@@ -448,30 +438,12 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
             .send_frame(
                 &KnxIpFrame::new(
                     ServiceType::DeviceConfigurationRequest,
-                    TunnellingRequest::new(7, 0, response).serialize(),
+                    TunnellingRequest::new(7, 42, response).serialize(),
                 )
                 .serialize(),
             )
             .await
             .expect("transport .send_frame( &KnxIpFrame::new( Servic... should succeed");
-
-        let frame = KnxIpFrame::parse(
-            &time::timeout(Duration::from_secs(2), transport.recv_frame())
-                .await
-                .expect("time::timeout(Duration::from_secs(2), transport... should succeed")
-                .expect("time::timeout(Duration::from_secs(2), transport... should succeed"),
-        )
-        .expect("KnxIpFrame::parse( &time::timeout(Duration::fro... should succeed");
-        assert_eq!(
-            frame.header.service_type,
-            ServiceType::DeviceConfigurationAck
-        );
-        assert_eq!(
-            TunnellingAck::parse(&frame.body)
-                .expect("TunnellingAck::parse(&frame.body) should succeed")
-                .sequence_counter,
-            0
-        );
 
         let frame = KnxIpFrame::parse(
             &time::timeout(Duration::from_secs(2), transport.recv_frame())
@@ -487,16 +459,6 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
             .expect("CemiPropertyWriteRequest::decode(&request.raw_c... should succeed");
         assert_eq!(write.property, property);
         assert_eq!(write.data, [0x12, 0x34]);
-        transport
-            .send_frame(
-                &KnxIpFrame::new(
-                    ServiceType::DeviceConfigurationAck,
-                    TunnellingAck::new_with_ok_status(7, 1).serialize(),
-                )
-                .serialize(),
-            )
-            .await
-            .expect("transport .send_frame( &KnxIpFrame::new( Servic... should succeed");
         let response = CemiPropertyWriteResponse {
             property,
             error_code: None,
@@ -507,26 +469,12 @@ async fn tcp_device_management_client_reads_and_writes_properties_with_loopback_
             .send_frame(
                 &KnxIpFrame::new(
                     ServiceType::DeviceConfigurationRequest,
-                    TunnellingRequest::new(7, 1, response).serialize(),
+                    TunnellingRequest::new(7, 42, response).serialize(),
                 )
                 .serialize(),
             )
             .await
             .expect("transport .send_frame( &KnxIpFrame::new( Servic... should succeed");
-        let frame = KnxIpFrame::parse(
-            &time::timeout(Duration::from_secs(2), transport.recv_frame())
-                .await
-                .expect("time::timeout(Duration::from_secs(2), transport... should succeed")
-                .expect("time::timeout(Duration::from_secs(2), transport... should succeed"),
-        )
-        .expect("KnxIpFrame::parse( &time::timeout(Duration::fro... should succeed");
-        assert_eq!(
-            TunnellingAck::parse(&frame.body)
-                .expect("TunnellingAck::parse(&frame.body) should succeed")
-                .sequence_counter,
-            1
-        );
-
         let frame = KnxIpFrame::parse(
             &time::timeout(Duration::from_secs(2), transport.recv_frame())
                 .await
@@ -647,6 +595,7 @@ async fn secure_device_management_reads_property_over_udp_and_tcp_loopback() {
                 .expect("transport.send(peer, &encrypted).await should succeed");
         }
 
+        let is_tcp = matches!(&transport, PlainManagementTransport::Tcp(_));
         let (frame, source) = time::timeout(Duration::from_secs(3), transport.receive())
             .await
             .expect("time::timeout(Duration::from_secs(3), transport... should succeed")
@@ -763,14 +712,16 @@ async fn secure_device_management_reads_property_over_udp_and_tcp_loopback() {
                 .property,
             property
         );
-        send_secure(
-            &transport,
-            peer,
-            &session,
-            ServiceType::DeviceConfigurationAck,
-            TunnellingAck::new_with_ok_status(9, 0).serialize(),
-        )
-        .await;
+        if !is_tcp {
+            send_secure(
+                &transport,
+                peer,
+                &session,
+                ServiceType::DeviceConfigurationAck,
+                TunnellingAck::new_with_ok_status(9, 0).serialize(),
+            )
+            .await;
+        }
         let response = CemiPropertyReadResponse {
             property,
             data: vec![0x42],
@@ -787,17 +738,19 @@ async fn secure_device_management_reads_property_over_udp_and_tcp_loopback() {
         )
         .await;
 
-        let (frame, _) = receive_secure(&transport, &session).await;
-        assert_eq!(
-            frame.header.service_type,
-            ServiceType::DeviceConfigurationAck
-        );
-        assert_eq!(
-            TunnellingAck::parse(&frame.body)
-                .expect("TunnellingAck::parse(&frame.body) should succeed")
-                .sequence_counter,
-            0
-        );
+        if !is_tcp {
+            let (frame, _) = receive_secure(&transport, &session).await;
+            assert_eq!(
+                frame.header.service_type,
+                ServiceType::DeviceConfigurationAck
+            );
+            assert_eq!(
+                TunnellingAck::parse(&frame.body)
+                    .expect("TunnellingAck::parse(&frame.body) should succeed")
+                    .sequence_counter,
+                0
+            );
+        }
 
         let (frame, _) = receive_secure(&transport, &session).await;
         assert_eq!(frame.header.service_type, ServiceType::DisconnectRequest);

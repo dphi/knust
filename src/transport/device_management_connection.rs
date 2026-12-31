@@ -195,6 +195,20 @@ impl SecureManagementTransport {
 }
 
 impl ManagementTransport {
+    fn is_tcp(&self) -> bool {
+        match self {
+            Self::Udp(_) => false,
+            Self::Tcp(_) => true,
+            #[cfg(feature = "secure")]
+            Self::Secure(transport) => {
+                matches!(
+                    transport.transport.as_ref(),
+                    PlainManagementTransport::Tcp(_)
+                )
+            }
+        }
+    }
+
     async fn send(&self, destination: SocketAddr, frame: &[u8]) -> Result<()> {
         match self {
             Self::Udp(socket) => send_udp_frame(socket, destination, frame).await,
@@ -652,7 +666,8 @@ impl DeviceManagementConnection {
         let mut response = None;
         let mut acknowledged = false;
 
-        for _ in 0..=3 {
+        let is_tcp = self.transport.is_tcp();
+        for _ in 0..=if is_tcp { 0 } else { 3 } {
             self.transport.send(self.data_endpoint, &frame).await?;
             let deadline = Instant::now() + timeout;
             loop {
@@ -670,6 +685,9 @@ impl DeviceManagementConnection {
                     }
                     DeviceManagementEvent::Response(raw_cemi) if matches(&raw_cemi) => {
                         response = Some(raw_cemi);
+                        if is_tcp {
+                            break;
+                        }
                     }
                     DeviceManagementEvent::Indication(indication) => {
                         self.pending_indications.push_back(indication);
@@ -853,6 +871,9 @@ impl DeviceManagementConnection {
         }
         match frame.header.service_type {
             ServiceType::DeviceConfigurationAck => {
+                if self.transport.is_tcp() {
+                    return Ok(DeviceManagementEvent::Ignored);
+                }
                 let ack = TunnellingAck::parse(&frame.body)?;
                 if ack.communication_channel_id == self.channel_id
                     && ack.sequence_counter == self.send_sequence
@@ -876,10 +897,12 @@ impl DeviceManagementConnection {
                 }
                 let expected_sequence = self.receive_sequence;
                 let repeated_sequence = expected_sequence.wrapping_sub(1);
-                if request.sequence_counter == expected_sequence {
+                if self.transport.is_tcp() || request.sequence_counter == expected_sequence {
                     self.receive_sequence = expected_sequence.wrapping_add(1);
-                    self.send_device_configuration_ack(request.sequence_counter)
-                        .await?;
+                    if !self.transport.is_tcp() {
+                        self.send_device_configuration_ack(request.sequence_counter)
+                            .await?;
+                    }
                     if request.raw_cemi.first() == Some(&MessageCode::MPropInfoInd.to_u8()) {
                         return Ok(DeviceManagementEvent::Indication(
                             CemiPropertyInfoIndication::parse(&request.raw_cemi)?,

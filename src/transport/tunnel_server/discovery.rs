@@ -1,6 +1,6 @@
 //! KNXnet/IP search and description replies for tunnel servers.
 
-use super::{ClientLink, TunnelServer};
+use super::{ClientLink, MAX_APDU_LENGTH, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
@@ -208,11 +208,12 @@ impl TunnelServer {
     }
 }
 
-/// Tunnelling Info DIB (type 0x07): max APDU length 248, then each tunnel
+/// Tunnelling Info DIB (type 0x07): [`MAX_APDU_LENGTH`], then each tunnel
 /// address with its status (usable and authorised, plus free when no
 /// client holds it).
 fn tunnelling_info(slots: &[(IndividualAddress, bool)]) -> Vec<u8> {
-    let mut dib = vec![0, 0x07, 0, 248];
+    let mut dib = vec![0, 0x07];
+    dib.extend_from_slice(&MAX_APDU_LENGTH.to_be_bytes());
     for (address, free) in slots {
         dib.extend_from_slice(&u16::from(*address).to_be_bytes());
         dib.extend_from_slice(&[0, 0b110 | u8::from(*free)]);
