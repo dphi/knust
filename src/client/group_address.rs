@@ -12,6 +12,7 @@ use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
 use crate::transport::telegram_queue::OutgoingTelegram;
 use std::fmt::{Debug, Formatter};
 use std::marker::PhantomData;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// A group address bound to DPT `T`, constructible only via
@@ -60,6 +61,49 @@ pub struct GroupAddress<T: DptValue> {
 pub struct GroupControl<T: DptValue> {
     command: GroupAddress<T>,
     state: GroupAddress<T>,
+}
+
+/// The address that produced a control update.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ControlUpdateSource {
+    /// The command address.
+    Command,
+    /// The state address, or a shared command and state address.
+    State,
+}
+
+/// Coalescing updates from a control's command and state addresses.
+#[derive(Debug)]
+pub struct ControlSubscription<T: DptValue> {
+    command: Option<GroupSubscription<T>>,
+    state: Option<GroupSubscription<T>>,
+}
+
+impl<T: DptValue> ControlSubscription<T> {
+    /// Wait for an update from either address.
+    ///
+    /// Returns `None` when both bindings close. Updates from each address
+    /// may be coalesced, and their relative order is not guaranteed.
+    pub async fn recv(&mut self) -> Option<(ControlUpdateSource, Result<T>)> {
+        loop {
+            let (source, update) = match (&mut self.command, &mut self.state) {
+                (Some(command), Some(state)) => tokio::select! {
+                    value = command.recv() => (ControlUpdateSource::Command, value),
+                    value = state.recv() => (ControlUpdateSource::State, value),
+                },
+                (Some(command), None) => (ControlUpdateSource::Command, command.recv().await),
+                (None, Some(state)) => (ControlUpdateSource::State, state.recv().await),
+                (None, None) => return None,
+            };
+            if let Some(value) = update {
+                return Some((source, value));
+            }
+            match source {
+                ControlUpdateSource::Command => self.command = None,
+                ControlUpdateSource::State => self.state = None,
+            }
+        }
+    }
 }
 
 impl<T: DptValue> GroupControl<T> {
@@ -125,6 +169,33 @@ impl<T: DptValue> GroupControl<T> {
     /// Panics if a group-address registry lock was poisoned.
     pub fn subscribe(&self) -> Result<GroupSubscription<T>> {
         self.state.subscribe()
+    }
+
+    /// Observe both command and state address updates.
+    ///
+    /// The subscription emits future updates, not existing cached values.
+    /// A shared command and state address emits once as [`ControlUpdateSource::State`].
+    ///
+    /// # Errors
+    /// Returns the errors from [`GroupAddress::subscribe`].
+    ///
+    /// # Panics
+    /// Panics if a group-address registry lock was poisoned.
+    pub fn subscribe_all(&self) -> Result<ControlSubscription<T>> {
+        let same_binding = self.command.address == self.state.address
+            && Arc::ptr_eq(
+                &self.command.knx.group_registry,
+                &self.state.knx.group_registry,
+            );
+        let command = if same_binding {
+            None
+        } else {
+            Some(self.command.subscribe()?)
+        };
+        Ok(ControlSubscription {
+            command,
+            state: Some(self.state.subscribe()?),
+        })
     }
 }
 
@@ -782,6 +853,86 @@ mod tests {
         assert!(control.latest().is_err());
         assert!(updates.recv().await.is_none());
         knx.stop().await;
+    }
+
+    #[tokio::test]
+    async fn control_subscription_tracks_both_addresses_and_closes_independently() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let command = "1/2/3".parse().expect("command address");
+        let state = "1/2/4".parse().expect("state address");
+        let control = GroupControl::new(
+            knx.group_address::<DPTSwitch>(command).expect("command"),
+            knx.group_address::<DPTSwitch>(state).expect("state"),
+        );
+        let mut updates = control.subscribe_all().expect("subscribe");
+        knx.group_registry.record_seen(command, &[1]);
+        let (source, value) = updates.recv().await.expect("command update");
+        assert_eq!(source, ControlUpdateSource::Command);
+        assert!(value.expect("valid").value());
+        knx.unregister_group_address(command)
+            .expect("unbind command");
+        knx.group_registry.record_seen(state, &[0]);
+        let (source, value) = updates.recv().await.expect("state update");
+        assert_eq!(source, ControlUpdateSource::State);
+        assert!(!value.expect("valid").value());
+        knx.group_registry.record_seen(state, &[2]);
+        assert!(updates.recv().await.expect("invalid update").1.is_err());
+        knx.unregister_group_address(state).expect("unbind state");
+        assert!(updates.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn shared_control_address_produces_one_update() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/3".parse().expect("address");
+        let group = knx.group_address::<DPTSwitch>(address).expect("bind");
+        let mut updates = GroupControl::new(group.clone(), group)
+            .subscribe_all()
+            .expect("subscribe");
+        knx.group_registry.record_seen(address, &[1]);
+        let (source, value) = updates.recv().await.expect("update");
+        assert_eq!(source, ControlUpdateSource::State);
+        assert!(value.expect("valid").value());
+        knx.unregister_group_address(address).expect("unbind");
+        assert!(updates.recv().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn control_subscription_keeps_same_address_on_different_clients() {
+        let first = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("first client");
+        let second = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("second client");
+        let address = "1/2/3".parse().expect("address");
+        let control = GroupControl::new(
+            first.group_address::<DPTSwitch>(address).expect("command"),
+            second.group_address::<DPTSwitch>(address).expect("state"),
+        );
+        let mut updates = control.subscribe_all().expect("subscribe");
+        first.group_registry.record_seen(address, &[1]);
+        assert_eq!(
+            updates.recv().await.expect("command update").0,
+            ControlUpdateSource::Command
+        );
+        second.group_registry.record_seen(address, &[0]);
+        assert_eq!(
+            updates.recv().await.expect("state update").0,
+            ControlUpdateSource::State
+        );
     }
 
     #[tokio::test]
