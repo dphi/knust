@@ -217,6 +217,78 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
 
 #[cfg(feature = "dpt")]
 #[tokio::test]
+async fn typed_response_waits_for_cemi_confirmation() {
+    use crate::protocol::CemiFrame;
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::dpt::DPTSwitch;
+
+    let knx = Knx::try_new(ConnectionConfig {
+        connection_type: ConnectionType::Routing,
+        ..Default::default()
+    })
+    .await
+    .expect("build client");
+    let switch = knx
+        .group_address::<DPTSwitch>("1/2/3".parse().expect("group address"))
+        .expect("bind switch");
+    let (connection, peer) = connected_tunnel().await;
+    let destination = connection
+        .as_any()
+        .downcast_ref::<Tunnel>()
+        .expect("tunnel")
+        .local_addr();
+    knx.connection.send_replace(Some(connection));
+    knx.start_telegram_receiving_task()
+        .await
+        .expect("start receiver");
+    knx.sending_task.replace(knx.start_telegram_sending_task());
+
+    let mut responding = tokio::spawn(async move { switch.respond(true).await });
+    let request = TunnellingRequest::parse(&receive(&peer).await.body).expect("tunnelling request");
+    let mut confirmation = CemiFrame::parse(&request.raw_cemi).expect("cEMI request");
+    assert_eq!(confirmation.apci_data, [0x41]);
+    let ack = TunnellingAck::new_with_ok_status(
+        request.communication_channel_id,
+        request.sequence_counter,
+    );
+    peer.send_to(
+        &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
+        destination,
+    )
+    .await
+    .expect("send tunnel acknowledgement");
+    assert!(
+        time::timeout(Duration::from_millis(50), &mut responding)
+            .await
+            .is_err()
+    );
+    confirmation.message_code = MessageCode::LDataCon;
+    confirmation.control_field.confirm = false;
+    let confirmation = TunnellingRequest::new(
+        7,
+        0,
+        confirmation.serialize().expect("serialize confirmation"),
+    );
+    peer.send_to(
+        &KnxIpFrame::new(ServiceType::TunnellingRequest, confirmation.serialize()).serialize(),
+        destination,
+    )
+    .await
+    .expect("send cEMI confirmation");
+    assert_eq!(
+        receive(&peer).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    time::timeout(Duration::from_secs(1), responding)
+        .await
+        .expect("response timeout")
+        .expect("response task")
+        .expect("response confirmation");
+    knx.stop().await;
+}
+
+#[cfg(feature = "dpt")]
+#[tokio::test]
 async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     use crate::error::TransportError;
     use crate::protocol::CemiFrame;
