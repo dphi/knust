@@ -2404,14 +2404,25 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             .is_err()
     );
     assert!(
+        p2p.verify_memory_range(0, &[], 15, Duration::from_secs(2))
+            .await
+            .is_err()
+    );
+    assert!(
+        p2p.verify_user_memory_range(0, &[], 15, Duration::from_secs(2))
+            .await
+            .is_err()
+    );
+    assert!(
         tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
             .await
             .is_err()
     );
 
     let reading_memory_range = tokio::spawn(async move {
+        let expected = [vec![0x11; 12], vec![0x22; 3]].concat();
         let data = p2p
-            .read_memory_range(0x1000, 15, 15, Duration::from_secs(2))
+            .verify_memory_range(0x1000, &expected, 15, Duration::from_secs(2))
             .await?;
         Ok::<_, KnxError>((p2p, data))
     });
@@ -2496,8 +2507,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_memory_range.await should succeed")
         .expect("reading_memory_range.await.expect(\"reading_memo... should succeed");
-    assert_eq!(&memory_data[..12], &[0x11; 12]);
-    assert_eq!(&memory_data[12..], &[0x22; 3]);
+    assert!(memory_data);
     let second_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -2509,8 +2519,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     let reading_user_memory_range = tokio::spawn(async move {
+        let expected = [vec![0x33; 11], vec![0x45; 5]].concat();
         let data = p2p
-            .read_user_memory_range(0xABCDE, 16, 15, Duration::from_secs(2))
+            .verify_user_memory_range(0xABCDE, &expected, 15, Duration::from_secs(2))
             .await?;
         Ok::<_, KnxError>((p2p, data))
     });
@@ -2596,8 +2607,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_user_memory_range.await should succeed")
         .expect("reading_user_memory_range.await.expect(\"reading... should succeed");
-    assert_eq!(&user_memory_data[..11], &[0x33; 11]);
-    assert_eq!(&user_memory_data[11..], &[0x44; 5]);
+    assert!(!user_memory_data);
     let second_user_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await

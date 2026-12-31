@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Read-only verification of standard and user memory ranges.
 - Routing supports a configurable multicast group and port through
   `ConnectionConfig::routing_multicast` and `KnxBuilder::routing_multicast`.
 

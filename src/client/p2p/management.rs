@@ -605,6 +605,46 @@ impl P2pConnection {
         Ok(data)
     }
 
+    /// Compare a standard-memory range with expected data without writing it.
+    /// Returns `false` when the bytes differ.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for empty data or if the range cannot be read; see
+    /// [`Self::read_memory_range`].
+    pub async fn verify_memory_range(
+        &mut self,
+        address: u16,
+        expected: &[u8],
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<bool> {
+        Ok(self
+            .read_memory_range(address, expected.len(), max_apdu_length, timeout)
+            .await?
+            == expected)
+    }
+
+    /// Compare a user-memory range with expected data without writing it.
+    /// Returns `false` when the bytes differ.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for empty data or if the range cannot be read; see
+    /// [`Self::read_user_memory_range`].
+    pub async fn verify_user_memory_range(
+        &mut self,
+        address: u32,
+        expected: &[u8],
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<bool> {
+        Ok(self
+            .read_user_memory_range(address, expected.len(), max_apdu_length, timeout)
+            .await?
+            == expected)
+    }
+
     /// Write a standard-memory range in bounded chunks, optionally reading each back.
     ///
     /// # Errors
