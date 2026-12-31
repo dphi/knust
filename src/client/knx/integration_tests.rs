@@ -2078,7 +2078,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     let writes = tokio::spawn(async move {
-        p2p.write_property_values(
+        p2p.write_property_values_verify_echo(
             crate::protocol::management::PropertyValueWrite {
                 object_index: 1,
                 property_id: 2,
@@ -2122,7 +2122,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             property_id: 2,
             count: 2,
             start_index: 20,
-            data: Vec::new(),
+            data: vec![1, 2, 3, 4],
         }
         .encode()
         .expect("crate::protocol::management::PropertyValueRespo... should succeed"),
@@ -2172,7 +2172,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             property_id: 2,
             count: 1,
             start_index: 22,
-            data: Vec::new(),
+            data: vec![5, 6],
         }
         .encode()
         .expect("crate::protocol::management::PropertyValueRespo... should succeed"),
@@ -3653,7 +3653,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             property_id: 2,
             count: 1,
             start_index: 0,
-            data: vec![0, 0],
+            data: Vec::new(),
         }
         .encode()
         .expect("encode reset response"),
@@ -3668,6 +3668,72 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .expect("response ack timeout")
         .expect("response ack");
     assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 2 }.encode());
+
+    let mismatched_echo = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values_verify_echo(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 3,
+                    start_index: 40,
+                    data: vec![1, 2, 3],
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("write timeout")
+        .expect("write");
+    let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+        .expect("decode write");
+    assert_eq!(decoded.start_index, 40);
+    assert_eq!(decoded.count, 1);
+    assert_eq!(decoded.data, [1]);
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 10 }.encode();
+    server.send(request_ack).await.expect("acknowledge write");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 40,
+            data: vec![9],
+        }
+        .encode()
+        .expect("encode response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 3 }.encode();
+    server
+        .send(response)
+        .await
+        .expect("send mismatched response");
+    let (mut p2p, result) = mismatched_echo.await.expect("write task");
+    assert!(matches!(
+        result,
+        Err(KnxError::Protocol(
+            crate::error::ProtocolError::InvalidFrame { .. }
+        ))
+    ));
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response ack timeout")
+        .expect("response ack");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 3 }.encode());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
+            .await
+            .is_err()
+    );
 
     p2p.close().await.expect("p2p.close().await should succeed");
     let disconnect = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())

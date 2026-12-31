@@ -288,6 +288,36 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
+        self.write_property_values_inner(request, max_apdu_length, timeout, false)
+            .await
+    }
+
+    /// Write a property range and check each response against the sent data.
+    ///
+    /// This checks the response echo; it does not perform a separate read-back.
+    /// A mismatch stops the write before subsequent chunks are sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::write_property_values`], or
+    /// [`ProtocolError::InvalidFrame`] if a response differs from the sent data.
+    pub async fn write_property_values_verify_echo(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<()> {
+        self.write_property_values_inner(request, max_apdu_length, timeout, true)
+            .await
+    }
+
+    async fn write_property_values_inner(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+        verify_echo: bool,
+    ) -> Result<()> {
         if max_apdu_length == 0 || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
                 details: "Property write requires a positive APDU length and count".to_owned(),
@@ -336,6 +366,12 @@ impl P2pConnection {
                         "Property write requested {chunk_count} elements at index {current_index}, got {}",
                         response.count
                     ),
+                }
+                .into());
+            }
+            if verify_echo && response.data != request.data[data_offset..data_offset + chunk_size] {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!("Property write response differs at index {current_index}"),
                 }
                 .into());
             }
