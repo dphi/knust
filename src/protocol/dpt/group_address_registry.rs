@@ -379,6 +379,23 @@ impl GroupAddressRegistry {
             .subscribe())
     }
 
+    pub(crate) fn latest_value(
+        &self,
+        address: RawGroupAddress,
+        dpt: DptType,
+    ) -> Result<GroupValueUpdate> {
+        let entries = read_lock(&self.entries);
+        let binding = entries
+            .get(&address)
+            .map(read_lock)
+            .filter(|binding| binding.dpt == dpt)
+            .ok_or_else(|| ProtocolError::DptError {
+                dpt_type: dpt.number_str(),
+                details: format!("Group address {address} is no longer bound to this DPT"),
+            })?;
+        Ok(binding.last_seen_value.clone())
+    }
+
     /// Record that a refresh `GroupValueRead` was just sent for `address`.
     /// Does not affect `last_seen`/staleness. No-op if `address` isn't
     /// registered. Its outcome is reported once a value arrives or the

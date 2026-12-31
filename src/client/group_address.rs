@@ -95,6 +95,26 @@ impl<T: DptValue> GroupAddress<T> {
         self.dpt
     }
 
+    /// Decode the most recently received value without sending a bus read.
+    ///
+    /// Returns `None` until a write or response has been received.
+    ///
+    /// # Errors
+    ///
+    /// Returns a DPT error if the value is invalid or this binding has changed.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a group-address registry lock was poisoned.
+    pub fn latest(&self) -> Result<Option<T>> {
+        self.knx
+            .group_registry
+            .latest_value(self.address, self.dpt)?
+            .as_deref()
+            .map(T::decode)
+            .transpose()
+    }
+
     /// Observe incoming writes and responses for this group address.
     ///
     /// # Errors
@@ -498,6 +518,37 @@ mod tests {
     use super::*;
     use crate::protocol::dpt::{DPTScaling, DPTSwitch};
     use crate::transport::ConnectionType;
+
+    #[tokio::test]
+    async fn typed_latest_reads_the_shared_cache_and_rejects_stale_bindings() {
+        let knx = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("build client");
+        let address = "1/2/3".parse().expect("group address");
+        let switch = knx
+            .group_address::<DPTSwitch>(address)
+            .expect("bind switch");
+        assert!(switch.latest().expect("initial value").is_none());
+        knx.group_registry.record_seen(address, &[1]);
+        assert!(
+            switch
+                .latest()
+                .expect("read cache")
+                .expect("cached value")
+                .value()
+        );
+        knx.group_registry.record_seen(address, &[2]);
+        assert!(switch.latest().is_err());
+        knx.unregister_group_address(address)
+            .expect("remove switch");
+        assert!(switch.latest().is_err());
+        knx.group_address::<DPTScaling>(address)
+            .expect("bind scaling");
+        assert!(switch.latest().is_err());
+        assert!(knx.telegram_queue.is_empty().await);
+    }
 
     #[tokio::test]
     async fn typed_responses_preserve_encoding_and_binding_until_sent() {

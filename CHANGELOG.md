@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Typed access to the latest cached group-address value.
 - Typed group-address responses for applications that answer group reads.
 - `TunnelServer::set_max_apdu_length` sets the advertised APDU limit.
 - `TunnelServer::set_bus_connected` reports the application's bus status.
