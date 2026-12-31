@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Reject out-of-range values in runtime DPT 1 and DPT 2 decoding.
 - Reconnect UDP tunnels when an incoming sequence gap persists for two seconds.
 
 ## [0.6.1]
