@@ -235,6 +235,7 @@ impl<T: DptValue> GroupAddress<T> {
             .knx
             .read_group_value(self.address, timeout_duration)
             .await?;
+        self.check_dpt_current()?;
         T::decode(&bytes)
     }
 
