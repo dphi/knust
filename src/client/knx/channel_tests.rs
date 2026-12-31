@@ -357,7 +357,6 @@ async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
         (0, 1, 1, TunnellingAck::STATUS_OK),
         (0, 1, 1, TunnellingAck::STATUS_OK),
         (1, 2, 2, TunnellingAck::STATUS_OK),
-        (5, 2, 2, TunnellingAck::STATUS_ERROR_SEQUENCE_NUMBER),
     ] {
         let frame = KnxIpFrame::new(
             ServiceType::TunnellingRequest,
@@ -386,6 +385,27 @@ async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
         assert_eq!(tunnel.expected_sequence(), expected_sequence);
         assert_eq!(queue.len().await, expected_count);
     }
+
+    let frame = KnxIpFrame::new(
+        ServiceType::TunnellingRequest,
+        TunnellingRequest::new(7, 5, cemi).serialize(),
+    );
+    Knx::handle_incoming_frame(
+        &frame.serialize(),
+        &queue,
+        &control_tx,
+        Some(7),
+        &connection,
+        None,
+        None,
+        #[cfg(feature = "secure")]
+        &RwLock::new(None),
+    )
+    .await
+    .expect("handling an out-of-order request should succeed");
+    assert_no_reply(&peer).await;
+    assert_eq!(tunnel.expected_sequence(), 2);
+    assert_eq!(queue.len().await, 2);
 }
 
 #[tokio::test]

@@ -258,23 +258,6 @@ impl Knx {
                 );
             }
             SequenceValidationResult::Invalid { expected, received } => {
-                // Send sequence error ACK and don't process
-                if let Some(tunneling_conn) = connection.as_any().downcast_ref::<Tunnel>()
-                    && let Err(e) = tunneling_conn
-                        .send_tunnelling_ack(
-                            tunnelling_request.communication_channel_id,
-                            tunnelling_request.sequence_counter,
-                            TunnellingAck::STATUS_ERROR_SEQUENCE_NUMBER,
-                        )
-                        .await
-                {
-                    log_application!(
-                        LogLevel::Warn,
-                        "Failed to send sequence error TunnellingAck: {}",
-                        e
-                    );
-                }
-
                 log_application!(
                     LogLevel::Warn,
                     "Received TunnellingRequest with invalid sequence number: expected {}, received {}. Discarding frame.",
@@ -282,8 +265,7 @@ impl Knx {
                     received
                 );
 
-                // According to KNX specification, we should drop the frame
-                // The gateway should repeat the frame or disconnect if ACK is not received
+                // Leave the request unacknowledged so the sender retries.
             }
         }
 

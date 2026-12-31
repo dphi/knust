@@ -1070,9 +1070,12 @@ impl Tunnel {
 
     /// Validate an incoming tunnelling request's sequence number.
     ///
-    /// Advances the expected number for a valid request; duplicate or invalid
-    /// requests leave it unchanged.
+    /// UDP advances the expected number for a valid request; duplicate or
+    /// invalid requests leave it unchanged. TCP accepts every sequence number.
     pub fn validate_sequence_number(&self, received: u8) -> SequenceValidationResult {
+        if self.kind == TransportKind::Tcp {
+            return SequenceValidationResult::Valid;
+        }
         let expected = self.expected_sequence_number.load(Ordering::SeqCst);
         if received == expected {
             self.expected_sequence_number
@@ -1273,6 +1276,17 @@ mod tunneling_address_tests {
             assert!(result.is_err());
         });
         tunnel.disconnect().await;
+    }
+
+    #[test]
+    fn tcp_tunnel_accepts_any_received_sequence() {
+        let tunnel = Tunnel::new_with_tcp(gateway());
+        for sequence in [7, 7, 0, u8::MAX] {
+            assert_eq!(
+                tunnel.validate_sequence_number(sequence),
+                SequenceValidationResult::Valid
+            );
+        }
     }
 
     #[tokio::test]
