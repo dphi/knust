@@ -907,10 +907,17 @@ async fn secure_connect_makes_a_guesser_wait() {
         let mut tunnel = Tunnel::new_with_udp(server.local_addr());
         assert!(tunnel.connect_secure(&wrong_security).await.is_err());
     }
+    // A handshake can take longer than the one second the third failure costs,
+    // so count the next attempt later on and get a wait that cannot run out
+    // before the right password is tried.
+    let later = std::time::Instant::now() + Duration::from_secs(5);
+    let loopback = std::net::Ipv4Addr::LOCALHOST.into();
+    assert!(server.auth_limiter.try_attempt(loopback, 1, later));
     let mut tunnel = Tunnel::new_with_udp(server.local_addr());
     assert!(tunnel.connect_secure(&client_security).await.is_err());
 
-    time::sleep(Duration::from_millis(1100)).await;
+    // The fourth attempt costs two seconds.
+    time::sleep_until(time::Instant::from_std(later + Duration::from_millis(2100))).await;
     let mut tunnel = Tunnel::new_with_udp(server.local_addr());
     tunnel
         .connect_secure(&client_security)
