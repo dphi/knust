@@ -36,6 +36,14 @@ All notable changes to this project are documented in this file.
 - Reject out-of-range values in runtime DPT 1 and DPT 2 decoding.
 - Reject out-of-range values in DPT 3 control decoding.
 - Reconnect UDP tunnels when an incoming sequence gap persists for two seconds.
+- `TunnelServer::disconnect_user` closes the sessions of one secure user and
+  leaves everyone else connected.
+
+### Security
+
+- A secure `TunnelServer` slows down password guessing. After three failed
+  attempts from one address for one user, each further attempt doubles the
+  wait before the next is checked, up to five minutes.
 
 ## [0.6.1]
 
