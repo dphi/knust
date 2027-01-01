@@ -8,6 +8,14 @@ All notable changes to this project are documented in this file.
 
 - `ConnectionConfig::bind_device` restricts a tunnel to one network interface,
   for gateways that share an IP address behind different interfaces (Linux).
+- `TunnelServer::disconnect_user` closes the sessions of one secure user and
+  leaves everyone else connected.
+
+### Security
+
+- A secure `TunnelServer` slows down password guessing. After three failed
+  attempts from one address for one user, each further attempt doubles the
+  wait before the next is checked, up to five minutes.
 
 ## [0.6.1]
 
