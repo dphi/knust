@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file.
 - Read-only verification of standard and user memory ranges.
 - Routing supports a configurable multicast group and port through
   `ConnectionConfig::routing_multicast` and `KnxBuilder::routing_multicast`.
+- `ConnectionConfig::bind_device` restricts a tunnel to one network interface,
+  for gateways that share an IP address behind different interfaces (Linux).
 
 ### Changed
 

@@ -23,6 +23,20 @@ use crate::error::{Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 
+/// Restrict a socket to one network interface, or fail where that is impossible.
+macro_rules! bind_to_device {
+    ($socket:expr, $device:expr) => {{
+        let bound: std::io::Result<()> = match $device {
+            None => Ok(()),
+            #[cfg(any(target_os = "android", target_os = "fuchsia", target_os = "linux"))]
+            Some(device) => $socket.bind_device(Some(device.as_bytes())),
+            #[cfg(not(any(target_os = "android", target_os = "fuchsia", target_os = "linux")))]
+            Some(_) => Err(std::io::ErrorKind::Unsupported.into()),
+        };
+        bound
+    }};
+}
+
 /// The kind of byte transport backing a tunnel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -98,12 +112,13 @@ impl UdpFrameTransport {
     /// Returns [`TransportError::SocketError`] if binding, connecting, or
     /// querying the local address of the UDP socket fails.
     pub async fn connect(gateway_addr: SocketAddr) -> Result<ConnectedFrameTransport<Self>> {
-        Self::connect_from(gateway_addr, None).await
+        Self::connect_from(gateway_addr, None, None).await
     }
 
     pub(super) async fn connect_from(
         gateway_addr: SocketAddr,
         local_ip: Option<IpAddr>,
+        device: Option<&str>,
     ) -> Result<ConnectedFrameTransport<Self>> {
         let local_ip = local_ip.unwrap_or_else(|| match gateway_addr {
             SocketAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
@@ -115,6 +130,10 @@ impl UdpFrameTransport {
                 operation: "bind".to_owned(),
                 source,
             })?;
+        bind_to_device!(socket, device).map_err(|source| TransportError::SocketError {
+            operation: "bind_device".to_owned(),
+            source,
+        })?;
         socket
             .connect(gateway_addr)
             .await
@@ -200,13 +219,14 @@ impl TcpFrameTransport {
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
     ) -> Result<ConnectedFrameTransport<Self>> {
-        Self::connect_from(gateway_addr, connect_timeout, None).await
+        Self::connect_from(gateway_addr, connect_timeout, None, None).await
     }
 
     pub(super) async fn connect_from(
         gateway_addr: SocketAddr,
         connect_timeout: Duration,
         local_ip: Option<IpAddr>,
+        device: Option<&str>,
     ) -> Result<ConnectedFrameTransport<Self>> {
         let socket = match gateway_addr {
             SocketAddr::V4(_) => TcpSocket::new_v4(),
@@ -216,6 +236,7 @@ impl TcpFrameTransport {
             if let Some(ip) = local_ip {
                 socket.bind(SocketAddr::new(ip, 0))?;
             }
+            bind_to_device!(socket, device)?;
             Ok(socket)
         })
         .map_err(|source| TransportError::SocketError {
@@ -328,6 +349,34 @@ mod tests {
         f.extend_from_slice(&total_length.to_be_bytes());
         f.resize(total_length as usize, 0xAB);
         f
+    }
+
+    #[tokio::test]
+    async fn an_unusable_interface_fails_the_connection() {
+        let gateway = "127.0.0.1:3671".parse().expect("valid address");
+        let error = UdpFrameTransport::connect_from(gateway, None, Some("nosuchif0")).await;
+        let Err(error) = error else {
+            panic!("a missing interface must not be ignored");
+        };
+        assert!(error.to_string().contains("bind_device"), "{error}");
+        let tcp = TcpFrameTransport::connect_from(
+            gateway,
+            std::time::Duration::from_secs(1),
+            None,
+            Some("nosuchif0"),
+        )
+        .await;
+        assert!(tcp.is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn the_loopback_interface_reaches_a_local_gateway() {
+        let gateway = UdpSocket::bind("127.0.0.1:0").await.expect("bind gateway");
+        let address = gateway.local_addr().expect("gateway address");
+        UdpFrameTransport::connect_from(address, None, Some("lo"))
+            .await
+            .expect("binding to lo reaches loopback");
     }
 
     #[tokio::test]

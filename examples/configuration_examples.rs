@@ -29,6 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .expect("example gateway address is valid"),
         ),
         local_ip: None, // Auto-detect
+        bind_device: None,
         individual_address: "1.1.240".parse()?,
         security: None,
         timeout: std::time::Duration::from_millis(5000),
@@ -52,6 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("----------------------------------------------");
 
     let routing_config = ConnectionConfig {
+        bind_device: None,
         connection_type: ConnectionType::Routing,
         gateway: None,
         local_ip: Some(
@@ -91,6 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let advanced_config = ConnectionConfig {
+        bind_device: None,
         connection_type: ConnectionType::Tunneling,
         gateway: Some(
             "192.168.1.100:3671"
@@ -147,6 +150,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .expect("example gateway address is valid"),
         ),
         local_ip: None,
+        bind_device: None,
         individual_address: "1.1.243".parse()?,
         security: Some(security_config),
         timeout: std::time::Duration::from_secs(15),

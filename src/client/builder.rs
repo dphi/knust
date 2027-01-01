@@ -129,6 +129,13 @@ impl KnxBuilder {
         self
     }
 
+    /// Use only this network interface for a tunnel (Linux only).
+    #[must_use]
+    pub fn bind_device(mut self, interface: impl Into<String>) -> Self {
+        self.config.bind_device = Some(interface.into());
+        self
+    }
+
     /// Set the source address for routing or a tunnel without an assigned address.
     #[must_use]
     pub fn individual_address(mut self, address: IndividualAddress) -> Self {
@@ -355,5 +362,16 @@ mod debug_tests {
         let output = format!("{builder:?}");
         assert!(!output.contains(&device_password));
         assert!(!output.contains(&user_password));
+    }
+}
+
+#[cfg(test)]
+mod bind_device_tests {
+    use super::*;
+
+    #[test]
+    fn the_builder_sets_the_interface() {
+        let builder = KnxBuilder::new().bind_device("wg-site1");
+        assert_eq!(builder.config.bind_device.as_deref(), Some("wg-site1"));
     }
 }

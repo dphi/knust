@@ -43,6 +43,7 @@ async fn main() -> Result<(), KnxError> {
         connection_type: ConnectionType::TcpTunneling,
         gateway: Some(std::net::SocketAddr::new(gateway_ip, gateway_port)),
         local_ip: None, // Let the system choose
+        bind_device: None,
         individual_address: "1.1.240".parse()?,
         security: None,
         timeout: Duration::from_millis(5000),

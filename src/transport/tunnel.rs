@@ -95,6 +95,7 @@ pub struct Tunnel {
     transport: StdMutex<Option<Arc<dyn FrameTransport>>>,
     gateway_addr: SocketAddr,
     local_ip: Option<std::net::IpAddr>,
+    bind_device: Option<String>,
     local_addr: StdMutex<Option<SocketAddr>>,
     local_hpai: Hpai,
     channel_id: u8,
@@ -189,6 +190,7 @@ impl Tunnel {
             transport: StdMutex::new(None),
             gateway_addr,
             local_ip: None,
+            bind_device: None,
             local_addr: StdMutex::new(None),
             local_hpai,
             channel_id: 0,
@@ -283,8 +285,12 @@ impl Tunnel {
     async fn establish_transport(&self) -> Result<Arc<dyn FrameTransport>> {
         let (transport, local): (Arc<dyn FrameTransport>, SocketAddr) = match self.kind {
             TransportKind::Udp => {
-                let connected =
-                    UdpFrameTransport::connect_from(self.gateway_addr, self.local_ip).await?;
+                let connected = UdpFrameTransport::connect_from(
+                    self.gateway_addr,
+                    self.local_ip,
+                    self.bind_device.as_deref(),
+                )
+                .await?;
                 (Arc::new(connected.transport), connected.local_addr)
             }
             TransportKind::Tcp => {
@@ -292,6 +298,7 @@ impl Tunnel {
                     self.gateway_addr,
                     self.connection_timeout,
                     self.local_ip,
+                    self.bind_device.as_deref(),
                 )
                 .await?;
                 (Arc::new(connected.transport), connected.local_addr)
@@ -312,8 +319,13 @@ impl Tunnel {
         Ok(transport)
     }
 
-    pub(crate) fn bind_to(mut self, local_ip: Option<std::net::IpAddr>) -> Self {
+    pub(crate) fn bind_to(
+        mut self,
+        local_ip: Option<std::net::IpAddr>,
+        bind_device: Option<String>,
+    ) -> Self {
         self.local_ip = local_ip;
+        self.bind_device = bind_device;
         self
     }
 
