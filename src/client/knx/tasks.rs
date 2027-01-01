@@ -381,6 +381,27 @@ impl Knx {
                     .downcast_ref::<Tunnel>()
                     .map(Tunnel::channel_id);
 
+                if connection
+                    .as_any()
+                    .downcast_ref::<Tunnel>()
+                    .is_some_and(Tunnel::receive_sequence_gap_expired)
+                {
+                    let _ = control_tx
+                        .send(ConnectionControlMessage {
+                            event: ConnectionControlEvent::TunnelLost {
+                                channel_id: channel_id.unwrap_or(0),
+                                reason: "Tunnelling receive sequence gap timed out".to_string(),
+                            },
+                            connection: connection.clone(),
+                        })
+                        .await;
+                    tokio::select! {
+                        _ = active.changed() => {}
+                        () = tokio::time::sleep(Duration::from_millis(100)) => {}
+                    }
+                    continue;
+                }
+
                 tokio::select! {
                     () = async {
                         match heartbeat_lost.as_ref() {

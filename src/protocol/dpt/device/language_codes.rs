@@ -104,11 +104,11 @@ impl<'payload> CodeView<'payload> {
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     crate::protocol::dpt::device::language_codes::decode_code(
         bytes,
-        /* uppercase */ dpt.sub() == 2,
+        /* uppercase */ dpt.sub_or_zero() == 2,
     )?;
     Ok(DptView::Code(CodeView {
         data: bytes,
-        uppercase: dpt.sub() == 2,
+        uppercase: dpt.sub_or_zero() == 2,
     }))
 }
 
@@ -118,7 +118,7 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
         DptPayload::String(value) => {
             Ok(crate::protocol::dpt::device::language_codes::encode_code(
                 value,
-                /* uppercase */ dpt.sub() == 2,
+                /* uppercase */ dpt.sub_or_zero() == 2,
             )?
             .to_vec())
         }

@@ -127,8 +127,7 @@ macro_rules! relative {
         impl $dpt {
             /// Encode the channel controls.
             ///
-            /// Only the low four bits of each control are encoded. Any higher
-            /// bits retained by a control decoded from raw bytes are discarded.
+            /// Only the low four bits of each control are encoded.
             #[must_use]
             pub fn new(value: $value) -> Self {
                 Self(value.encode())
@@ -301,7 +300,7 @@ pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayloa
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlDimming, DPTRelativeControlRGBW, DptValue, RelativeControlRGBW};
+    use super::{DPTRelativeControlRGBW, DptValue, RelativeControlRGBW};
 
     #[test]
     fn relative_color_constructor_encodes_channel_controls() {
@@ -314,16 +313,9 @@ mod tests {
 
     #[test]
     fn relative_color_constructor_discards_reserved_control_bits() {
-        let control = ControlDimming::from_bytes(&[0xf1])
-            .expect("ControlDimming::from_bytes(&[0xf1]) should succeed");
-        let value = RelativeControlRGBW {
-            red: Some(control),
-            green: None,
-            blue: None,
-            white: None,
-        };
-
-        let encoded = DPTRelativeControlRGBW::new(value);
+        let received = DPTRelativeControlRGBW::from_bytes(&[0xf1, 0, 0, 0, 8])
+            .expect("relative color should decode");
+        let encoded = DPTRelativeControlRGBW::new(received.value());
         assert_eq!(
             encoded.value().red.expect("red should succeed").as_bytes(),
             &[0x01]

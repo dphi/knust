@@ -211,6 +211,7 @@ impl TestConfig {
             timeout: self.test_timeout(),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         })
     }
 
@@ -227,6 +228,7 @@ impl TestConfig {
             timeout: self.test_timeout(),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         })
     }
 
@@ -243,6 +245,7 @@ impl TestConfig {
             timeout: self.test_timeout(),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         }
     }
 }

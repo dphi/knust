@@ -11,6 +11,28 @@ use crate::protocol::management::{
 };
 use std::time::Duration;
 
+// APCI/count and the two-byte address, excluding the leading TPCI octet.
+const MEMORY_HEADER_OCTETS: usize = 3;
+// Extended APCI and the two-byte address, excluding the leading TPCI octet.
+const USER_MEMORY_HEADER_OCTETS: usize = 4;
+// Extended APCI and the property address, excluding the leading TPCI octet.
+const PROPERTY_VALUE_HEADER_OCTETS: usize = 5;
+
+fn property_elements_per_apdu(max_apdu_length: usize, element_size: usize) -> Result<u8> {
+    let count = max_apdu_length
+        .saturating_sub(PROPERTY_VALUE_HEADER_OCTETS)
+        .checked_div(element_size)
+        .unwrap_or(0)
+        .min(15);
+    if count == 0 {
+        return Err(ProtocolError::InvalidFrame {
+            details: "One property element does not fit within the APDU length limit".to_owned(),
+        }
+        .into());
+    }
+    Ok(count as u8)
+}
+
 /// One interface object and its discovered property descriptions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -53,6 +75,8 @@ impl P2pConnection {
 
     /// Read a property value range, splitting it into APDUs that fit the negotiated limit.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid range or APDU limit,
@@ -64,9 +88,9 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
-        if max_apdu_length == 0 || request.count == 0 {
+        if max_apdu_length <= PROPERTY_VALUE_HEADER_OCTETS || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
-                details: "Property read requires a positive APDU length and element count"
+                details: "Property read requires an APDU large enough for one data byte and a positive element count"
                     .to_owned(),
             }
             .into());
@@ -131,7 +155,7 @@ impl P2pConnection {
                 }
                 element_size = Some(response_size);
                 max_elements_per_chunk =
-                    (max_apdu_length.saturating_sub(6) / response_size).clamp(1, 15) as u8;
+                    property_elements_per_apdu(max_apdu_length, response_size)?;
             }
             data.extend(response.data);
             remaining -= chunk_count;
@@ -249,6 +273,10 @@ impl P2pConnection {
 
     /// Write a property value range, splitting it into APDUs that fit the negotiated limit.
     ///
+    /// Index zero may be used to reset an array property. As with other
+    /// writes, the caller is responsible for supplying the correct value.
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid range, APDU limit,
@@ -260,10 +288,67 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<()> {
-        if max_apdu_length == 0 || request.count == 0 || request.start_index == 0 {
+        self.write_property_values_inner(request, max_apdu_length, timeout, false, None)
+            .await
+    }
+
+    /// Write a property range and check each response against the sent data.
+    ///
+    /// This checks the response echo; it does not perform a separate read-back.
+    /// A mismatch stops the write before subsequent chunks are sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::write_property_values`], or
+    /// [`ProtocolError::InvalidFrame`] if a response differs from the sent data.
+    pub async fn write_property_values_verify_echo(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<()> {
+        self.write_property_values_inner(request, max_apdu_length, timeout, true, None)
+            .await
+    }
+
+    /// Write a property range and collect the data returned by each response.
+    ///
+    /// Responses are concatenated in request order. Devices may return empty
+    /// data; use [`Self::write_property_values_verify_echo`] to check an echo.
+    /// If a later chunk fails, earlier writes may already have taken effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as [`Self::write_property_values`].
+    pub async fn write_property_values_with_response(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<Vec<u8>> {
+        let mut responses = Vec::new();
+        self.write_property_values_inner(
+            request,
+            max_apdu_length,
+            timeout,
+            false,
+            Some(&mut responses),
+        )
+        .await?;
+        Ok(responses)
+    }
+
+    async fn write_property_values_inner(
+        &mut self,
+        request: PropertyValueWrite,
+        max_apdu_length: usize,
+        timeout: Duration,
+        verify_echo: bool,
+        mut responses: Option<&mut Vec<u8>>,
+    ) -> Result<()> {
+        if max_apdu_length == 0 || request.count == 0 {
             return Err(ProtocolError::InvalidFrame {
-                details: "Property write requires a positive APDU length, count, and start index"
-                    .to_owned(),
+                details: "Property write requires a positive APDU length and count".to_owned(),
             }
             .into());
         }
@@ -283,20 +368,13 @@ impl P2pConnection {
             .into());
         }
         let element_size = request.data.len() / element_count;
-        let max_elements_per_chunk = (max_apdu_length.saturating_sub(6) / element_size).min(15);
-        if max_elements_per_chunk == 0 {
-            return Err(ProtocolError::InvalidFrame {
-                details: "One property element does not fit within the APDU length limit"
-                    .to_owned(),
-            }
-            .into());
-        }
+        let max_elements_per_chunk = property_elements_per_apdu(max_apdu_length, element_size)?;
 
         let mut current_index = request.start_index;
         let mut remaining = request.count;
         let mut data_offset = 0;
         while remaining > 0 {
-            let chunk_count = remaining.min(max_elements_per_chunk as u8);
+            let chunk_count = remaining.min(max_elements_per_chunk);
             let chunk_size = usize::from(chunk_count) * element_size;
             let response = self
                 .write_property_value(
@@ -318,6 +396,15 @@ impl P2pConnection {
                     ),
                 }
                 .into());
+            }
+            if verify_echo && response.data != request.data[data_offset..data_offset + chunk_size] {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!("Property write response differs at index {current_index}"),
+                }
+                .into());
+            }
+            if let Some(responses) = &mut responses {
+                responses.extend_from_slice(&response.data);
             }
             current_index += u16::from(chunk_count);
             remaining -= chunk_count;
@@ -484,6 +571,8 @@ impl P2pConnection {
 
     /// Read a standard-memory range in response-sized chunks.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
@@ -496,13 +585,16 @@ impl P2pConnection {
         max_apdu_length: usize,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
-        if count == 0 || max_apdu_length <= 4 || count > 0x1_0000 - usize::from(address) {
+        if count == 0
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || count > 0x1_0000 - usize::from(address)
+        {
             return Err(ProtocolError::InvalidFrame {
                 details: "Memory read count, APDU length, or address range is invalid".to_owned(),
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 4).min(63);
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
         let mut data = Vec::with_capacity(count);
         let mut current_address = usize::from(address);
         while data.len() < count {
@@ -533,6 +625,8 @@ impl P2pConnection {
 
     /// Read a user-memory range in response-sized chunks.
     ///
+    /// `max_apdu_length` excludes the leading TPCI octet.
+    ///
     /// # Errors
     ///
     /// Returns [`ProtocolError::InvalidFrame`] for an invalid count, APDU limit,
@@ -546,7 +640,7 @@ impl P2pConnection {
         timeout: Duration,
     ) -> Result<Vec<u8>> {
         if count == 0
-            || max_apdu_length <= 5
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
             || address > 0x10_0000
             || count > 0x10_0000 - address as usize
         {
@@ -556,7 +650,7 @@ impl P2pConnection {
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 5).min(15);
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
         let mut data = Vec::with_capacity(count);
         let mut current_address = address;
         while data.len() < count {
@@ -585,6 +679,112 @@ impl P2pConnection {
         Ok(data)
     }
 
+    /// Compare a standard-memory range with expected data without writing it.
+    /// Returns `false` at the first mismatching chunk, without reading further.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for empty data or if the range cannot be read; see
+    /// [`Self::read_memory_range`].
+    pub async fn verify_memory_range(
+        &mut self,
+        address: u16,
+        expected: &[u8],
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<bool> {
+        if expected.is_empty()
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || expected.len() > 0x1_0000 - usize::from(address)
+        {
+            return Err(ProtocolError::InvalidFrame {
+                details: "Memory read count, APDU length, or address range is invalid".to_owned(),
+            }
+            .into());
+        }
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
+        for (index, chunk) in expected.chunks(chunk_limit).enumerate() {
+            let current_address = usize::from(address) + index * chunk_limit;
+            let response = self
+                .read_memory(
+                    MemoryRead {
+                        address: current_address as u16,
+                        count: chunk.len() as u8,
+                    },
+                    timeout,
+                )
+                .await?;
+            if usize::from(response.count) != chunk.len() || response.data.len() != chunk.len() {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!(
+                        "Memory read at 0x{current_address:04X} requested {} bytes, got {}",
+                        chunk.len(),
+                        response.count
+                    ),
+                }
+                .into());
+            }
+            if response.data != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Compare a user-memory range with expected data without writing it.
+    /// Returns `false` at the first mismatching chunk, without reading further.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for empty data or if the range cannot be read; see
+    /// [`Self::read_user_memory_range`].
+    pub async fn verify_user_memory_range(
+        &mut self,
+        address: u32,
+        expected: &[u8],
+        max_apdu_length: usize,
+        timeout: Duration,
+    ) -> Result<bool> {
+        if expected.is_empty()
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
+            || address > 0x10_0000
+            || expected.len() > 0x10_0000 - address as usize
+        {
+            return Err(ProtocolError::InvalidFrame {
+                details: "User memory read count, APDU length, or address range is invalid"
+                    .to_owned(),
+            }
+            .into());
+        }
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
+        for (index, chunk) in expected.chunks(chunk_limit).enumerate() {
+            let current_address = address + (index * chunk_limit) as u32;
+            let response = self
+                .read_user_memory(
+                    UserMemoryRead {
+                        address: current_address,
+                        count: chunk.len() as u8,
+                    },
+                    timeout,
+                )
+                .await?;
+            if usize::from(response.count) != chunk.len() || response.data.len() != chunk.len() {
+                return Err(ProtocolError::InvalidFrame {
+                    details: format!(
+                        "User memory read at 0x{current_address:05X} requested {} bytes, got {}",
+                        chunk.len(),
+                        response.count
+                    ),
+                }
+                .into());
+            }
+            if response.data != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// Write a standard-memory range in bounded chunks, optionally reading each back.
     ///
     /// # Errors
@@ -600,13 +800,16 @@ impl P2pConnection {
         verify: WriteVerification,
         timeout: Duration,
     ) -> Result<()> {
-        if data.is_empty() || max_apdu_length <= 4 || data.len() > 0x1_0000 - usize::from(address) {
+        if data.is_empty()
+            || max_apdu_length <= MEMORY_HEADER_OCTETS
+            || data.len() > 0x1_0000 - usize::from(address)
+        {
             return Err(ProtocolError::InvalidFrame {
                 details: "Memory write data, APDU length, or address range is invalid".to_owned(),
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 4).min(63);
+        let chunk_limit = (max_apdu_length - MEMORY_HEADER_OCTETS).min(63);
         let mut offset = 0;
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];
@@ -654,7 +857,7 @@ impl P2pConnection {
         timeout: Duration,
     ) -> Result<()> {
         if data.is_empty()
-            || max_apdu_length <= 5
+            || max_apdu_length <= USER_MEMORY_HEADER_OCTETS
             || address > 0x10_0000
             || data.len() > 0x10_0000 - address as usize
         {
@@ -664,7 +867,7 @@ impl P2pConnection {
             }
             .into());
         }
-        let chunk_limit = (max_apdu_length - 5).min(15);
+        let chunk_limit = (max_apdu_length - USER_MEMORY_HEADER_OCTETS).min(15);
         let mut offset = 0;
         while offset < data.len() {
             let chunk = &data[offset..(offset + chunk_limit).min(data.len())];
@@ -949,9 +1152,9 @@ impl P2pConnection {
                 .into());
             }
 
-            let mut properties = Vec::new();
+            let mut properties = vec![first_property];
             let mut found_property_end = false;
-            for property_index in 0..=u8::MAX {
+            for property_index in 1..=u8::MAX {
                 let property = self
                     .read_property_description(
                         PropertyDescriptionRead {
@@ -992,5 +1195,26 @@ impl P2pConnection {
             details: "Interface object scan ended without a terminator".to_owned(),
         }
         .into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::property_elements_per_apdu;
+
+    #[test]
+    fn property_chunk_size_requires_one_complete_element() {
+        assert!(property_elements_per_apdu(5, 1).is_err());
+        assert!(property_elements_per_apdu(6, 2).is_err());
+        assert!(property_elements_per_apdu(15, 0).is_err());
+        assert_eq!(property_elements_per_apdu(6, 1).expect("one byte fits"), 1);
+        assert_eq!(
+            property_elements_per_apdu(9, 2).expect("two elements fit"),
+            2
+        );
+        assert_eq!(
+            property_elements_per_apdu(100, 1).expect("protocol count limit"),
+            15
+        );
     }
 }

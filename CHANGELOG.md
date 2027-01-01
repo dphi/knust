@@ -6,8 +6,38 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Typed switch control with feedback, inversion, change subscriptions, optional read responses, and automatic off with passive addresses.
+- Typed group controls with separate command, state, and passive addresses, and change tracking.
+- Optional response-echo checks and response data for chunked property writes.
+
+- Typed access to the latest cached group-address value.
+- Typed group-address responses for applications that answer group reads.
+- `TunnelServer::set_max_apdu_length` sets the advertised APDU limit.
+- `TunnelServer::set_bus_connected` reports the application's bus status.
+- Generic DPT identities for common bit, integer, and floating-point values.
+- Read-only verification of standard and user memory ranges.
+- Routing supports a configurable multicast group and port through
+  `ConnectionConfig::routing_multicast` and `KnxBuilder::routing_multicast`.
 - `ConnectionConfig::bind_device` restricts a tunnel to one network interface,
   for gateways that share an IP address behind different interfaces (Linux).
+
+### Changed
+
+- Interface-object scans reuse the first property response.
+- Memory verification stops after the first mismatching chunk.
+- Tunnel servers advertise a 15-byte APDU limit by default.
+- Tunnel servers report unknown bus status until the application supplies it.
+- **Breaking:** `DptType::sub` returns an optional subtype number.
+- **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
+
+### Fixed
+
+- Allow property writes at index zero for array resets.
+- Preserve and acknowledge device-management indications during heartbeats.
+- Reject property reads when an element cannot fit in the APDU limit.
+- Reject out-of-range values in runtime DPT 1 and DPT 2 decoding.
+- Reject out-of-range values in DPT 3 control decoding.
+- Reconnect UDP tunnels when an incoming sequence gap persists for two seconds.
 - `TunnelServer::disconnect_user` closes the sessions of one secure user and
   leaves everyone else connected.
 

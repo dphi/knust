@@ -272,7 +272,7 @@ impl<'payload> StrView<'payload> {
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     let view = StrView {
         data: bytes,
-        latin1: dpt.sub() == 1,
+        latin1: dpt.sub_or_zero() == 1,
     };
     log_protocol!(
         LogLevel::Trace,
@@ -288,7 +288,7 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match payload {
         DptPayload::String(s) => {
-            let bytes = if dpt.sub() == 1 {
+            let bytes = if dpt.sub_or_zero() == 1 {
                 crate::protocol::dpt::basic::string::encode_latin1_payload(s)?
             } else {
                 crate::protocol::dpt::basic::string::encode_ascii_payload(s)?

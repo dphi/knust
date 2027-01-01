@@ -260,6 +260,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
         timeout: Duration::from_millis(5000),
         auto_reconnect: false,
         reconnect_backoff: BackoffConfig::default(),
+        ..Default::default()
     };
 
     let knx = Knx::try_new(config).await?;

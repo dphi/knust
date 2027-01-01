@@ -30,6 +30,7 @@ fn arb_connection_config() -> impl Strategy<Value = ConnectionConfig> {
                 timeout: Duration::from_millis(timeout_ms),
                 auto_reconnect: false,
                 reconnect_backoff: BackoffConfig::default(),
+                ..Default::default()
             },
         )
 }
@@ -193,6 +194,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: true,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
 
         let knx = Knx::try_new(config)
@@ -213,6 +215,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
 
         let knx = Knx::try_new(config)
@@ -249,6 +252,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
 
         let knx = Knx::try_new(config)
@@ -272,8 +276,12 @@ mod unit_tests {
     #[tokio::test]
     async fn test_knx_builder() {
         // Test builder with routing connection
+        let multicast = "239.255.42.1:3672"
+            .parse()
+            .expect("multicast endpoint should parse");
         let knx = Knx::builder()
             .connection_type(ConnectionType::Routing)
+            .routing_multicast(multicast)
             .timeout(Duration::from_millis(3000))
             .auto_reconnect(crate::AutoReconnect::Disabled)
             .build()
@@ -282,6 +290,7 @@ mod unit_tests {
 
         assert_eq!(knx.state(), ConnectionState::Disconnected);
         assert_eq!(knx.config().connection_type, ConnectionType::Routing);
+        assert_eq!(knx.config().routing_multicast, multicast);
         assert_eq!(knx.config().timeout, Duration::from_secs(3));
         assert!(!knx.config().auto_reconnect);
     }
@@ -298,6 +307,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
 
         let knx = Knx::try_new(config)
@@ -324,6 +334,7 @@ mod unit_tests {
             timeout: Duration::from_millis(10000),
             auto_reconnect: true,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
 
         let knx = Knx::try_new(config.clone())
@@ -353,6 +364,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
         let knx = Knx::try_new(config)
             .await
@@ -434,6 +446,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
         let knx = Knx::try_new(config)
             .await
@@ -529,6 +542,7 @@ mod unit_tests {
             timeout: Duration::from_millis(5000),
             auto_reconnect: false,
             reconnect_backoff: BackoffConfig::default(),
+            ..Default::default()
         };
         let knx = Knx::try_new(config)
             .await

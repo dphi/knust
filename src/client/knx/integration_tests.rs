@@ -109,6 +109,49 @@ fn parse_cemi_to_telegram_classifies_group_value_write() {
     assert_ne!(telegram.telegram_type, TelegramType::GroupValueResponse);
 }
 
+#[cfg(all(feature = "server", feature = "dpt"))]
+#[tokio::test]
+async fn switch_auto_off_follows_an_incoming_tunnel_write() {
+    use crate::client::{GroupControl, Switch};
+    use crate::protocol::dpt::DPTSwitch;
+    use crate::transport::TunnelServer;
+
+    let client_address = IndividualAddress::new(1, 1, 8);
+    let server = TunnelServer::bind("127.0.0.1:0".parse().expect("address"), client_address)
+        .await
+        .expect("bind server");
+    let knx = Knx::builder()
+        .connection_type(ConnectionType::Tunneling)
+        .gateway(server.local_addr())
+        .individual_address(client_address)
+        .build()
+        .await
+        .expect("build client");
+    knx.connect().await.expect("connect");
+    knx.start().await.expect("start");
+    let address = RawGroupAddress::new(MainGroup::new(1), MiddleGroup::new(2), 3);
+    let group = knx.group_address::<DPTSwitch>(address).expect("group");
+    let switch = Switch::new(GroupControl::new(group.clone(), group), false);
+    let timer = switch
+        .enable_auto_off(Duration::from_millis(20))
+        .await
+        .expect("enable timer");
+    let mut traffic = server.subscribe();
+    let mut incoming = Telegram::group_write(address, vec![1]);
+    incoming.source = IndividualAddress::new(1, 1, 9);
+    server.send(incoming).await.expect("send on");
+    let off = tokio::time::timeout(Duration::from_secs(2), traffic.recv())
+        .await
+        .expect("off timeout")
+        .expect("off telegram");
+    assert_eq!(off.destination, Address::Group(address));
+    assert_eq!(off.telegram_type, TelegramType::GroupValueWrite);
+    assert_eq!(off.payload, [0]);
+    timer.close().await;
+    knx.shutdown().await.expect("shutdown");
+    server.shutdown();
+}
+
 #[cfg(feature = "server")]
 #[tokio::test]
 async fn tunnel_server_loopback_round_trips_group_telegrams() {
@@ -1915,6 +1958,22 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .is_err()
     );
+    for max_apdu_length in [0, 5] {
+        assert!(
+            p2p.read_property_values(
+                crate::protocol::management::PropertyValueRead {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 1,
+                    start_index: 1,
+                },
+                max_apdu_length,
+                Duration::from_secs(2),
+            )
+            .await
+            .is_err()
+        );
+    }
     assert!(
         tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
             .await
@@ -1930,7 +1989,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
                     count: 3,
                     start_index: 10,
                 },
-                15,
+                9,
                 Duration::from_secs(2),
             )
             .await?;
@@ -2062,7 +2121,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     let writes = tokio::spawn(async move {
-        p2p.write_property_values(
+        p2p.write_property_values_verify_echo(
             crate::protocol::management::PropertyValueWrite {
                 object_index: 1,
                 property_id: 2,
@@ -2070,7 +2129,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
                 start_index: 20,
                 data: vec![1, 2, 3, 4, 5, 6],
             },
-            10,
+            9,
             Duration::from_secs(2),
         )
         .await?;
@@ -2106,7 +2165,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             property_id: 2,
             count: 2,
             start_index: 20,
-            data: Vec::new(),
+            data: vec![1, 2, 3, 4],
         }
         .encode()
         .expect("crate::protocol::management::PropertyValueRespo... should succeed"),
@@ -2156,7 +2215,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             property_id: 2,
             count: 1,
             start_index: 22,
-            data: Vec::new(),
+            data: vec![5, 6],
         }
         .encode()
         .expect("crate::protocol::management::PropertyValueRespo... should succeed"),
@@ -2404,14 +2463,25 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             .is_err()
     );
     assert!(
+        p2p.verify_memory_range(0, &[], 15, Duration::from_secs(2))
+            .await
+            .is_err()
+    );
+    assert!(
+        p2p.verify_user_memory_range(0, &[], 15, Duration::from_secs(2))
+            .await
+            .is_err()
+    );
+    assert!(
         tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
             .await
             .is_err()
     );
 
     let reading_memory_range = tokio::spawn(async move {
+        let expected = [vec![0x11; 12], vec![0x22; 3]].concat();
         let data = p2p
-            .read_memory_range(0x1000, 15, 15, Duration::from_secs(2))
+            .verify_memory_range(0x1000, &expected, 15, Duration::from_secs(2))
             .await?;
         Ok::<_, KnxError>((p2p, data))
     });
@@ -2423,7 +2493,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&first_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        11
+        12
     );
     let mut first_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     first_memory_chunk_ack.source = device_address;
@@ -2437,8 +2507,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::MemoryResponse {
             address: 0x1000,
-            count: 11,
-            data: vec![0x11; 11],
+            count: 12,
+            data: vec![0x11; 12],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2466,7 +2536,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&second_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        4
+        3
     );
     let mut second_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     second_memory_chunk_ack.source = device_address;
@@ -2479,9 +2549,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut second_memory_chunk_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::MemoryResponse {
-            address: 0x100B,
-            count: 4,
-            data: vec![0x22; 4],
+            address: 0x100C,
+            count: 3,
+            data: vec![0x22; 3],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2496,8 +2566,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_memory_range.await should succeed")
         .expect("reading_memory_range.await.expect(\"reading_memo... should succeed");
-    assert_eq!(&memory_data[..11], &[0x11; 11]);
-    assert_eq!(&memory_data[11..], &[0x22; 4]);
+    assert!(memory_data);
     let second_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -2509,8 +2578,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     let reading_user_memory_range = tokio::spawn(async move {
+        let expected = [vec![0x33; 11], vec![0x45; 5]].concat();
         let data = p2p
-            .read_user_memory_range(0xABCDE, 16, 15, Duration::from_secs(2))
+            .verify_user_memory_range(0xABCDE, &expected, 15, Duration::from_secs(2))
             .await?;
         Ok::<_, KnxError>((p2p, data))
     });
@@ -2522,7 +2592,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryRead::decode(&first_user_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        10
+        11
     );
     let mut first_user_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     first_user_memory_chunk_ack.source = device_address;
@@ -2536,8 +2606,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::UserMemoryResponse {
             address: 0xABCDE,
-            count: 10,
-            data: vec![0x33; 10],
+            count: 11,
+            data: vec![0x33; 11],
         }
         .encode()
         .expect("crate::protocol::management::UserMemoryResponse... should succeed"),
@@ -2566,7 +2636,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryRead::decode(&second_user_memory_chunk.payload)
             .expect("value should be present")
             .count,
-        6
+        5
     );
     let mut second_user_memory_chunk_ack = Telegram::individual_data(client_address, Vec::new());
     second_user_memory_chunk_ack.source = device_address;
@@ -2579,9 +2649,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut second_user_memory_chunk_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::UserMemoryResponse {
-            address: 0xABCE8,
-            count: 6,
-            data: vec![0x44; 6],
+            address: 0xABCE9,
+            count: 5,
+            data: vec![0x44; 5],
         }
         .encode()
         .expect("crate::protocol::management::UserMemoryResponse... should succeed"),
@@ -2596,8 +2666,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         .await
         .expect("reading_user_memory_range.await should succeed")
         .expect("reading_user_memory_range.await.expect(\"reading... should succeed");
-    assert_eq!(&user_memory_data[..10], &[0x33; 10]);
-    assert_eq!(&user_memory_data[10..], &[0x44; 6]);
+    assert!(!user_memory_data);
     let second_user_memory_chunk_response_ack =
         tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -2656,8 +2725,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
             .expect("value should be present"),
         crate::protocol::management::UserMemoryWrite {
             address: 0xABC00,
-            count: 10,
-            data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            count: 11,
+            data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
         }
     );
     let mut first_user_memory_write_ack = Telegram::individual_data(client_address, Vec::new());
@@ -2677,9 +2746,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::UserMemoryWrite::decode(&second_user_memory_write.payload)
             .expect("value should be present"),
         crate::protocol::management::UserMemoryWrite {
-            address: 0xABC0A,
-            count: 6,
-            data: vec![11, 12, 13, 14, 15, 16],
+            address: 0xABC0B,
+            count: 5,
+            data: vec![12, 13, 14, 15, 16],
         }
     );
     let mut second_user_memory_write_ack = Telegram::individual_data(client_address, Vec::new());
@@ -2715,7 +2784,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryWrite::decode(&first_verified_write.payload)
             .expect("value should be present")
             .count,
-        6
+        7
     );
     let mut first_verified_write_ack = Telegram::individual_data(client_address, Vec::new());
     first_verified_write_ack.source = device_address;
@@ -2747,8 +2816,8 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_address,
         crate::protocol::management::MemoryResponse {
             address: 0x2000,
-            count: 6,
-            data: vec![1, 2, 3, 4, 5, 6],
+            count: 7,
+            data: vec![1, 2, 3, 4, 5, 6, 7],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -2776,7 +2845,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryWrite::decode(&second_verified_write.payload)
             .expect("value should be present")
             .address,
-        0x2006
+        0x2007
     );
     let mut second_verified_write_ack = Telegram::individual_data(client_address, Vec::new());
     second_verified_write_ack.source = device_address;
@@ -2795,7 +2864,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         crate::protocol::management::MemoryRead::decode(&second_verification_read.payload)
             .expect("value should be present")
             .address,
-        0x2006
+        0x2007
     );
     let mut second_verification_read_ack = Telegram::individual_data(client_address, Vec::new());
     second_verification_read_ack.source = device_address;
@@ -2808,9 +2877,9 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     let mut mismatched_verification_response = Telegram::individual_data(
         client_address,
         crate::protocol::management::MemoryResponse {
-            address: 0x2006,
-            count: 6,
-            data: vec![0xFF; 6],
+            address: 0x2007,
+            count: 7,
+            data: vec![0xFF; 7],
         }
         .encode()
         .expect("crate::protocol::management::MemoryResponse { a... should succeed"),
@@ -3081,7 +3150,7 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     );
 
     for (request_sequence, response_sequence, property_index, property_id) in
-        [(12, 5, 0, 2), (13, 6, 1, 3), (14, 7, 2, 0), (15, 8, 0, 0)]
+        [(12, 5, 1, 2), (13, 6, 2, 3), (14, 7, 3, 0), (15, 8, 0, 0)]
     {
         let property_probe = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
             .await
@@ -3145,9 +3214,10 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
     assert_eq!(objects.len(), 1);
     assert_eq!(objects[0].object_index, 0);
     assert_eq!(objects[0].object_type, 0x0011);
-    assert_eq!(objects[0].properties.len(), 2);
-    assert_eq!(objects[0].properties[0].property_id, 2);
-    assert_eq!(objects[0].properties[1].property_id, 3);
+    assert_eq!(objects[0].properties.len(), 3);
+    assert_eq!(objects[0].properties[0].property_id, 1);
+    assert_eq!(objects[0].properties[1].property_id, 2);
+    assert_eq!(objects[0].properties[2].property_id, 3);
 
     assert!(
         p2p.master_reset(0, 2, Duration::from_secs(2))
@@ -3441,6 +3511,340 @@ async fn p2p_session_connects_sends_acknowledged_data_and_closes() {
         client_key_response_ack.tpci,
         TpciFrame::Ack { sequence: 14 }.encode()
     );
+
+    let oversized_read = tokio::spawn(async move {
+        let result = p2p
+            .read_property_values(
+                crate::protocol::management::PropertyValueRead {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 2,
+                    start_index: 10,
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("property request timeout")
+        .expect("property request");
+    assert_eq!(
+        request.tpci,
+        TpciFrame::DataConnected { sequence: 6 }.encode()
+    );
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 6 }.encode();
+    server
+        .send(request_ack)
+        .await
+        .expect("send request acknowledgement");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 10,
+            data: vec![0xAA, 0xBB],
+        }
+        .encode()
+        .expect("encode property response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 15 }.encode();
+    server
+        .send(response)
+        .await
+        .expect("send oversized property response");
+    let (mut p2p, result) = oversized_read.await.expect("property read task");
+    assert!(result.is_err());
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response acknowledgement timeout")
+        .expect("response acknowledgement");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 15 }.encode());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
+            .await
+            .is_err()
+    );
+
+    for (send_sequence, receive_sequence, user_memory) in [(7, 0, false), (8, 1, true)] {
+        let verifying = tokio::spawn(async move {
+            let expected = [1; 16];
+            let result = if user_memory {
+                p2p.verify_user_memory_range(0x1000, &expected, 15, Duration::from_secs(2))
+                    .await
+            } else {
+                p2p.verify_memory_range(0x1000, &expected, 15, Duration::from_secs(2))
+                    .await
+            };
+            (p2p, result)
+        });
+        let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("memory request timeout")
+            .expect("memory request");
+        assert_eq!(
+            request.tpci,
+            TpciFrame::DataConnected {
+                sequence: send_sequence
+            }
+            .encode()
+        );
+        let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+        request_ack.source = device_address;
+        request_ack.telegram_type = TelegramType::IndividualControl;
+        request_ack.tpci = TpciFrame::Ack {
+            sequence: send_sequence,
+        }
+        .encode();
+        server
+            .send(request_ack)
+            .await
+            .expect("send request acknowledgement");
+        let payload = if user_memory {
+            let request = crate::protocol::management::UserMemoryRead::decode(&request.payload)
+                .expect("user memory request");
+            assert_eq!(request.count, 11);
+            crate::protocol::management::UserMemoryResponse {
+                address: request.address,
+                count: request.count,
+                data: vec![0; usize::from(request.count)],
+            }
+            .encode()
+            .expect("encode user memory response")
+        } else {
+            let request = crate::protocol::management::MemoryRead::decode(&request.payload)
+                .expect("memory request");
+            assert_eq!(request.count, 12);
+            crate::protocol::management::MemoryResponse {
+                address: request.address,
+                count: request.count,
+                data: vec![0; usize::from(request.count)],
+            }
+            .encode()
+            .expect("encode memory response")
+        };
+        let mut response = Telegram::individual_data(client_address, payload);
+        response.source = device_address;
+        response.tpci = TpciFrame::DataConnected {
+            sequence: receive_sequence,
+        }
+        .encode();
+        server.send(response).await.expect("send memory response");
+        let (next_p2p, result) = verifying.await.expect("memory verification task");
+        p2p = next_p2p;
+        assert!(!result.expect("memory verification"));
+        let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("response acknowledgement timeout")
+            .expect("response acknowledgement");
+        assert_eq!(
+            ack.tpci,
+            TpciFrame::Ack {
+                sequence: receive_sequence
+            }
+            .encode()
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
+                .await
+                .is_err()
+        );
+    }
+
+    let resetting_array = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 1,
+                    start_index: 0,
+                    data: vec![0, 0],
+                },
+                15,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("property reset timeout")
+        .expect("property reset");
+    let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+        .expect("decode property reset");
+    assert_eq!(decoded.start_index, 0);
+    assert_eq!(decoded.count, 1);
+    assert_eq!(decoded.data, [0, 0]);
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 9 }.encode();
+    server.send(request_ack).await.expect("acknowledge reset");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 0,
+            data: Vec::new(),
+        }
+        .encode()
+        .expect("encode reset response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 2 }.encode();
+    server.send(response).await.expect("send reset response");
+    let (mut p2p, result) = resetting_array.await.expect("reset task");
+    result.expect("reset property");
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response ack timeout")
+        .expect("response ack");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 2 }.encode());
+
+    let mismatched_echo = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values_verify_echo(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 3,
+                    start_index: 40,
+                    data: vec![1, 2, 3],
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("write timeout")
+        .expect("write");
+    let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+        .expect("decode write");
+    assert_eq!(decoded.start_index, 40);
+    assert_eq!(decoded.count, 1);
+    assert_eq!(decoded.data, [1]);
+    let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+    request_ack.source = device_address;
+    request_ack.telegram_type = TelegramType::IndividualControl;
+    request_ack.tpci = TpciFrame::Ack { sequence: 10 }.encode();
+    server.send(request_ack).await.expect("acknowledge write");
+    let mut response = Telegram::individual_data(
+        client_address,
+        crate::protocol::management::PropertyValueResponse {
+            object_index: 1,
+            property_id: 2,
+            count: 1,
+            start_index: 40,
+            data: vec![9],
+        }
+        .encode()
+        .expect("encode response"),
+    );
+    response.source = device_address;
+    response.tpci = TpciFrame::DataConnected { sequence: 3 }.encode();
+    server
+        .send(response)
+        .await
+        .expect("send mismatched response");
+    let (mut p2p, result) = mismatched_echo.await.expect("write task");
+    assert!(matches!(
+        result,
+        Err(KnxError::Protocol(
+            crate::error::ProtocolError::InvalidFrame { .. }
+        ))
+    ));
+    let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+        .await
+        .expect("response ack timeout")
+        .expect("response ack");
+    assert_eq!(ack.tpci, TpciFrame::Ack { sequence: 3 }.encode());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), peer_traffic.recv())
+            .await
+            .is_err()
+    );
+
+    let collecting = tokio::spawn(async move {
+        let result = p2p
+            .write_property_values_with_response(
+                crate::protocol::management::PropertyValueWrite {
+                    object_index: 1,
+                    property_id: 2,
+                    count: 2,
+                    start_index: 50,
+                    data: vec![1, 2],
+                },
+                6,
+                Duration::from_secs(2),
+            )
+            .await;
+        (p2p, result)
+    });
+    for (send_sequence, receive_sequence, index, input, output) in
+        [(11, 4, 50, 1, 0xAA), (12, 5, 51, 2, 0xBB)]
+    {
+        let request = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("write timeout")
+            .expect("write");
+        let decoded = crate::protocol::management::PropertyValueWrite::decode(&request.payload)
+            .expect("decode write");
+        assert_eq!(decoded.start_index, index);
+        assert_eq!(decoded.data, [input]);
+        let mut request_ack = Telegram::individual_data(client_address, Vec::new());
+        request_ack.source = device_address;
+        request_ack.telegram_type = TelegramType::IndividualControl;
+        request_ack.tpci = TpciFrame::Ack {
+            sequence: send_sequence,
+        }
+        .encode();
+        server.send(request_ack).await.expect("acknowledge write");
+        let mut response = Telegram::individual_data(
+            client_address,
+            crate::protocol::management::PropertyValueResponse {
+                object_index: 1,
+                property_id: 2,
+                count: 1,
+                start_index: index,
+                data: vec![output],
+            }
+            .encode()
+            .expect("encode response"),
+        );
+        response.source = device_address;
+        response.tpci = TpciFrame::DataConnected {
+            sequence: receive_sequence,
+        }
+        .encode();
+        server.send(response).await.expect("send response");
+        let ack = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())
+            .await
+            .expect("response ack timeout")
+            .expect("response ack");
+        assert_eq!(
+            ack.tpci,
+            TpciFrame::Ack {
+                sequence: receive_sequence
+            }
+            .encode()
+        );
+    }
+    let (mut p2p, result) = collecting.await.expect("collect task");
+    assert_eq!(result.expect("response data"), [0xAA, 0xBB]);
 
     p2p.close().await.expect("p2p.close().await should succeed");
     let disconnect = tokio::time::timeout(Duration::from_secs(2), peer_traffic.recv())

@@ -7,6 +7,8 @@ pub mod callbacks;
 mod group_address;
 mod knx;
 mod p2p;
+#[cfg(feature = "dpt")]
+mod switch;
 
 #[cfg(test)]
 mod tests;
@@ -17,7 +19,10 @@ mod thread_safety_test;
 pub use builder::{AutoReconnect, KnxBuilder};
 pub use callbacks::{CallbackHandle, ConnectionState, EventHandler, OutgoingTelegrams};
 #[cfg(feature = "dpt")]
-pub use group_address::{GroupAddress, GroupSubscription};
+pub use group_address::{
+    ControlChanges, ControlSubscription, ControlUpdateSource, GroupAddress, GroupControl,
+    GroupSubscription,
+};
 use knx::ReadCallbackGuard;
 pub use knx::{ConnectionControlEvent, Knx};
 pub use p2p::management::ScannedInterfaceObject;
@@ -25,3 +30,5 @@ pub use p2p::{
     P2pAcknowledgement, P2pConnection, P2pConnectionless, ProgrammingMode, ProgrammingResponders,
     WriteVerification,
 };
+#[cfg(feature = "dpt")]
+pub use switch::{Switch, SwitchAutoOff, SwitchChanges, SwitchReadResponder};

@@ -143,7 +143,9 @@ scaling_view!(ScalingStepTimeView, ScalingStepTime);
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     match dpt.main() {
-        225 if dpt.sub() == 1 => Ok(DptView::ScalingSpeed(ScalingSpeedView { data: bytes })),
+        225 if dpt.sub_or_zero() == 1 => {
+            Ok(DptView::ScalingSpeed(ScalingSpeedView { data: bytes }))
+        }
         225 => Ok(DptView::ScalingStepTime(ScalingStepTimeView {
             data: bytes,
         })),
@@ -154,8 +156,12 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (225, DptPayload::ScalingSpeed(value)) if dpt.sub() == 1 => Ok(value.encode()?.to_vec()),
-        (225, DptPayload::ScalingStepTime(value)) if dpt.sub() == 2 => Ok(value.encode()?.to_vec()),
+        (225, DptPayload::ScalingSpeed(value)) if dpt.sub_or_zero() == 1 => {
+            Ok(value.encode()?.to_vec())
+        }
+        (225, DptPayload::ScalingStepTime(value)) if dpt.sub_or_zero() == 2 => {
+            Ok(value.encode()?.to_vec())
+        }
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }
@@ -163,7 +169,7 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
 /// Parse the text form for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayload> {
     match dpt.main() {
-        225 if dpt.sub() == 1 => s.parse().map(DptPayload::ScalingSpeed),
+        225 if dpt.sub_or_zero() == 1 => s.parse().map(DptPayload::ScalingSpeed),
         225 => s.parse().map(DptPayload::ScalingStepTime),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }

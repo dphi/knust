@@ -5,13 +5,53 @@ use crate::log_protocol;
 use crate::logging::LogLevel;
 use std::fmt::{Display, Formatter};
 
-/// Runtime DPT type identity. Discriminant = main * `100_000` + sub.
+// Subtype numbers are u16, so this value identifies a generic type without
+// colliding with a real subtype, including 14.000.
+const GENERIC_SUBTYPE: u32 = u16::MAX as u32 + 1;
+
+/// Runtime DPT type identity.
+///
+/// Generic types have a main number but no subtype.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, strum::FromRepr, strum::EnumProperty, strum::EnumIter,
 )]
 #[repr(u32)]
 #[non_exhaustive]
 pub enum DptType {
+    /// Generic one-bit boolean, without a subtype.
+    #[strum(props(value_type = "1bit"))]
+    GenericBoolean = 165_536,
+    /// Generic two-bit control, without a subtype.
+    #[strum(props(value_type = "2bit"))]
+    GenericBinaryControl = 265_536,
+    /// Generic unsigned one-byte integer, without a subtype.
+    #[strum(props(value_type = "1byte_unsigned"))]
+    GenericUnsigned8 = 565_536,
+    /// Generic signed one-byte integer, without a subtype.
+    #[strum(props(value_type = "1byte_signed"))]
+    GenericSigned8 = 665_536,
+    /// Generic unsigned two-byte integer, without a subtype.
+    #[strum(props(value_type = "2byte_unsigned"))]
+    GenericUnsigned16 = 765_536,
+    /// Generic signed two-byte integer, without a subtype.
+    #[strum(props(value_type = "2byte_signed"))]
+    GenericSigned16 = 865_536,
+    /// Generic KNX two-byte float, without a subtype.
+    #[strum(props(value_type = "2byte_float"))]
+    GenericFloat16 = 965_536,
+    /// Generic unsigned four-byte integer, without a subtype.
+    #[strum(props(value_type = "4byte_unsigned"))]
+    GenericUnsigned32 = 1_265_536,
+    /// Generic signed four-byte integer, without a subtype.
+    #[strum(props(value_type = "4byte_signed"))]
+    GenericSigned32 = 1_365_536,
+    /// Generic four-byte float, without a subtype.
+    #[strum(props(value_type = "4byte_float"))]
+    GenericFloat32 = 1_465_536,
+    /// Generic signed eight-byte integer, without a subtype.
+    #[strum(props(value_type = "8byte_signed"))]
+    GenericSigned64 = 2_965_536,
+
     // DPT 1.xxx - Boolean
     /// KNX datapoint type 1.001.
     #[strum(props(value_type = "switch"))]
@@ -974,13 +1014,25 @@ impl DptType {
         (*self as u32 / 100_000) as u16
     }
 
-    /// Get the sub DPT number (e.g., 1 for DPT 9.001).
+    /// Get the sub DPT number (e.g., 1 for DPT 9.001), if specified.
     #[must_use]
-    pub const fn sub(&self) -> u16 {
-        (*self as u32 % 100_000) as u16
+    pub const fn sub(&self) -> Option<u16> {
+        let sub = *self as u32 % 100_000;
+        if sub == GENERIC_SUBTYPE {
+            None
+        } else {
+            Some(sub as u16)
+        }
     }
 
-    /// Format as "main.sub" string (e.g., "9.001").
+    pub(in crate::protocol::dpt) const fn sub_or_zero(self) -> u16 {
+        match self.sub() {
+            Some(sub) => sub,
+            None => 0,
+        }
+    }
+
+    /// Format as "main.sub" (e.g., "9.001") or a generic main ("9").
     #[must_use]
     pub fn number_str(&self) -> String {
         self.to_string()
@@ -992,6 +1044,15 @@ impl DptType {
         let repr = u32::from(main)
             .checked_mul(100_000)?
             .checked_add(u32::from(sub))?;
+        Self::from_repr(repr)
+    }
+
+    /// Look up a generic type by its main number.
+    #[must_use]
+    pub fn from_main(main: u16) -> Option<Self> {
+        let repr = u32::from(main)
+            .checked_mul(100_000)?
+            .checked_add(GENERIC_SUBTYPE)?;
         Self::from_repr(repr)
     }
 
@@ -1040,18 +1101,27 @@ impl DptType {
 
 impl Display for DptType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}.{:03}", self.main(), self.sub())
+        if let Some(sub) = self.sub() {
+            write!(f, "{}.{sub:03}", self.main())
+        } else {
+            write!(f, "{}", self.main())
+        }
     }
 }
 
 impl std::str::FromStr for DptType {
     type Err = KnxError;
 
-    /// Parse a DPT number such as `"9.001"` or `"9.1"`.
+    /// Parse a DPT number such as `"9.001"`, `"9.1"`, or generic `"9"`.
     fn from_str(s: &str) -> Result<Self> {
-        let dpt = s
-            .split_once('.')
-            .and_then(|(main, sub)| Self::from_number(main.parse().ok()?, sub.parse().ok()?));
+        let dpt = if let Some((main, sub)) = s.split_once('.') {
+            main.parse()
+                .ok()
+                .zip(sub.parse().ok())
+                .and_then(|(main, sub)| Self::from_number(main, sub))
+        } else {
+            s.parse().ok().and_then(Self::from_main)
+        };
         dpt.ok_or_else(|| {
             ProtocolError::DptError {
                 dpt_type: s.to_owned(),

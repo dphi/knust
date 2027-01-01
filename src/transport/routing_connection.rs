@@ -7,7 +7,7 @@ use crate::logging::LogLevel;
 use crate::protocol::knxip::{KnxIpFrame, ServiceType};
 use std::any::Any;
 use std::fmt::{Debug, Formatter};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Mutex as StdMutex;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -82,6 +82,29 @@ impl RoutingConnection {
     /// Returns [`TransportError::SocketError`] if the outbound interface cannot
     /// be determined or the UDP sockets cannot be opened.
     pub async fn try_new(local_addr: Option<IpAddr>) -> Result<Self> {
+        Self::try_new_with_multicast(
+            local_addr,
+            SocketAddrV4::new(Self::MULTICAST_ADDR, Self::MULTICAST_PORT),
+        )
+        .await
+    }
+
+    /// Create a routing connection with a custom multicast group and port.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TransportError::InvalidConfiguration`] for an IPv6 interface,
+    /// a non-multicast group, or port zero. Socket errors are also returned.
+    pub async fn try_new_with_multicast(
+        local_addr: Option<IpAddr>,
+        multicast_addr: SocketAddrV4,
+    ) -> Result<Self> {
+        if !multicast_addr.ip().is_multicast() || multicast_addr.port() == 0 {
+            return Err(TransportError::InvalidConfiguration {
+                details: "Routing requires a multicast IPv4 address and a nonzero port".to_owned(),
+            }
+            .into());
+        }
         let interface = match local_addr {
             Some(IpAddr::V4(ip)) => ip,
             Some(IpAddr::V6(_)) => {
@@ -92,7 +115,7 @@ impl RoutingConnection {
             }
             None => Ipv4Addr::UNSPECIFIED,
         };
-        Self::try_new_with_interface(interface).await
+        Self::bind_with_multicast(interface, multicast_addr).await
     }
 
     /// Create a new routing connection with specific interface
@@ -103,7 +126,13 @@ impl RoutingConnection {
     /// socket, querying its local address, or joining the KNX multicast group on
     /// `interface_addr` fails.
     pub async fn try_new_with_interface(interface_addr: Ipv4Addr) -> Result<Self> {
-        let multicast_addr = SocketAddr::from((Self::MULTICAST_ADDR, Self::MULTICAST_PORT));
+        Self::try_new(Some(interface_addr.into())).await
+    }
+
+    async fn bind_with_multicast(
+        interface_addr: Ipv4Addr,
+        multicast_addr: SocketAddrV4,
+    ) -> Result<Self> {
         let (send_socket, receive_socket, local_addr, interface) = async {
             let interface = if interface_addr.is_unspecified() {
                 let route = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await?;
@@ -120,7 +149,7 @@ impl RoutingConnection {
             let send = UdpSocket::bind((interface, 0)).await?;
             configure_multicast(&send, interface)?;
             let receive =
-                bind_multicast_listener(Self::MULTICAST_ADDR, Self::MULTICAST_PORT, interface)?;
+                bind_multicast_listener(*multicast_addr.ip(), multicast_addr.port(), interface)?;
             let local_addr = send.local_addr()?;
             Ok::<_, std::io::Error>((send, receive, local_addr, interface))
         }
@@ -133,7 +162,7 @@ impl RoutingConnection {
         Ok(Self {
             send_socket: Arc::new(send_socket),
             receive_socket: Arc::new(receive_socket),
-            multicast_addr,
+            multicast_addr: multicast_addr.into(),
             local_addr,
             interface,
             state: Arc::new(RwLock::new(TransportState::Connected)),
@@ -404,9 +433,15 @@ impl Connection for RoutingConnection {
         self.flow_changed.notify_waiters();
 
         // Leave multicast group
+        let SocketAddr::V4(multicast_addr) = self.multicast_addr else {
+            return Err(TransportError::InvalidConfiguration {
+                details: "Routing multicast address must be IPv4".to_owned(),
+            }
+            .into());
+        };
         let result = self
             .receive_socket
-            .leave_multicast_v4(Self::MULTICAST_ADDR, self.interface);
+            .leave_multicast_v4(*multicast_addr.ip(), self.interface);
 
         *self.state.write().expect("routing state lock poisoned") = TransportState::Disconnected;
 
@@ -506,6 +541,65 @@ mod health_tests {
                 .expect("socket_ref.multicast_if_v4() should succeed"),
             Ipv4Addr::LOCALHOST
         );
+    }
+
+    #[tokio::test]
+    async fn routing_peers_use_configured_multicast_group_and_port() {
+        let probe = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("a temporary port should be available");
+        let port = probe
+            .local_addr()
+            .expect("the port should be available")
+            .port();
+        drop(probe);
+        let multicast = SocketAddrV4::new(Ipv4Addr::new(239, 255, 42, 1), port);
+        let first =
+            RoutingConnection::try_new_with_multicast(Some(Ipv4Addr::LOCALHOST.into()), multicast)
+                .await
+                .expect("the first routing peer should connect");
+        let second =
+            RoutingConnection::try_new_with_multicast(Some(Ipv4Addr::LOCALHOST.into()), multicast)
+                .await
+                .expect("the second routing peer should connect");
+        assert_eq!(first.multicast_addr(), SocketAddr::V4(multicast));
+
+        let frame = KnxIpFrame::new(ServiceType::RoutingIndication, vec![1]);
+        first
+            .send(&frame.serialize())
+            .await
+            .expect("send should succeed");
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(2), second.recv())
+                .await
+                .expect("the second peer should receive the frame")
+                .expect("receive should succeed"),
+            frame.serialize()
+        );
+        first.close().await.expect("the first peer should close");
+        second.close().await.expect("the second peer should close");
+    }
+
+    #[tokio::test]
+    async fn routing_rejects_invalid_multicast_endpoints() {
+        use crate::transport::{ConnectionConfig, ConnectionType};
+
+        for endpoint in [
+            SocketAddrV4::new(Ipv4Addr::LOCALHOST, 3671),
+            SocketAddrV4::new(Ipv4Addr::new(239, 255, 42, 1), 0),
+        ] {
+            assert!(
+                RoutingConnection::try_new_with_multicast(None, endpoint)
+                    .await
+                    .is_err()
+            );
+            let config = ConnectionConfig {
+                connection_type: ConnectionType::Routing,
+                routing_multicast: endpoint,
+                ..Default::default()
+            };
+            assert!(config.validate().is_err());
+        }
     }
 
     #[tokio::test]

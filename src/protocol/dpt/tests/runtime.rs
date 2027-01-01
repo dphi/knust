@@ -1,6 +1,7 @@
 //! Runtime datapoint tests.
 
 use super::*;
+use crate::protocol::ControlBlinds;
 
 #[test]
 fn component_validity_flags_round_trip() {
@@ -176,5 +177,36 @@ fn every_dpt_type_has_a_unique_value_type() {
             "duplicate value type for {dpt}"
         );
         assert_eq!(DptType::from_value_type(dpt.value_type()), Some(dpt));
+    }
+}
+
+#[test]
+fn runtime_bit_values_reject_out_of_range_payloads() {
+    for raw in u8::MIN..=u8::MAX {
+        let bytes = [raw];
+        assert_eq!(DptType::Switch.decode_ref(&bytes).is_ok(), raw <= 1);
+        assert_eq!(DptType::SwitchControl.decode_ref(&bytes).is_ok(), raw <= 3);
+        assert_eq!(
+            DptType::Switch.decode_ref(&bytes).is_ok(),
+            Switch::from_bytes(&bytes).is_ok()
+        );
+        assert_eq!(
+            DptType::SwitchControl.decode_ref(&bytes).is_ok(),
+            BinaryControl::from_bytes(&bytes).is_ok()
+        );
+    }
+}
+
+#[test]
+fn dimming_control_rejects_payloads_wider_than_four_bits() {
+    for raw in u8::MIN..=u8::MAX {
+        let bytes = [raw];
+        assert_eq!(
+            DptType::ControlDimming.decode_ref(&bytes).is_ok(),
+            raw <= 15
+        );
+        assert_eq!(DptType::ControlBlinds.decode_ref(&bytes).is_ok(), raw <= 15);
+        assert_eq!(ControlDimming::from_bytes(&bytes).is_ok(), raw <= 15);
+        assert_eq!(ControlBlinds::from_bytes(&bytes).is_ok(), raw <= 15);
     }
 }

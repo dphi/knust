@@ -217,6 +217,78 @@ async fn tunnel_send_waits_for_cemi_confirmation_and_consumes_it() {
 
 #[cfg(feature = "dpt")]
 #[tokio::test]
+async fn typed_response_waits_for_cemi_confirmation() {
+    use crate::protocol::CemiFrame;
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::dpt::DPTSwitch;
+
+    let knx = Knx::try_new(ConnectionConfig {
+        connection_type: ConnectionType::Routing,
+        ..Default::default()
+    })
+    .await
+    .expect("build client");
+    let switch = knx
+        .group_address::<DPTSwitch>("1/2/3".parse().expect("group address"))
+        .expect("bind switch");
+    let (connection, peer) = connected_tunnel().await;
+    let destination = connection
+        .as_any()
+        .downcast_ref::<Tunnel>()
+        .expect("tunnel")
+        .local_addr();
+    knx.connection.send_replace(Some(connection));
+    knx.start_telegram_receiving_task()
+        .await
+        .expect("start receiver");
+    knx.sending_task.replace(knx.start_telegram_sending_task());
+
+    let mut responding = tokio::spawn(async move { switch.respond(true).await });
+    let request = TunnellingRequest::parse(&receive(&peer).await.body).expect("tunnelling request");
+    let mut confirmation = CemiFrame::parse(&request.raw_cemi).expect("cEMI request");
+    assert_eq!(confirmation.apci_data, [0x41]);
+    let ack = TunnellingAck::new_with_ok_status(
+        request.communication_channel_id,
+        request.sequence_counter,
+    );
+    peer.send_to(
+        &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
+        destination,
+    )
+    .await
+    .expect("send tunnel acknowledgement");
+    assert!(
+        time::timeout(Duration::from_millis(50), &mut responding)
+            .await
+            .is_err()
+    );
+    confirmation.message_code = MessageCode::LDataCon;
+    confirmation.control_field.confirm = false;
+    let confirmation = TunnellingRequest::new(
+        7,
+        0,
+        confirmation.serialize().expect("serialize confirmation"),
+    );
+    peer.send_to(
+        &KnxIpFrame::new(ServiceType::TunnellingRequest, confirmation.serialize()).serialize(),
+        destination,
+    )
+    .await
+    .expect("send cEMI confirmation");
+    assert_eq!(
+        receive(&peer).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    time::timeout(Duration::from_secs(1), responding)
+        .await
+        .expect("response timeout")
+        .expect("response task")
+        .expect("response confirmation");
+    knx.stop().await;
+}
+
+#[cfg(feature = "dpt")]
+#[tokio::test]
 async fn typed_write_waits_for_its_confirmation_and_reports_rejection() {
     use crate::error::TransportError;
     use crate::protocol::CemiFrame;
@@ -357,7 +429,6 @@ async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
         (0, 1, 1, TunnellingAck::STATUS_OK),
         (0, 1, 1, TunnellingAck::STATUS_OK),
         (1, 2, 2, TunnellingAck::STATUS_OK),
-        (5, 2, 2, TunnellingAck::STATUS_ERROR_SEQUENCE_NUMBER),
     ] {
         let frame = KnxIpFrame::new(
             ServiceType::TunnellingRequest,
@@ -386,6 +457,104 @@ async fn foreign_requests_do_not_ack_advance_sequence_or_deliver() {
         assert_eq!(tunnel.expected_sequence(), expected_sequence);
         assert_eq!(queue.len().await, expected_count);
     }
+
+    let frame = KnxIpFrame::new(
+        ServiceType::TunnellingRequest,
+        TunnellingRequest::new(7, 5, cemi).serialize(),
+    );
+    Knx::handle_incoming_frame(
+        &frame.serialize(),
+        &queue,
+        &control_tx,
+        Some(7),
+        &connection,
+        None,
+        None,
+        #[cfg(feature = "secure")]
+        &RwLock::new(None),
+    )
+    .await
+    .expect("handling an out-of-order request should succeed");
+    assert_no_reply(&peer).await;
+    assert_eq!(tunnel.expected_sequence(), 2);
+    assert_eq!(queue.len().await, 2);
+}
+
+#[tokio::test]
+async fn udp_sequence_gap_recovers_or_marks_tunnel_lost() {
+    use crate::protocol::address::{Address, IndividualAddress};
+    use crate::protocol::cemi::MessageCode;
+    use crate::protocol::{CemiFrame, GroupValueService};
+
+    let (connection, peer) = connected_tunnel().await;
+    let destination = connection
+        .as_any()
+        .downcast_ref::<Tunnel>()
+        .expect("connection is a tunnel")
+        .local_addr();
+    let knx = Knx::try_new(ConnectionConfig {
+        connection_type: ConnectionType::Routing,
+        ..Default::default()
+    })
+    .await
+    .expect("create client");
+    let mut control_rx = knx
+        .control_rx
+        .write()
+        .await
+        .take()
+        .expect("control receiver");
+    knx.connection.send_replace(Some(connection));
+    knx.start_telegram_receiving_task()
+        .await
+        .expect("start receiver");
+
+    let cemi = CemiFrame::new(
+        MessageCode::LDataInd,
+        IndividualAddress::new(1, 1, 1),
+        Address::Group(RawGroupAddress::try_from_raw(1).expect("group address")),
+        GroupValueService::Write(vec![1]).encode(),
+    )
+    .serialize()
+    .expect("serialize cEMI");
+    let request = |sequence| {
+        KnxIpFrame::new(
+            ServiceType::TunnellingRequest,
+            TunnellingRequest::new(7, sequence, cemi.clone()).serialize(),
+        )
+        .serialize()
+    };
+
+    peer.send_to(&request(1), destination)
+        .await
+        .expect("send gap");
+    assert_no_reply(&peer).await;
+    peer.send_to(&request(0), destination)
+        .await
+        .expect("fill gap");
+    assert_eq!(
+        receive(&peer).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    assert!(
+        time::timeout(Duration::from_millis(2200), control_rx.recv())
+            .await
+            .is_err()
+    );
+
+    peer.send_to(&request(3), destination)
+        .await
+        .expect("send another gap");
+    assert_no_reply(&peer).await;
+    let lost = time::timeout(Duration::from_secs(3), control_rx.recv())
+        .await
+        .expect("gap should expire")
+        .expect("control channel remains open");
+    assert!(matches!(
+        lost.event,
+        ConnectionControlEvent::TunnelLost { channel_id: 7, .. }
+    ));
+    knx.stop().await;
 }
 
 #[tokio::test]

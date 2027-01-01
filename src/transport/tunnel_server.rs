@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{RwLock, broadcast, oneshot, watch};
 
-use crate::error::{Result, TransportError};
+use crate::error::{ConfigurationError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
 use crate::protocol::address::IndividualAddress;
@@ -52,6 +52,8 @@ mod addresses;
 mod auth_limiter;
 mod device_management;
 mod discovery;
+mod features;
+mod reorder;
 #[cfg(feature = "secure")]
 mod secure;
 
@@ -62,6 +64,7 @@ pub use addresses::TunnelAddresses;
 use super::frame_transport::TransportKind;
 use super::frame_transport::{FrameTransport, TcpFrameTransport};
 use super::tunnel::SequenceValidationResult;
+use reorder::ReorderBuffer;
 
 #[cfg(feature = "secure")]
 use auth_limiter::AuthLimiter;
@@ -76,6 +79,8 @@ const CLIENT_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 const SWEEP_INTERVAL: Duration = Duration::from_secs(30);
 /// How long to wait for a `TunnellingAck` before retrying once.
 pub(super) const ACK_TIMEOUT: Duration = Duration::from_secs(1);
+/// Conservative standard-frame limit until the application reports another.
+pub(super) const DEFAULT_MAX_APDU_LENGTH: u8 = 15;
 
 /// How to reach one connected client, abstracting over the shared UDP
 /// socket (`send_to` a specific peer) vs. a TCP connection's own stream.
@@ -159,9 +164,10 @@ pub(super) struct ClientSession {
     pub(super) link: ClientLink,
     kind: ClientSessionKind,
     /// The tunnel address this client holds; dropping the session gives it back.
-    _tunnel: Option<TunnelLease>,
+    tunnel: Option<TunnelLease>,
     pub(super) send_seq: AtomicU8,
     recv_seq: AtomicU8,
+    recv_reorder: std::sync::Mutex<ReorderBuffer>,
     last_heartbeat: std::sync::Mutex<Instant>,
     pub(super) send_lock: tokio::sync::Mutex<()>,
     pub(super) pending_ack: std::sync::Mutex<Option<(u8, oneshot::Sender<TunnellingAck>)>>,
@@ -181,9 +187,10 @@ impl ClientSession {
             control_link,
             link,
             kind,
-            _tunnel: tunnel,
+            tunnel,
             send_seq: AtomicU8::new(0),
             recv_seq: AtomicU8::new(0),
+            recv_reorder: std::sync::Mutex::new(ReorderBuffer::default()),
             last_heartbeat: std::sync::Mutex::new(Instant::now()),
             send_lock: tokio::sync::Mutex::new(()),
             pending_ack: std::sync::Mutex::new(None),
@@ -233,6 +240,9 @@ pub struct TunnelServer {
     /// The application's policy for users and tunnel addresses, if set.
     pub(super) access: std::sync::RwLock<Option<Arc<dyn TunnelAccess>>>,
     pub(super) device_management_handler: RwLock<Option<Arc<dyn DeviceManagementHandler>>>,
+    /// Application-reported bus connection: unknown, disconnected, connected.
+    bus_connection_status: AtomicU8,
+    max_apdu_length: AtomicU8,
     /// Present only if this endpoint requires KNX IP Secure; if so, plain
     /// ConnectRequest/TunnellingRequest/etc. are rejected and clients must
     /// complete a SessionRequest/Response/Authenticate/Status handshake
@@ -326,6 +336,8 @@ impl TunnelServer {
             sessions: RwLock::new(HashMap::new()),
             access: std::sync::RwLock::new(None),
             device_management_handler: RwLock::new(None),
+            bus_connection_status: AtomicU8::new(0),
+            max_apdu_length: AtomicU8::new(DEFAULT_MAX_APDU_LENGTH),
             #[cfg(feature = "secure")]
             secure_config,
             #[cfg(feature = "secure")]
@@ -347,6 +359,57 @@ impl TunnelServer {
             local_addr
         );
         Ok(server)
+    }
+
+    /// Set the downstream bus connection status reported to tunnel clients.
+    ///
+    /// The status is initially unknown. Pass `None` when the application
+    /// cannot determine whether the bus is connected.
+    pub fn set_bus_connected(&self, connected: Option<bool>) {
+        let value = match connected {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        };
+        self.bus_connection_status.store(value, Ordering::Relaxed);
+    }
+
+    /// Return the last bus connection status supplied by the application.
+    #[must_use]
+    pub fn bus_connected(&self) -> Option<bool> {
+        match self.bus_connection_status.load(Ordering::Relaxed) {
+            1 => Some(false),
+            2 => Some(true),
+            _ => None,
+        }
+    }
+
+    /// Set the maximum APDU length reported to clients.
+    ///
+    /// The default is 15, the standard-frame limit. Applications should
+    /// report no more than the connected bus and this server can transport.
+    /// The length excludes the leading TPCI octet.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigurationError::InvalidValue`] unless `length` is 1–254.
+    pub fn set_max_apdu_length(&self, length: u8) -> Result<()> {
+        if !(1..=254).contains(&length) {
+            return Err(ConfigurationError::InvalidValue {
+                parameter: "max_apdu_length".to_owned(),
+                value: length.to_string(),
+                reason: "must be between 1 and 254".to_owned(),
+            }
+            .into());
+        }
+        self.max_apdu_length.store(length, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Return the maximum APDU length reported to clients.
+    #[must_use]
+    pub fn max_apdu_length(&self) -> u8 {
+        self.max_apdu_length.load(Ordering::Relaxed)
     }
 
     /// Let `access` decide secure users and tunnel addresses from now on.
@@ -377,6 +440,34 @@ impl TunnelServer {
     #[must_use]
     pub async fn client_count(&self) -> usize {
         self.sessions.read().await.len()
+    }
+
+    /// Disconnect every connected tunnelling client.
+    ///
+    /// Each client receives a `DisconnectRequest` and its channel is removed.
+    /// Used by applications as a fail-safe when continuing would be unsafe.
+    pub async fn disconnect_clients(&self) {
+        let sessions: Vec<_> = self
+            .sessions
+            .write()
+            .await
+            .extract_if(|_, session| session.kind == ClientSessionKind::Tunnel)
+            .map(|(_, session)| session)
+            .collect();
+        for session in sessions {
+            self.send_disconnect_request(&session).await;
+            #[cfg(feature = "secure")]
+            {
+                let peer = session.control_link.session_peer();
+                let sessions = self.sessions.read().await;
+                if !sessions
+                    .values()
+                    .any(|remaining| remaining.control_link.session_peer() == peer)
+                {
+                    self.secure_sessions.write().await.remove(&peer);
+                }
+            }
+        }
     }
 
     fn spawn_dispatch_loop(self: &Arc<Self>, socket: Arc<UdpSocket>) {
@@ -567,12 +658,11 @@ impl TunnelServer {
         }
         match frame.header.service_type {
             ServiceType::ConnectRequest => self.handle_connect_request(&frame.body, link).await,
-            ServiceType::TunnellingRequest => {
-                self.handle_tunnelling_request(&frame.body, link).await
-            }
-            ServiceType::DeviceConfigurationRequest => {
-                self.handle_device_configuration_request(&frame.body, &link)
-                    .await
+            ServiceType::TunnellingRequest
+            | ServiceType::TunnellingFeatureGet
+            | ServiceType::TunnellingFeatureSet
+            | ServiceType::DeviceConfigurationRequest => {
+                self.handle_sequenced_frame(frame, link).await
             }
             ServiceType::TunnellingAck => {
                 self.handle_tunnelling_ack(&frame.body, &link, ClientSessionKind::Tunnel)
@@ -803,94 +893,40 @@ impl TunnelServer {
             .cloned()
     }
 
+    /// Process a tunnelling request whose sequence is in order.
     async fn handle_tunnelling_request(
         self: &Arc<Self>,
         body: &[u8],
-        link: ClientLink,
+        session: Arc<ClientSession>,
     ) -> Result<()> {
         let request = TunnellingRequest::parse(body)?;
-        let session = self
-            .data_session(
-                request.communication_channel_id,
-                &link,
-                ClientSessionKind::Tunnel,
-            )
-            .await;
-        let Some(session) = session else {
-            log_transport!(
-                LogLevel::Warn,
-                "TunnelServer: TunnellingRequest for unknown channel {}",
-                request.communication_channel_id
-            );
-            return Ok(());
-        };
-        session.touch();
-
-        match session.validate_recv_seq(request.sequence_counter) {
-            SequenceValidationResult::Valid => {
-                let ack = TunnellingAck::new_with_ok_status(
-                    request.communication_channel_id,
-                    request.sequence_counter,
-                );
-                self.send_tunnel_ack(ack, &session.link).await?;
-                match parse_cemi_to_telegram(&request.raw_cemi) {
-                    Ok(telegram) => {
-                        let _ = self.telegram_tx.send(telegram);
-                        let server = self.clone();
-                        let raw_cemi = request.raw_cemi;
-                        tokio::spawn(async move {
-                            if let Err(error) =
-                                server.send_cemi_confirmation(&session, &raw_cemi).await
-                            {
-                                log_transport!(
-                                    LogLevel::Warn,
-                                    "TunnelServer: failed to send L_Data.con: {}",
-                                    error
-                                );
-                            }
-                        });
-                    }
-                    Err(e) => {
-                        log_transport!(
-                            LogLevel::Warn,
-                            "TunnelServer: bad CEMI from {}: {}",
-                            link.peer_addr(),
-                            e
-                        );
-                    }
-                }
-            }
-            SequenceValidationResult::Duplicate => {
-                let ack = TunnellingAck::new_with_ok_status(
-                    request.communication_channel_id,
-                    request.sequence_counter,
-                );
-                self.send_tunnel_ack(ack, &session.link).await?;
+        let ack = TunnellingAck::new_with_ok_status(
+            request.communication_channel_id,
+            request.sequence_counter,
+        );
+        self.send_tunnel_ack(ack, &session.link).await?;
+        match parse_cemi_to_telegram(&request.raw_cemi) {
+            Ok(telegram) => {
+                let _ = self.telegram_tx.send(telegram);
                 let server = self.clone();
                 let raw_cemi = request.raw_cemi;
                 tokio::spawn(async move {
                     if let Err(error) = server.send_cemi_confirmation(&session, &raw_cemi).await {
                         log_transport!(
                             LogLevel::Warn,
-                            "TunnelServer: failed to resend L_Data.con: {}",
+                            "TunnelServer: failed to send L_Data.con: {}",
                             error
                         );
                     }
                 });
             }
-            SequenceValidationResult::Invalid { expected, received } => {
+            Err(e) => {
                 log_transport!(
                     LogLevel::Warn,
-                    "TunnelServer: sequence error on channel {} (expected {}, got {})",
-                    request.communication_channel_id,
-                    expected,
-                    received
+                    "TunnelServer: bad CEMI from {}: {}",
+                    session.link.peer_addr(),
+                    e
                 );
-                let ack = TunnellingAck::new_with_sequence_error(
-                    request.communication_channel_id,
-                    request.sequence_counter,
-                );
-                self.send_tunnel_ack(ack, &session.link).await?;
             }
         }
         Ok(())
@@ -1016,11 +1052,23 @@ impl TunnelServer {
 
     /// Send one CEMI frame, retrying UDP once after an ACK timeout.
     async fn send_cemi_to_session(&self, session: &ClientSession, cemi: &[u8]) -> Result<()> {
+        self.send_to_session(session, ServiceType::TunnellingRequest, |seq| {
+            TunnellingRequest::new(session.channel_id, seq, cemi.to_vec()).serialize()
+        })
+        .await
+    }
+
+    /// Send a frame that takes the session's next sequence number, built by
+    /// `body`, retrying UDP once after an ACK timeout.
+    async fn send_to_session(
+        &self,
+        session: &ClientSession,
+        service_type: ServiceType,
+        body: impl FnOnce(u8) -> Vec<u8>,
+    ) -> Result<()> {
         let _guard = session.send_lock.lock().await;
         let seq = session.send_seq.load(Ordering::SeqCst);
-        let request = TunnellingRequest::new(session.channel_id, seq, cemi.to_vec());
-        let frame =
-            KnxIpFrame::try_new(ServiceType::TunnellingRequest, request.serialize())?.serialize();
+        let frame = KnxIpFrame::try_new(service_type, body(seq))?.serialize();
         if matches!(session.link, ClientLink::Tcp { .. }) {
             self.send_session_frame(&frame, &session.link).await?;
             session
@@ -1046,7 +1094,7 @@ impl TunnelServer {
                 }
                 Ok(Ok(_)) => {
                     return Err(TransportError::InvalidConfiguration {
-                        details: "client rejected TunnellingRequest".to_string(),
+                        details: format!("client rejected {service_type:?}"),
                     }
                     .into());
                 }

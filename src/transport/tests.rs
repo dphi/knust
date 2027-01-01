@@ -57,6 +57,7 @@ fn arb_connection_config() -> impl Strategy<Value = ConnectionConfig> {
                     timeout: std::time::Duration::from_millis(timeout_ms),
                     auto_reconnect,
                     reconnect_backoff: BackoffConfig::default(),
+                    ..Default::default()
                 }
             },
         )

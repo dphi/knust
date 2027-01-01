@@ -223,17 +223,17 @@ impl<'payload> ForecastView<'payload> {
 
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
-    crate::protocol::dpt::device::forecast::Forecast::decode(bytes, dpt.sub())?;
+    crate::protocol::dpt::device::forecast::Forecast::decode(bytes, dpt.sub_or_zero())?;
     Ok(DptView::Forecast(ForecastView {
         data: bytes,
-        subtype: dpt.sub(),
+        subtype: dpt.sub_or_zero(),
     }))
 }
 
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match payload {
-        DptPayload::Forecast(value) => Ok(value.encode(dpt.sub())?.to_vec()),
+        DptPayload::Forecast(value) => Ok(value.encode(dpt.sub_or_zero())?.to_vec()),
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }

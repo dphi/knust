@@ -49,6 +49,7 @@ async fn main() -> Result<(), KnxError> {
         timeout: Duration::from_millis(5000),
         auto_reconnect: true,
         reconnect_backoff: BackoffConfig::default(),
+        ..Default::default()
     };
 
     println!("Creating Knx instance with TCP connection...");

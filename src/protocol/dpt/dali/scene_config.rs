@@ -196,7 +196,7 @@ impl<'payload> DALIDiagnosticsView<'payload> {
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     match dpt.main() {
-        238 if dpt.sub() == 1 => Ok(DptView::SceneConfig(SceneConfigView(bytes))),
+        238 if dpt.sub_or_zero() == 1 => Ok(DptView::SceneConfig(SceneConfigView(bytes))),
         238 => Ok(DptView::DALIDiagnostics(DALIDiagnosticsView(bytes))),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }
@@ -205,8 +205,12 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (238, DptPayload::SceneConfig(value)) if dpt.sub() == 1 => Ok(vec![value.encode()?]),
-        (238, DptPayload::DALIDiagnostics(value)) if dpt.sub() == 600 => Ok(vec![value.encode()?]),
+        (238, DptPayload::SceneConfig(value)) if dpt.sub_or_zero() == 1 => {
+            Ok(vec![value.encode()?])
+        }
+        (238, DptPayload::DALIDiagnostics(value)) if dpt.sub_or_zero() == 600 => {
+            Ok(vec![value.encode()?])
+        }
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }
@@ -214,7 +218,7 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
 /// Parse the text form for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayload> {
     match dpt.main() {
-        238 if dpt.sub() == 1 => s.parse().map(DptPayload::SceneConfig),
+        238 if dpt.sub_or_zero() == 1 => s.parse().map(DptPayload::SceneConfig),
         238 => s.parse().map(DptPayload::DALIDiagnostics),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }
