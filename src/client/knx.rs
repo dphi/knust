@@ -477,7 +477,11 @@ impl Knx {
                 Ok(Arc::new(tunnel))
             }
             ConnectionType::Routing => {
-                let routing_conn = RoutingConnection::try_new(config.local_ip).await?;
+                let routing_conn = RoutingConnection::try_new_with_multicast(
+                    config.local_ip,
+                    config.routing_multicast,
+                )
+                .await?;
                 Ok(Arc::new(routing_conn))
             }
             ConnectionType::SecureRouting => Err(ConfigurationError::ValidationError {

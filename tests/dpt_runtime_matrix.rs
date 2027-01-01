@@ -25,6 +25,96 @@ enum RoundTrip {
     Ok { parsed: bool },
 }
 
+#[test]
+fn generic_types_keep_their_own_identity_and_wire_format() {
+    let cases: &[(DptType, &str, DptPayload, &[u8])] = &[
+        (
+            DptType::GenericBoolean,
+            "1bit",
+            DptPayload::Bool(true),
+            &[1],
+        ),
+        (
+            DptType::GenericBinaryControl,
+            "2bit",
+            DptPayload::BinaryControl {
+                control: true,
+                value: false,
+            },
+            &[2],
+        ),
+        (
+            DptType::GenericUnsigned8,
+            "1byte_unsigned",
+            DptPayload::UnsignedInt(255),
+            &[255],
+        ),
+        (
+            DptType::GenericSigned8,
+            "1byte_signed",
+            DptPayload::SignedInt(-1),
+            &[255],
+        ),
+        (
+            DptType::GenericUnsigned16,
+            "2byte_unsigned",
+            DptPayload::UnsignedInt(258),
+            &[1, 2],
+        ),
+        (
+            DptType::GenericSigned16,
+            "2byte_signed",
+            DptPayload::SignedInt(-2),
+            &[255, 254],
+        ),
+        (
+            DptType::GenericFloat16,
+            "2byte_float",
+            DptPayload::Float(1.0),
+            &[0, 100],
+        ),
+        (
+            DptType::GenericUnsigned32,
+            "4byte_unsigned",
+            DptPayload::UnsignedInt(1),
+            &[0, 0, 0, 1],
+        ),
+        (
+            DptType::GenericSigned32,
+            "4byte_signed",
+            DptPayload::SignedInt(-1),
+            &[255, 255, 255, 255],
+        ),
+        (
+            DptType::GenericFloat32,
+            "4byte_float",
+            DptPayload::Float(1.0),
+            &[0x3f, 0x80, 0, 0],
+        ),
+        (
+            DptType::GenericSigned64,
+            "8byte_signed",
+            DptPayload::SignedInt(-1),
+            &[255; 8],
+        ),
+    ];
+    for (dpt, name, payload, bytes) in cases {
+        assert_eq!(dpt.sub(), None);
+        assert_eq!(DptType::from_main(dpt.main()), Some(*dpt));
+        assert_eq!(DptType::from_value_type(name), Some(*dpt));
+        assert_eq!(dpt.number_str().parse::<DptType>().ok(), Some(*dpt));
+        assert_eq!(dpt.unit(), None);
+        assert_eq!(dpt.encode(payload).expect("encode generic type"), *bytes);
+        assert_eq!(
+            DptPayload::from_view(dpt.decode_ref(bytes).expect("decode generic type")),
+            *payload
+        );
+    }
+    assert_eq!(DptType::from_number(14, 0), Some(DptType::Acceleration));
+    assert_ne!(DptType::from_main(14), DptType::from_number(14, 0));
+    assert_eq!(DptType::from_main(3), None);
+}
+
 fn check_round_trip(dpt: DptType) -> Result<RoundTrip, String> {
     let Some(bytes) = candidates(dpt.byte_length())
         .into_iter()
@@ -78,7 +168,11 @@ fn every_dpt_type_has_consistent_metadata() {
     let mut count = 0;
     for dpt in DptType::iter() {
         count += 1;
-        assert_eq!(DptType::from_number(dpt.main(), dpt.sub()), Some(dpt));
+        let found = match dpt.sub() {
+            Some(sub) => DptType::from_number(dpt.main(), sub),
+            None => DptType::from_main(dpt.main()),
+        };
+        assert_eq!(found, Some(dpt));
         assert_eq!(dpt.number_str().parse::<DptType>().ok(), Some(dpt));
         assert_eq!(DptType::from_value_type(dpt.value_type()), Some(dpt));
         assert_eq!(dpt.to_string(), dpt.number_str());

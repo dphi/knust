@@ -125,7 +125,7 @@ impl<'payload> CharacterView<'payload> {
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     Ok(DptView::Character(CharacterView {
         data: bytes,
-        latin1: dpt.sub() == 2,
+        latin1: dpt.sub_or_zero() == 2,
     }))
 }
 
@@ -135,7 +135,7 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
         DptPayload::String(value) => {
             Ok(crate::protocol::dpt::basic::character::encode_character(
                 value,
-                /* latin1 */ dpt.sub() == 2,
+                /* latin1 */ dpt.sub_or_zero() == 2,
             )?
             .to_vec())
         }

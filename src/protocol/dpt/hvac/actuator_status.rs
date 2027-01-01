@@ -343,30 +343,35 @@ impl<'payload> ActuatorView<'payload> {
 
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
-    crate::protocol::dpt::hvac::actuator_status::decode_payload([bytes[0], bytes[1]], dpt.sub())?;
+    crate::protocol::dpt::hvac::actuator_status::decode_payload(
+        [bytes[0], bytes[1]],
+        dpt.sub_or_zero(),
+    )?;
     Ok(DptView::Actuator(ActuatorView {
         data: bytes,
-        subtype: dpt.sub(),
+        subtype: dpt.sub_or_zero(),
     }))
 }
 
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (207, DptPayload::BurnerControllerStatus(value)) if dpt.sub() == 100 => {
+        (207, DptPayload::BurnerControllerStatus(value)) if dpt.sub_or_zero() == 100 => {
             Ok(value.encode()?.to_vec())
         }
-        (207, DptPayload::LockingSignal(value)) if dpt.sub() == 101 => Ok(value.encode()?.to_vec()),
-        (207, DptPayload::BoilerControllerDemand(value)) if dpt.sub() == 102 => {
+        (207, DptPayload::LockingSignal(value)) if dpt.sub_or_zero() == 101 => {
             Ok(value.encode()?.to_vec())
         }
-        (207, DptPayload::ActuatorPositionDemand(value)) if dpt.sub() == 104 => {
+        (207, DptPayload::BoilerControllerDemand(value)) if dpt.sub_or_zero() == 102 => {
             Ok(value.encode()?.to_vec())
         }
-        (207, DptPayload::ActuatorPositionStatus(value)) if dpt.sub() == 105 => {
+        (207, DptPayload::ActuatorPositionDemand(value)) if dpt.sub_or_zero() == 104 => {
             Ok(value.encode()?.to_vec())
         }
-        (207, DptPayload::LightingActuatorStatus(value)) if dpt.sub() == 600 => {
+        (207, DptPayload::ActuatorPositionStatus(value)) if dpt.sub_or_zero() == 105 => {
+            Ok(value.encode()?.to_vec())
+        }
+        (207, DptPayload::LightingActuatorStatus(value)) if dpt.sub_or_zero() == 600 => {
             Ok(value.encode()?.to_vec())
         }
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
@@ -375,5 +380,5 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
 
 /// Parse the text form for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayload> {
-    crate::protocol::dpt::hvac::actuator_status::parse_payload(s, dpt.sub())
+    crate::protocol::dpt::hvac::actuator_status::parse_payload(s, dpt.sub_or_zero())
 }

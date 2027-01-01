@@ -488,7 +488,7 @@ impl DptInnerType for HVACControllerMode {
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     match dpt.main() {
-        20 if dpt.sub() == 60_102 => Ok(DptView::U8(U8View(bytes))),
+        20 if dpt.sub_or_zero() == 60_102 => Ok(DptView::U8(U8View(bytes))),
         20 => {
             dpt.validate_mode(bytes[0])?;
             log_protocol!(
@@ -507,7 +507,9 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (20, DptPayload::UnsignedInt(v)) if dpt.sub() == 60_102 && *v <= 255 => Ok(vec![*v as u8]),
+        (20, DptPayload::UnsignedInt(v)) if dpt.sub_or_zero() == 60_102 && *v <= 255 => {
+            Ok(vec![*v as u8])
+        }
         (20, DptPayload::Enum(v)) => {
             dpt.validate_mode(*v)?;
             Ok(vec![*v])
@@ -526,7 +528,7 @@ pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayloa
         .into()
     };
     match dpt.main() {
-        20 if dpt.sub() == 60_102 => s
+        20 if dpt.sub_or_zero() == 60_102 => s
             .parse::<u8>()
             .map(u64::from)
             .map(DptPayload::UnsignedInt)

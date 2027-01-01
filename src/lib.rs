@@ -88,7 +88,10 @@ pub use client::{
     ScannedInterfaceObject, WriteVerification,
 };
 #[cfg(feature = "dpt")]
-pub use client::{GroupAddress, GroupSubscription};
+pub use client::{
+    ControlChanges, ControlSubscription, ControlUpdateSource, GroupAddress, GroupControl,
+    GroupSubscription, Switch, SwitchAutoOff, SwitchChanges, SwitchReadResponder,
+};
 #[cfg(feature = "secure")]
 pub use config::KeyringConfig;
 pub use config::{ConfigFormat, Configuration};

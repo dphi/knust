@@ -34,6 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         timeout: std::time::Duration::from_millis(5000),
         auto_reconnect: true,
         reconnect_backoff: BackoffConfig::default(),
+        ..Default::default()
     };
 
     println!("📋 Basic Tunneling Configuration:");
@@ -63,6 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         timeout: std::time::Duration::from_millis(3000),
         auto_reconnect: false, // Routing doesn't need reconnection
         reconnect_backoff: BackoffConfig::default(),
+        ..Default::default()
     };
 
     println!("📋 Routing Configuration:");
@@ -105,6 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         timeout: std::time::Duration::from_millis(8000),
         auto_reconnect: true,
         reconnect_backoff: custom_backoff,
+        ..Default::default()
     };
 
     println!("📋 Advanced Configuration:");
@@ -154,6 +157,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             multiplier: 2.0,
             max_attempts: 10,
         },
+        ..Default::default()
     };
 
     println!("📋 Secure Configuration:");

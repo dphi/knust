@@ -1,6 +1,6 @@
 //! Serving cEMI property requests on KNXnet/IP device-management channels.
 
-use super::{ACK_TIMEOUT, ClientLink, ClientSession, ClientSessionKind, TunnelServer};
+use super::{ACK_TIMEOUT, ClientLink, ClientSession, TunnelServer};
 use crate::error::{ProtocolError, Result, TransportError};
 use crate::log_transport;
 use crate::logging::LogLevel;
@@ -9,7 +9,6 @@ use crate::protocol::cemi::{
     CemiPropertyWriteResponse, MessageCode,
 };
 use crate::protocol::knxip::{KnxIpFrame, ServiceType, TunnellingAck, TunnellingRequest};
-use crate::transport::tunnel::SequenceValidationResult;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use tokio::sync::oneshot;
@@ -44,109 +43,86 @@ impl TunnelServer {
     pub(in crate::transport) async fn handle_device_configuration_request(
         self: &Arc<Self>,
         body: &[u8],
-        link: &ClientLink,
+        session: Arc<ClientSession>,
     ) -> Result<()> {
         let request = TunnellingRequest::parse(body)?;
-        let session = self
-            .data_session(
-                request.communication_channel_id,
-                link,
-                ClientSessionKind::DeviceManagement,
+        let ack = TunnellingAck::new_with_ok_status(
+            request.communication_channel_id,
+            request.sequence_counter,
+        );
+        if matches!(session.link, ClientLink::Udp { .. }) {
+            self.send_reply(
+                ServiceType::DeviceConfigurationAck,
+                &ack.serialize(),
+                &session.link,
             )
-            .await;
-        let Some(session) = session else {
-            return Ok(());
-        };
-        session.touch();
+            .await?;
+        }
 
-        match session.validate_recv_seq(request.sequence_counter) {
-            SequenceValidationResult::Valid => {
-                let ack = TunnellingAck::new_with_ok_status(
-                    request.communication_channel_id,
-                    request.sequence_counter,
+        let response = build_device_management_response(
+            self.device_management_handler.read().await.as_deref(),
+            &request.raw_cemi,
+        )?;
+        let server = self.clone();
+        let client_sequence = request.sequence_counter;
+        tokio::spawn(async move {
+            if let Err(error) = server
+                .send_device_configuration_response(&session, client_sequence, None, &response)
+                .await
+            {
+                log_transport!(
+                    LogLevel::Warn,
+                    "TunnelServer: failed to send device-configuration response: {}",
+                    error
                 );
-                self.send_reply(
-                    ServiceType::DeviceConfigurationAck,
-                    &ack.serialize(),
-                    &session.link,
-                )
-                .await?;
-
-                let response = build_device_management_response(
-                    self.device_management_handler.read().await.as_deref(),
-                    &request.raw_cemi,
-                )?;
-                let server = self.clone();
-                let client_sequence = request.sequence_counter;
-                tokio::spawn(async move {
-                    if let Err(error) = server
-                        .send_device_configuration_response(
-                            &session,
-                            client_sequence,
-                            None,
-                            &response,
-                        )
-                        .await
-                    {
-                        log_transport!(
-                            LogLevel::Warn,
-                            "TunnelServer: failed to send device-configuration response: {}",
-                            error
-                        );
-                    }
-                });
             }
-            SequenceValidationResult::Duplicate => {
-                let ack = TunnellingAck::new_with_ok_status(
-                    request.communication_channel_id,
-                    request.sequence_counter,
-                );
-                self.send_reply(
-                    ServiceType::DeviceConfigurationAck,
-                    &ack.serialize(),
-                    &session.link,
-                )
-                .await?;
-                let cached = session
-                    .last_device_response
-                    .lock()
-                    .expect("device response lock poisoned")
-                    .clone();
-                if let Some((client_sequence, server_sequence, response)) = cached
-                    && client_sequence == request.sequence_counter
+        });
+        Ok(())
+    }
+
+    /// Repeat the cached response when the client repeats a request.
+    pub(in crate::transport) async fn handle_duplicate_device_configuration(
+        self: &Arc<Self>,
+        body: &[u8],
+        session: Arc<ClientSession>,
+    ) -> Result<()> {
+        let request = TunnellingRequest::parse(body)?;
+        let ack = TunnellingAck::new_with_ok_status(
+            request.communication_channel_id,
+            request.sequence_counter,
+        );
+        self.send_reply(
+            ServiceType::DeviceConfigurationAck,
+            &ack.serialize(),
+            &session.link,
+        )
+        .await?;
+        let cached = session
+            .last_device_response
+            .lock()
+            .expect("device response lock poisoned")
+            .clone();
+        if let Some((client_sequence, server_sequence, response)) = cached
+            && client_sequence == request.sequence_counter
+        {
+            let server = self.clone();
+            tokio::spawn(async move {
+                if let Err(error) = server
+                    .send_device_configuration_response(
+                        &session,
+                        client_sequence,
+                        Some(server_sequence),
+                        &response,
+                    )
+                    .await
                 {
-                    let server = self.clone();
-                    tokio::spawn(async move {
-                        if let Err(error) = server
-                            .send_device_configuration_response(
-                                &session,
-                                client_sequence,
-                                Some(server_sequence),
-                                &response,
-                            )
-                            .await
-                        {
-                            log_transport!(
-                                LogLevel::Warn,
-                                "TunnelServer: failed to resend device-configuration response: {}",
-                                error
-                            );
-                        }
-                    });
+                    log_transport!(
+                        LogLevel::Warn,
+                        "TunnelServer: failed to resend device-configuration response: {}",
+                        error
+                    );
                 }
-            }
-            SequenceValidationResult::Invalid { .. } => {
-                let ack = TunnellingAck::new_with_sequence_error(
-                    request.communication_channel_id,
-                    request.sequence_counter,
-                );
-                self.send_reply(
-                    ServiceType::DeviceConfigurationAck,
-                    &ack.serialize(),
-                    &session.link,
-                )
-                .await?;
-            }
+            });
         }
         Ok(())
     }
@@ -170,6 +146,13 @@ impl TunnelServer {
         let request = TunnellingRequest::new(session.channel_id, sequence, cemi.to_vec());
         let frame = KnxIpFrame::new(ServiceType::DeviceConfigurationRequest, request.serialize())
             .serialize();
+        if matches!(session.link, ClientLink::Tcp { .. }) {
+            self.send_session_frame(&frame, &session.link).await?;
+            session
+                .send_seq
+                .store(sequence.wrapping_add(1), Ordering::SeqCst);
+            return Ok(());
+        }
         for attempt in 0..2u8 {
             let (tx, rx) = oneshot::channel();
             *session

@@ -49,6 +49,8 @@ use crate::security::SecureSession;
 #[cfg(all(test, feature = "secure"))]
 use crate::security::SessionConfig;
 
+const RECEIVE_SEQUENCE_GAP_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// Result of validating an incoming tunnelling request's sequence number.
 #[must_use]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +100,7 @@ pub struct Tunnel {
     channel_id: u8,
     sequence_counter: AtomicU8,
     expected_sequence_number: AtomicU8,
+    receive_sequence_gap: StdMutex<Option<Instant>>,
     state: RwLock<TransportState>,
     stats: RwLock<ConnectionStats>,
     connection_timeout: Duration,
@@ -191,6 +194,7 @@ impl Tunnel {
             channel_id: 0,
             sequence_counter: AtomicU8::new(0),
             expected_sequence_number: AtomicU8::new(0),
+            receive_sequence_gap: StdMutex::new(None),
             state: RwLock::new(TransportState::Disconnected),
             stats: RwLock::new(ConnectionStats::default()),
             connection_timeout,
@@ -1051,9 +1055,17 @@ impl Tunnel {
     }
 
     /// Reset the outgoing and expected incoming sequence numbers to zero.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the receive sequence gap lock is poisoned.
     pub fn reset_sequence(&self) {
         self.sequence_counter.store(0, Ordering::SeqCst);
         self.expected_sequence_number.store(0, Ordering::SeqCst);
+        *self
+            .receive_sequence_gap
+            .lock()
+            .expect("sequence gap lock poisoned") = None;
     }
 
     /// Return the next outgoing sequence number without incrementing it.
@@ -1070,19 +1082,41 @@ impl Tunnel {
 
     /// Validate an incoming tunnelling request's sequence number.
     ///
-    /// Advances the expected number for a valid request; duplicate or invalid
-    /// requests leave it unchanged.
+    /// UDP advances the expected number for a valid request; duplicate or
+    /// invalid requests leave it unchanged. TCP accepts every sequence number.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the receive sequence gap lock is poisoned.
     pub fn validate_sequence_number(&self, received: u8) -> SequenceValidationResult {
+        if self.kind == TransportKind::Tcp {
+            return SequenceValidationResult::Valid;
+        }
         let expected = self.expected_sequence_number.load(Ordering::SeqCst);
         if received == expected {
             self.expected_sequence_number
                 .store(expected.wrapping_add(1), Ordering::SeqCst);
+            *self
+                .receive_sequence_gap
+                .lock()
+                .expect("sequence gap lock poisoned") = None;
             SequenceValidationResult::Valid
         } else if received == expected.wrapping_sub(1) {
             SequenceValidationResult::Duplicate
         } else {
+            self.receive_sequence_gap
+                .lock()
+                .expect("sequence gap lock poisoned")
+                .get_or_insert_with(Instant::now);
             SequenceValidationResult::Invalid { expected, received }
         }
+    }
+
+    pub(crate) fn receive_sequence_gap_expired(&self) -> bool {
+        self.receive_sequence_gap
+            .lock()
+            .expect("sequence gap lock poisoned")
+            .is_some_and(|started| started.elapsed() >= RECEIVE_SEQUENCE_GAP_TIMEOUT)
     }
 
     /// Return the active channel ID, or zero when no channel is established.
@@ -1273,6 +1307,49 @@ mod tunneling_address_tests {
             assert!(result.is_err());
         });
         tunnel.disconnect().await;
+    }
+
+    #[test]
+    fn tcp_tunnel_accepts_any_received_sequence() {
+        let tunnel = Tunnel::new_with_tcp(gateway());
+        for sequence in [7, 7, 0, u8::MAX] {
+            assert_eq!(
+                tunnel.validate_sequence_number(sequence),
+                SequenceValidationResult::Valid
+            );
+        }
+        assert!(!tunnel.receive_sequence_gap_expired());
+    }
+
+    #[test]
+    fn udp_gap_deadline_is_not_extended_by_more_invalid_or_duplicate_frames() {
+        let tunnel = Tunnel::new_with_udp(gateway());
+        assert!(matches!(
+            tunnel.validate_sequence_number(2),
+            SequenceValidationResult::Invalid { .. }
+        ));
+        *tunnel.receive_sequence_gap.lock().expect("gap lock") = Some(
+            Instant::now()
+                .checked_sub(RECEIVE_SEQUENCE_GAP_TIMEOUT)
+                .expect("clock supports gap timeout"),
+        );
+        assert_eq!(
+            tunnel.validate_sequence_number(255),
+            SequenceValidationResult::Duplicate
+        );
+        assert!(matches!(
+            tunnel.validate_sequence_number(3),
+            SequenceValidationResult::Invalid { .. }
+        ));
+        assert!(tunnel.receive_sequence_gap_expired());
+        assert_eq!(
+            tunnel.validate_sequence_number(0),
+            SequenceValidationResult::Valid
+        );
+        assert!(!tunnel.receive_sequence_gap_expired());
+        let _ = tunnel.validate_sequence_number(4);
+        tunnel.reset_sequence();
+        assert!(!tunnel.receive_sequence_gap_expired());
     }
 
     #[tokio::test]

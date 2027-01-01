@@ -97,7 +97,9 @@ impl DptValue for ControlDimming {
             }
             .into());
         }
-        Ok(Self { data: [bytes[0]] })
+        let value = Self { data: [bytes[0]] };
+        value.validate()?;
+        Ok(value)
     }
 
     fn as_bytes(&self) -> &[u8] {
@@ -109,7 +111,7 @@ impl DptValue for ControlDimming {
     }
 
     fn validate(&self) -> Result<()> {
-        Ok(())
+        validate_control_byte(self.data[0], || Self::DPT_NUMBER.to_owned())
     }
 
     fn value_range() -> RangeInclusive<f64> {
@@ -188,7 +190,9 @@ impl DptValue for ControlBlinds {
             }
             .into());
         }
-        Ok(Self { data: [bytes[0]] })
+        let value = Self { data: [bytes[0]] };
+        value.validate()?;
+        Ok(value)
     }
 
     fn as_bytes(&self) -> &[u8] {
@@ -200,7 +204,7 @@ impl DptValue for ControlBlinds {
     }
 
     fn validate(&self) -> Result<()> {
-        Ok(())
+        validate_control_byte(self.data[0], || Self::DPT_NUMBER.to_owned())
     }
 
     fn value_range() -> RangeInclusive<f64> {
@@ -209,11 +213,8 @@ impl DptValue for ControlBlinds {
 }
 
 /// Decode the borrowed view for the main numbers owned by this module.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "codec functions share one signature for the dispatch table"
-)]
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
+    validate_control_byte(bytes[0], || dpt.number_str())?;
     log_protocol!(
         LogLevel::Trace,
         "DPT {} decode: step={} step_code={} raw=[{:02X}]",
@@ -223,6 +224,17 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
         bytes[0]
     );
     Ok(DptView::Control(ControlView(bytes)))
+}
+
+fn validate_control_byte(value: u8, dpt_type: impl FnOnce() -> String) -> Result<()> {
+    if value > 0x0F {
+        return Err(ProtocolError::DptError {
+            dpt_type: dpt_type(),
+            details: format!("Invalid 4-bit control value: expected 0-15, got {value}"),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 /// Encode a payload for the main numbers owned by this module.

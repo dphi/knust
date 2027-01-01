@@ -133,10 +133,13 @@ Best for monitoring multiple devices on the network:
 let config = ConnectionConfig {
     connection_type: ConnectionType::Routing,
     local_ip: Some("192.168.1.50".parse().unwrap()),
+    routing_multicast: "239.255.42.1:3671".parse()?,
     individual_address: "1.1.241".parse()?,
     ..Default::default()
 };
 ```
+
+Omit `routing_multicast` to use the KNX default `224.0.23.12:3671`.
 
 ### Secure Connections
 

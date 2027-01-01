@@ -117,11 +117,14 @@ dpt_alias!(DPTConsumerProducer, 1, 1200, Switch, None, None);
 dpt_alias!(DPTEnergyDirection, 1, 1201, Switch, None, None);
 
 /// Decode the borrowed view for the main numbers owned by this module.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "codec functions share one signature for the dispatch table"
-)]
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
+    if bytes[0] > 1 {
+        return Err(ProtocolError::DptError {
+            dpt_type: dpt.number_str(),
+            details: format!("Invalid binary value: expected 0 or 1, got {}", bytes[0]),
+        }
+        .into());
+    }
     log_protocol!(
         LogLevel::Trace,
         "DPT {} decode: bit={} raw=[{:02X}]",

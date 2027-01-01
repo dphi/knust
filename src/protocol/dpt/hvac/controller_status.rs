@@ -555,40 +555,50 @@ status_view!(StatusRTCView, CombinedStatusRTC);
 /// Decode the borrowed view for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
     match dpt.main() {
-        21 if dpt.sub() == 1000 => Ok(DptView::RFModeInfo(RFModeInfoView(bytes))),
-        21 if dpt.sub() == 1 => Ok(DptView::GeneralStatus(GeneralStatusView(bytes))),
-        21 if dpt.sub() == 1200 => Ok(DptView::VirtualDryContact(VirtualDryContactView(bytes))),
-        21 if dpt.sub() == 1201 => Ok(DptView::PhasesStatus(PhasesStatusView(bytes))),
-        21 if dpt.sub() == 1001 => Ok(DptView::RFFilterInfo(RFFilterInfoView(bytes))),
-        21 if dpt.sub() == 1002 => Ok(DptView::SecurityReport(SecurityReportView(bytes))),
-        21 if dpt.sub() == 1010 => Ok(DptView::ChannelActivation8(ChannelActivation8View(bytes))),
-        21 if dpt.sub() == 601 => Ok(DptView::LightActuatorErrorInfo(LightActuatorErrorInfoView(
-            bytes,
-        ))),
-        21 if dpt.sub() == 100 => Ok(DptView::ForcingSignal(ForcingSignalView(bytes))),
-        21 if dpt.sub() == 101 => Ok(DptView::ForcingSignalCool(ForcingSignalCoolView(bytes))),
-        21 if dpt.sub() == 102 => Ok(DptView::RoomHeatingControllerStatus(
+        21 if dpt.sub_or_zero() == 1000 => Ok(DptView::RFModeInfo(RFModeInfoView(bytes))),
+        21 if dpt.sub_or_zero() == 1 => Ok(DptView::GeneralStatus(GeneralStatusView(bytes))),
+        21 if dpt.sub_or_zero() == 1200 => {
+            Ok(DptView::VirtualDryContact(VirtualDryContactView(bytes)))
+        }
+        21 if dpt.sub_or_zero() == 1201 => Ok(DptView::PhasesStatus(PhasesStatusView(bytes))),
+        21 if dpt.sub_or_zero() == 1001 => Ok(DptView::RFFilterInfo(RFFilterInfoView(bytes))),
+        21 if dpt.sub_or_zero() == 1002 => Ok(DptView::SecurityReport(SecurityReportView(bytes))),
+        21 if dpt.sub_or_zero() == 1010 => {
+            Ok(DptView::ChannelActivation8(ChannelActivation8View(bytes)))
+        }
+        21 if dpt.sub_or_zero() == 601 => Ok(DptView::LightActuatorErrorInfo(
+            LightActuatorErrorInfoView(bytes),
+        )),
+        21 if dpt.sub_or_zero() == 100 => Ok(DptView::ForcingSignal(ForcingSignalView(bytes))),
+        21 if dpt.sub_or_zero() == 101 => {
+            Ok(DptView::ForcingSignalCool(ForcingSignalCoolView(bytes)))
+        }
+        21 if dpt.sub_or_zero() == 102 => Ok(DptView::RoomHeatingControllerStatus(
             RoomHeatingControllerStatusView(bytes),
         )),
-        21 if dpt.sub() == 103 => Ok(DptView::SolarDHWControllerStatus(
+        21 if dpt.sub_or_zero() == 103 => Ok(DptView::SolarDHWControllerStatus(
             SolarDHWControllerStatusView(bytes),
         )),
-        21 if dpt.sub() == 104 => Ok(DptView::FuelTypeSet(FuelTypeSetView(bytes))),
-        21 if dpt.sub() == 105 => Ok(DptView::RoomCoolingControllerStatus(
+        21 if dpt.sub_or_zero() == 104 => Ok(DptView::FuelTypeSet(FuelTypeSetView(bytes))),
+        21 if dpt.sub_or_zero() == 105 => Ok(DptView::RoomCoolingControllerStatus(
             RoomCoolingControllerStatusView(bytes),
         )),
-        21 if dpt.sub() == 106 => Ok(DptView::VentilationControllerStatus(
+        21 if dpt.sub_or_zero() == 106 => Ok(DptView::VentilationControllerStatus(
             VentilationControllerStatusView(bytes),
         )),
-        21 if dpt.sub() == 2 => Ok(DptView::DeviceControl(DeviceControlView(bytes))),
+        21 if dpt.sub_or_zero() == 2 => Ok(DptView::DeviceControl(DeviceControlView(bytes))),
         21 => Ok(DptView::StatusRTSM(StatusRTSMView(bytes))),
-        22 if dpt.sub() == 100 => Ok(DptView::DHWControllerStatus(DHWControllerStatusView(bytes))),
-        22 if dpt.sub() == 1000 => Ok(DptView::SupportedMedia(SupportedMediaView(bytes))),
-        22 if dpt.sub() == 1010 => Ok(DptView::ChannelActivation16(ChannelActivation16View(bytes))),
-        22 if dpt.sub() == 101 => Ok(DptView::RoomHeatingCoolingControllerStatus(
+        22 if dpt.sub_or_zero() == 100 => {
+            Ok(DptView::DHWControllerStatus(DHWControllerStatusView(bytes)))
+        }
+        22 if dpt.sub_or_zero() == 1000 => Ok(DptView::SupportedMedia(SupportedMediaView(bytes))),
+        22 if dpt.sub_or_zero() == 1010 => {
+            Ok(DptView::ChannelActivation16(ChannelActivation16View(bytes)))
+        }
+        22 if dpt.sub_or_zero() == 101 => Ok(DptView::RoomHeatingCoolingControllerStatus(
             RoomHeatingCoolingControllerStatusView(bytes),
         )),
-        22 if dpt.sub() == 102 => Ok(DptView::StatusHVA(StatusHVAView(bytes))),
+        22 if dpt.sub_or_zero() == 102 => Ok(DptView::StatusHVA(StatusHVAView(bytes))),
         22 => Ok(DptView::StatusRTC(StatusRTCView(bytes))),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }
@@ -597,51 +607,75 @@ pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result
 /// Encode a payload for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Result<Vec<u8>> {
     match (dpt.main(), payload) {
-        (21, DptPayload::LightActuatorErrorInfo(value)) if dpt.sub() == 601 => {
+        (21, DptPayload::LightActuatorErrorInfo(value)) if dpt.sub_or_zero() == 601 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::RFFilterInfo(value)) if dpt.sub() == 1001 => Ok(value.encode().to_vec()),
-        (21, DptPayload::SecurityReport(value)) if dpt.sub() == 1002 => Ok(value.encode().to_vec()),
-        (21, DptPayload::ChannelActivation8(value)) if dpt.sub() == 1010 => {
+        (21, DptPayload::RFFilterInfo(value)) if dpt.sub_or_zero() == 1001 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::VirtualDryContact(value)) if dpt.sub() == 1200 => {
+        (21, DptPayload::SecurityReport(value)) if dpt.sub_or_zero() == 1002 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::PhasesStatus(value)) if dpt.sub() == 1201 => Ok(value.encode().to_vec()),
-        (21, DptPayload::RFModeInfo(value)) if dpt.sub() == 1000 => Ok(value.encode()?.to_vec()),
-        (21, DptPayload::StatusRTSM(value)) if dpt.sub() == 107 => Ok(value.encode().to_vec()),
-        (21, DptPayload::ForcingSignal(value)) if dpt.sub() == 100 => Ok(value.encode().to_vec()),
-        (21, DptPayload::ForcingSignalCool(value)) if dpt.sub() == 101 => {
+        (21, DptPayload::ChannelActivation8(value)) if dpt.sub_or_zero() == 1010 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::RoomHeatingControllerStatus(value)) if dpt.sub() == 102 => {
+        (21, DptPayload::VirtualDryContact(value)) if dpt.sub_or_zero() == 1200 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::SolarDHWControllerStatus(value)) if dpt.sub() == 103 => {
+        (21, DptPayload::PhasesStatus(value)) if dpt.sub_or_zero() == 1201 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::FuelTypeSet(value)) if dpt.sub() == 104 => Ok(value.encode().to_vec()),
-        (21, DptPayload::RoomCoolingControllerStatus(value)) if dpt.sub() == 105 => {
+        (21, DptPayload::RFModeInfo(value)) if dpt.sub_or_zero() == 1000 => {
+            Ok(value.encode()?.to_vec())
+        }
+        (21, DptPayload::StatusRTSM(value)) if dpt.sub_or_zero() == 107 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::VentilationControllerStatus(value)) if dpt.sub() == 106 => {
+        (21, DptPayload::ForcingSignal(value)) if dpt.sub_or_zero() == 100 => {
             Ok(value.encode().to_vec())
         }
-        (21, DptPayload::GeneralStatus(value)) if dpt.sub() == 1 => Ok(value.encode().to_vec()),
-        (21, DptPayload::DeviceControl(value)) if dpt.sub() == 2 => Ok(value.encode().to_vec()),
-        (22, DptPayload::DHWControllerStatus(value)) if dpt.sub() == 100 => {
+        (21, DptPayload::ForcingSignalCool(value)) if dpt.sub_or_zero() == 101 => {
             Ok(value.encode().to_vec())
         }
-        (22, DptPayload::SupportedMedia(value)) if dpt.sub() == 1000 => Ok(value.encode().to_vec()),
-        (22, DptPayload::ChannelActivation16(value)) if dpt.sub() == 1010 => {
+        (21, DptPayload::RoomHeatingControllerStatus(value)) if dpt.sub_or_zero() == 102 => {
             Ok(value.encode().to_vec())
         }
-        (22, DptPayload::RoomHeatingCoolingControllerStatus(value)) if dpt.sub() == 101 => {
+        (21, DptPayload::SolarDHWControllerStatus(value)) if dpt.sub_or_zero() == 103 => {
             Ok(value.encode().to_vec())
         }
-        (22, DptPayload::StatusHVA(value)) if dpt.sub() == 102 => Ok(value.encode().to_vec()),
-        (22, DptPayload::StatusRTC(value)) if dpt.sub() == 103 => Ok(value.encode().to_vec()),
+        (21, DptPayload::FuelTypeSet(value)) if dpt.sub_or_zero() == 104 => {
+            Ok(value.encode().to_vec())
+        }
+        (21, DptPayload::RoomCoolingControllerStatus(value)) if dpt.sub_or_zero() == 105 => {
+            Ok(value.encode().to_vec())
+        }
+        (21, DptPayload::VentilationControllerStatus(value)) if dpt.sub_or_zero() == 106 => {
+            Ok(value.encode().to_vec())
+        }
+        (21, DptPayload::GeneralStatus(value)) if dpt.sub_or_zero() == 1 => {
+            Ok(value.encode().to_vec())
+        }
+        (21, DptPayload::DeviceControl(value)) if dpt.sub_or_zero() == 2 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::DHWControllerStatus(value)) if dpt.sub_or_zero() == 100 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::SupportedMedia(value)) if dpt.sub_or_zero() == 1000 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::ChannelActivation16(value)) if dpt.sub_or_zero() == 1010 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::RoomHeatingCoolingControllerStatus(value)) if dpt.sub_or_zero() == 101 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::StatusHVA(value)) if dpt.sub_or_zero() == 102 => {
+            Ok(value.encode().to_vec())
+        }
+        (22, DptPayload::StatusRTC(value)) if dpt.sub_or_zero() == 103 => {
+            Ok(value.encode().to_vec())
+        }
         _ => Err(crate::protocol::dpt::dpt_type::cannot_encode(dpt, payload)),
     }
 }
@@ -649,30 +683,30 @@ pub(in crate::protocol::dpt) fn encode(dpt: DptType, payload: &DptPayload) -> Re
 /// Parse the text form for the main numbers owned by this module.
 pub(in crate::protocol::dpt) fn parse(dpt: DptType, s: &str) -> Result<DptPayload> {
     match dpt.main() {
-        21 if dpt.sub() == 1000 => s.parse().map(DptPayload::RFModeInfo),
-        21 if dpt.sub() == 1 => s.parse().map(DptPayload::GeneralStatus),
-        21 if dpt.sub() == 1200 => s.parse().map(DptPayload::VirtualDryContact),
-        21 if dpt.sub() == 1201 => s.parse().map(DptPayload::PhasesStatus),
-        21 if dpt.sub() == 1001 => s.parse().map(DptPayload::RFFilterInfo),
-        21 if dpt.sub() == 1002 => s.parse().map(DptPayload::SecurityReport),
-        21 if dpt.sub() == 1010 => s.parse().map(DptPayload::ChannelActivation8),
-        21 if dpt.sub() == 601 => s.parse().map(DptPayload::LightActuatorErrorInfo),
-        21 if dpt.sub() == 100 => s.parse().map(DptPayload::ForcingSignal),
-        21 if dpt.sub() == 101 => s.parse().map(DptPayload::ForcingSignalCool),
-        21 if dpt.sub() == 102 => s.parse().map(DptPayload::RoomHeatingControllerStatus),
-        21 if dpt.sub() == 103 => s.parse().map(DptPayload::SolarDHWControllerStatus),
-        21 if dpt.sub() == 104 => s.parse().map(DptPayload::FuelTypeSet),
-        21 if dpt.sub() == 105 => s.parse().map(DptPayload::RoomCoolingControllerStatus),
-        21 if dpt.sub() == 106 => s.parse().map(DptPayload::VentilationControllerStatus),
-        21 if dpt.sub() == 2 => s.parse().map(DptPayload::DeviceControl),
+        21 if dpt.sub_or_zero() == 1000 => s.parse().map(DptPayload::RFModeInfo),
+        21 if dpt.sub_or_zero() == 1 => s.parse().map(DptPayload::GeneralStatus),
+        21 if dpt.sub_or_zero() == 1200 => s.parse().map(DptPayload::VirtualDryContact),
+        21 if dpt.sub_or_zero() == 1201 => s.parse().map(DptPayload::PhasesStatus),
+        21 if dpt.sub_or_zero() == 1001 => s.parse().map(DptPayload::RFFilterInfo),
+        21 if dpt.sub_or_zero() == 1002 => s.parse().map(DptPayload::SecurityReport),
+        21 if dpt.sub_or_zero() == 1010 => s.parse().map(DptPayload::ChannelActivation8),
+        21 if dpt.sub_or_zero() == 601 => s.parse().map(DptPayload::LightActuatorErrorInfo),
+        21 if dpt.sub_or_zero() == 100 => s.parse().map(DptPayload::ForcingSignal),
+        21 if dpt.sub_or_zero() == 101 => s.parse().map(DptPayload::ForcingSignalCool),
+        21 if dpt.sub_or_zero() == 102 => s.parse().map(DptPayload::RoomHeatingControllerStatus),
+        21 if dpt.sub_or_zero() == 103 => s.parse().map(DptPayload::SolarDHWControllerStatus),
+        21 if dpt.sub_or_zero() == 104 => s.parse().map(DptPayload::FuelTypeSet),
+        21 if dpt.sub_or_zero() == 105 => s.parse().map(DptPayload::RoomCoolingControllerStatus),
+        21 if dpt.sub_or_zero() == 106 => s.parse().map(DptPayload::VentilationControllerStatus),
+        21 if dpt.sub_or_zero() == 2 => s.parse().map(DptPayload::DeviceControl),
         21 => s.parse().map(DptPayload::StatusRTSM),
-        22 if dpt.sub() == 100 => s.parse().map(DptPayload::DHWControllerStatus),
-        22 if dpt.sub() == 1000 => s.parse().map(DptPayload::SupportedMedia),
-        22 if dpt.sub() == 1010 => s.parse().map(DptPayload::ChannelActivation16),
-        22 if dpt.sub() == 101 => s
+        22 if dpt.sub_or_zero() == 100 => s.parse().map(DptPayload::DHWControllerStatus),
+        22 if dpt.sub_or_zero() == 1000 => s.parse().map(DptPayload::SupportedMedia),
+        22 if dpt.sub_or_zero() == 1010 => s.parse().map(DptPayload::ChannelActivation16),
+        22 if dpt.sub_or_zero() == 101 => s
             .parse()
             .map(DptPayload::RoomHeatingCoolingControllerStatus),
-        22 if dpt.sub() == 102 => s.parse().map(DptPayload::StatusHVA),
+        22 if dpt.sub_or_zero() == 102 => s.parse().map(DptPayload::StatusHVA),
         22 => s.parse().map(DptPayload::StatusRTC),
         _ => Err(crate::protocol::dpt::dpt_type::unsupported_main(dpt)),
     }

@@ -12,7 +12,7 @@ use crate::protocol::IndividualAddress;
 use crate::transport::SecurityConfig;
 use crate::transport::{ConnectionConfig, ConnectionType};
 use std::fmt::{Debug, Formatter};
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 
 /// Whether the client reconnects automatically after a connection loss.
@@ -113,6 +113,13 @@ impl KnxBuilder {
         self.config.gateway = None;
         self.config.local_ip = interface.map(Into::into);
         self.connection_type(ConnectionType::Routing)
+    }
+
+    /// Set the multicast group and port used by routing.
+    #[must_use]
+    pub fn routing_multicast(mut self, multicast: SocketAddrV4) -> Self {
+        self.config.routing_multicast = multicast;
+        self
     }
 
     /// Set the local IP address for binding

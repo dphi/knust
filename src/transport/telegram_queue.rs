@@ -6,6 +6,8 @@ use crate::transport::rate_limiter::{RateLimitConfig, RateLimiter};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
 use std::fmt::{Debug, Formatter};
+#[cfg(test)]
+use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 use tokio::time::{Duration, Instant};
@@ -461,6 +463,12 @@ impl TelegramQueue {
     pub async fn is_empty(&self) -> bool {
         let state = self.state.lock().await;
         state.outgoing.is_empty() && state.incoming.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn while_locked<F: Future<Output = ()>>(&self, action: F) {
+        let _state = self.state.lock().await;
+        action.await;
     }
 
     /// Get current queue size

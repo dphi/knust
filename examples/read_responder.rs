@@ -4,11 +4,10 @@
 //! for the response). This is the other side: acting as the device that
 //! *answers* one. knust has no built-in "device" abstraction for this (same
 //! philosophy as `custom_devices.rs`) — register a callback, check the
-//! telegram is actually a `GroupValueRead` for your address, and reply with
-//! [`Telegram::group_response_value`].
+//! telegram is actually a `GroupValueRead` for your address, and reply through
+//! a typed [`GroupAddress`].
 //!
-//! The only thing enforced here is the DPT: `group_response_value::<DPTTemperature>`
-//! won't encode a value that doesn't fit the type. Freshness, staleness,
+//! The typed handle checks the DPT before queueing a response. Freshness, staleness,
 //! races with other responders — none of that is this example's job.
 
 use std::sync::Arc;
@@ -18,13 +17,12 @@ use knust::client::callbacks::{OutgoingTelegrams, TelegramCallbackFn, TelegramFi
 use knust::protocol::address::{MainGroup, MiddleGroup, RawGroupAddress};
 use knust::protocol::dpt::DPTTemperature;
 use knust::protocol::telegram::{Telegram, TelegramType};
-use knust::{ConnectionConfig, ConnectionType, Knx};
+use knust::{ConnectionConfig, ConnectionType, GroupAddress, Knx};
 
 /// Answers every `GroupValueRead` for `address` with whatever `current`
 /// holds at the time.
 struct Responder {
-    address: RawGroupAddress,
-    knx: Knx,
+    address: GroupAddress<DPTTemperature>,
     current: Arc<RwLock<f32>>,
 }
 
@@ -42,15 +40,10 @@ impl TelegramCallbackFn for Responder {
 
         let value = *self.current.read().await;
 
-        match Telegram::group_response_value::<DPTTemperature>(self.address, value) {
-            Ok(response) => {
-                if let Err(e) = self.knx.send_telegram(&response).await {
-                    eprintln!("  failed to send GroupValueResponse: {e}");
-                } else {
-                    println!("  answered read with {value:.1}°C");
-                }
-            }
-            Err(e) => eprintln!("  failed to encode response: {e}"),
+        if let Err(e) = self.address.enqueue_response(value).await {
+            eprintln!("  failed to queue GroupValueResponse: {e}");
+        } else {
+            println!("  queued response with {value:.1}°C");
         }
     }
 }
@@ -69,20 +62,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     knx.start().await?;
 
     let address = RawGroupAddress::new(MainGroup::new(2), MiddleGroup::new(1), 1);
+    let group = knx.group_address::<DPTTemperature>(address)?;
     // Shared with the registered callback — a real sensor driver would
     // write to this on every new reading.
     let current = Arc::new(RwLock::new(21.5));
 
-    knx.register_telegram_callback_filtered(
-        Responder {
-            address,
-            knx: knx.clone(),
-            current: current.clone(),
-        },
-        TelegramFilter::GroupAddresses(vec![address]),
-        OutgoingTelegrams::Exclude,
-    )
-    .await;
+    let responder = knx
+        .register_telegram_callback_filtered(
+            Responder {
+                address: group,
+                current: current.clone(),
+            },
+            TelegramFilter::GroupAddresses(vec![address]),
+            OutgoingTelegrams::Exclude,
+        )
+        .await;
 
     println!("Responder ready — will answer GroupValueRead on {address} with 21.5°C");
     println!("(needs another device on a real bus to send the read request to observe this)");
@@ -93,6 +87,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     *current.write().await = 22.1;
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
 
+    // Break the callback's reference to the client before shutdown.
+    knx.unregister_callback(responder).await;
     knx.disconnect().await?;
     println!("Read responder example completed successfully!");
     Ok(())

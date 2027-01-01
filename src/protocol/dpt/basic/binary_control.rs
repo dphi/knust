@@ -131,11 +131,17 @@ dpt_alias!(DPTStateControl, 2, 011, BinaryControl, None, None);
 dpt_alias!(DPTInvertControl, 2, 012, BinaryControl, None, None);
 
 /// Decode the borrowed view for the main numbers owned by this module.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "codec functions share one signature for the dispatch table"
-)]
 pub(in crate::protocol::dpt) fn decode_ref(dpt: DptType, bytes: &[u8]) -> Result<DptView<'_>> {
+    if bytes[0] > 3 {
+        return Err(ProtocolError::DptError {
+            dpt_type: dpt.number_str(),
+            details: format!(
+                "Invalid 2-bit control value: expected 0-3, got {}",
+                bytes[0]
+            ),
+        }
+        .into());
+    }
     log_protocol!(
         LogLevel::Trace,
         "DPT {} decode: control={} value={} raw=[{:02X}]",

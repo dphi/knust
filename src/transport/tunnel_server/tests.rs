@@ -1,5 +1,6 @@
 use super::*;
 use crate::protocol::address::{IndividualAddress as Ia, RawGroupAddress};
+use crate::protocol::knxip::TunnellingFeature;
 use crate::transport::tunnel::Tunnel;
 use std::time::Duration;
 use tokio::time;
@@ -685,10 +686,13 @@ async fn device_management_server_serves_udp_and_tcp_clients() {
                 .expect("value should be present"),
             [0x42]
         );
-        connection
-            .write_property(property, &[0x12, 0x34], Duration::from_secs(2))
-            .await
-            .expect("connection .write_property(property, &[0x12, 0x... should succeed");
+        time::timeout(
+            Duration::from_secs(1),
+            connection.write_property(property, &[0x12, 0x34], Duration::from_secs(2)),
+        )
+        .await
+        .expect("a second request should not wait for a TCP acknowledgement")
+        .expect("connection .write_property(property, &[0x12, 0x... should succeed");
         connection
             .disconnect(Duration::from_secs(2))
             .await
@@ -903,10 +907,17 @@ async fn secure_connect_makes_a_guesser_wait() {
         let mut tunnel = Tunnel::new_with_udp(server.local_addr());
         assert!(tunnel.connect_secure(&wrong_security).await.is_err());
     }
+    // A handshake can take longer than the one second the third failure costs,
+    // so count the next attempt later on and get a wait that cannot run out
+    // before the right password is tried.
+    let later = std::time::Instant::now() + Duration::from_secs(5);
+    let loopback = std::net::Ipv4Addr::LOCALHOST.into();
+    assert!(server.auth_limiter.try_attempt(loopback, 1, later));
     let mut tunnel = Tunnel::new_with_udp(server.local_addr());
     assert!(tunnel.connect_secure(&client_security).await.is_err());
 
-    time::sleep(Duration::from_millis(1100)).await;
+    // The fourth attempt costs two seconds.
+    time::sleep_until(time::Instant::from_std(later + Duration::from_millis(2100))).await;
     let mut tunnel = Tunnel::new_with_udp(server.local_addr());
     tunnel
         .connect_secure(&client_security)
@@ -1162,4 +1173,463 @@ async fn the_application_decides_users_and_tunnels() {
     assert_eq!(told.header.service_type, ServiceType::DisconnectRequest);
     second.send_disconnect().await.expect("user 2 still works");
     assert_eq!(server.client_count().await, 0);
+}
+
+async fn recv_service(tunnel: &Tunnel) -> KnxIpFrame {
+    let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
+        .await
+        .expect("a frame should arrive within one second")
+        .expect("tunnel.recv_frame() should succeed");
+    KnxIpFrame::parse(&data).expect("KnxIpFrame::parse(&data) should succeed")
+}
+
+#[tokio::test]
+async fn apdu_limit_is_consistent_in_features_and_descriptions() {
+    let server = bind_server().await;
+    assert_eq!(server.max_apdu_length(), 15);
+    assert!(server.set_max_apdu_length(0).is_err());
+    assert!(server.set_max_apdu_length(255).is_err());
+    assert_eq!(server.max_apdu_length(), 15);
+    server
+        .set_max_apdu_length(1)
+        .expect("set minimum APDU limit");
+    assert_eq!(server.max_apdu_length(), 1);
+    server
+        .set_max_apdu_length(254)
+        .expect("set maximum APDU limit");
+    assert_eq!(server.max_apdu_length(), 254);
+    server.set_max_apdu_length(120).expect("set APDU limit");
+
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+    let get = TunnellingFeature {
+        communication_channel_id: channel,
+        sequence_counter: 0,
+        feature_id: TunnellingFeature::MAX_APDU_LENGTH,
+        return_code: 0,
+        data: Vec::new(),
+    };
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, get.serialize()).serialize(),
+        )
+        .await
+        .expect("send feature request");
+    assert_eq!(
+        recv_service(&tunnel).await.header.service_type,
+        ServiceType::TunnellingAck
+    );
+    let response = recv_service(&tunnel).await;
+    assert_eq!(
+        response.header.service_type,
+        ServiceType::TunnellingFeatureResponse
+    );
+    let feature = TunnellingFeature::parse(&response.body).expect("parse feature response");
+    assert_eq!(feature.return_code, TunnellingFeature::RETURN_SUCCESS);
+    assert_eq!(feature.data, 120u16.to_be_bytes());
+    let ack = TunnellingAck::new_with_ok_status(channel, feature.sequence_counter);
+    tunnel
+        .send_frame(&KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize())
+        .await
+        .expect("acknowledge feature response");
+
+    let socket = UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind discovery socket");
+    let endpoint = Hpai::new(socket.local_addr().expect("discovery socket address"));
+    let request = KnxIpFrame::new(ServiceType::DescriptionRequest, endpoint.serialize());
+    socket
+        .send_to(&request.serialize(), server.local_addr())
+        .await
+        .expect("send description request");
+    let mut buffer = [0; 1024];
+    let (length, _) = time::timeout(Duration::from_secs(1), socket.recv_from(&mut buffer))
+        .await
+        .expect("description timeout")
+        .expect("receive description");
+    let response = KnxIpFrame::parse(&buffer[..length]).expect("parse description");
+    assert_eq!(
+        response.header.service_type,
+        ServiceType::DescriptionResponse
+    );
+    let mut dibs = response.body.as_slice();
+    let mut reported = None;
+    while !dibs.is_empty() {
+        let length = usize::from(dibs[0]);
+        assert!(length >= 2 && length <= dibs.len());
+        if dibs[1] == 7 {
+            reported = Some(u16::from_be_bytes([dibs[2], dibs[3]]));
+        }
+        dibs = &dibs[length..];
+    }
+    assert_eq!(reported, Some(120));
+}
+
+#[tokio::test]
+async fn bus_connection_feature_reports_the_application_status() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+    assert_eq!(server.bus_connected(), None);
+
+    for (sequence, status) in [None, Some(false), Some(true), None]
+        .into_iter()
+        .enumerate()
+    {
+        server.set_bus_connected(status);
+        assert_eq!(server.bus_connected(), status);
+        let request = TunnellingFeature {
+            communication_channel_id: channel,
+            sequence_counter: u8::try_from(sequence).expect("short sequence"),
+            feature_id: TunnellingFeature::BUS_CONNECTION_STATUS,
+            return_code: 0,
+            data: Vec::new(),
+        };
+        tunnel
+            .send_frame(
+                &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, request.serialize())
+                    .serialize(),
+            )
+            .await
+            .expect("send feature request");
+        assert_eq!(
+            recv_service(&tunnel).await.header.service_type,
+            ServiceType::TunnellingAck
+        );
+        let response = recv_service(&tunnel).await;
+        assert_eq!(
+            response.header.service_type,
+            ServiceType::TunnellingFeatureResponse
+        );
+        let response = TunnellingFeature::parse(&response.body).expect("parse feature response");
+        if let Some(connected) = status {
+            assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
+            assert_eq!(response.data, [u8::from(connected), 0]);
+        } else {
+            assert_eq!(
+                response.return_code,
+                TunnellingFeature::RETURN_COMMAND_INVALID
+            );
+            assert_eq!(response.data, []);
+        }
+        let ack = TunnellingAck::new_with_ok_status(channel, response.sequence_counter);
+        tunnel
+            .send_frame(&KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize())
+            .await
+            .expect("acknowledge feature response");
+    }
+}
+
+#[tokio::test]
+async fn feature_get_is_answered_and_keeps_the_sequence_in_step() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+
+    let get = TunnellingFeature {
+        communication_channel_id: channel,
+        sequence_counter: 0,
+        feature_id: TunnellingFeature::MAX_APDU_LENGTH,
+        return_code: 0,
+        data: Vec::new(),
+    };
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, get.serialize()).serialize(),
+        )
+        .await
+        .expect("sending the feature get should succeed");
+
+    let ack = recv_service(&tunnel).await;
+    assert_eq!(ack.header.service_type, ServiceType::TunnellingAck);
+    let ack = TunnellingAck::parse(&ack.body).expect("TunnellingAck::parse should succeed");
+    assert_eq!(
+        (ack.sequence_counter, ack.status_code),
+        (0, TunnellingAck::STATUS_OK)
+    );
+
+    let response = recv_service(&tunnel).await;
+    assert_eq!(
+        response.header.service_type,
+        ServiceType::TunnellingFeatureResponse
+    );
+    let response =
+        TunnellingFeature::parse(&response.body).expect("TunnellingFeature::parse should succeed");
+    assert_eq!(response.feature_id, TunnellingFeature::MAX_APDU_LENGTH);
+    assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
+    assert_eq!(
+        response.data,
+        u16::from(DEFAULT_MAX_APDU_LENGTH).to_be_bytes()
+    );
+    let response_ack = TunnellingAck::new_with_ok_status(channel, response.sequence_counter);
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingAck, response_ack.serialize()).serialize(),
+        )
+        .await
+        .expect("acknowledging the feature response should succeed");
+
+    // The next tunnelling request uses sequence 1 and must be accepted.
+    let cemi = CemiFrame::from_telegram(&test_telegram(1), MessageCode::LDataReq)
+        .serialize()
+        .expect("serializing the test CEMI should succeed");
+    let request = TunnellingRequest::new(channel, 1, cemi);
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingRequest, request.serialize()).serialize(),
+        )
+        .await
+        .expect("sending the tunnelling request should succeed");
+    let ack = recv_service(&tunnel).await;
+    let ack = TunnellingAck::parse(&ack.body).expect("TunnellingAck::parse should succeed");
+    assert_eq!(
+        (ack.sequence_counter, ack.status_code),
+        (1, TunnellingAck::STATUS_OK)
+    );
+}
+
+async fn send_test_request(tunnel: &Tunnel, sequence: u8, payload: u8) {
+    let cemi = CemiFrame::from_telegram(&test_telegram(payload), MessageCode::LDataReq)
+        .serialize()
+        .expect("serializing the test CEMI should succeed");
+    let request = TunnellingRequest::new(tunnel.channel_id(), sequence, cemi);
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingRequest, request.serialize()).serialize(),
+        )
+        .await
+        .expect("sending the tunnelling request should succeed");
+}
+
+#[tokio::test]
+async fn malformed_udp_header_does_not_consume_sequence() {
+    let server = bind_server().await;
+    let mut telegrams = server.subscribe();
+    let tunnel = connected_client(server.local_addr()).await;
+    let body = vec![3, tunnel.channel_id(), 0, 0];
+    tunnel
+        .send_frame(&KnxIpFrame::new(ServiceType::TunnellingRequest, body).serialize())
+        .await
+        .expect("sending a malformed request should succeed");
+    send_test_request(&tunnel, 0, 10).await;
+
+    let telegram = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("the valid telegram should arrive")
+        .expect("telegram broadcast should stay open");
+    assert_eq!(telegram.payload, vec![10]);
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn malformed_udp_feature_data_does_not_consume_sequence() {
+    let server = bind_server().await;
+    let mut telegrams = server.subscribe();
+    let tunnel = connected_client(server.local_addr()).await;
+    for (service_type, data) in [
+        (ServiceType::TunnellingFeatureGet, vec![1]),
+        (ServiceType::TunnellingFeatureSet, Vec::new()),
+    ] {
+        let feature = TunnellingFeature {
+            communication_channel_id: tunnel.channel_id(),
+            sequence_counter: 0,
+            feature_id: TunnellingFeature::INTERFACE_FEATURE_INFO_ENABLE,
+            return_code: 0,
+            data,
+        };
+        tunnel
+            .send_frame(&KnxIpFrame::new(service_type, feature.serialize()).serialize())
+            .await
+            .expect("sending a malformed feature should succeed");
+    }
+    send_test_request(&tunnel, 0, 10).await;
+
+    let telegram = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("the valid telegram should arrive")
+        .expect("telegram broadcast should stay open");
+    assert_eq!(telegram.payload, vec![10]);
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn an_early_udp_frame_waits_for_its_missing_predecessor() {
+    let server = bind_server().await;
+    let mut telegrams = server.subscribe();
+    let tunnel = connected_client(server.local_addr()).await;
+
+    send_test_request(&tunnel, 1, 11).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    send_test_request(&tunnel, 0, 10).await;
+
+    let first = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("first telegram should arrive")
+        .expect("telegram broadcast should stay open");
+    let second = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("second telegram should arrive")
+        .expect("telegram broadcast should stay open");
+    assert_eq!(first.payload, vec![10]);
+    assert_eq!(second.payload, vec![11]);
+    assert_eq!(server.client_count().await, 1);
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn an_unresolved_udp_gap_disconnects_after_the_timeout() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+
+    send_test_request(&tunnel, 1, 11).await;
+
+    let data = time::timeout(Duration::from_secs(3), tunnel.recv_frame())
+        .await
+        .expect("the server should disconnect the client")
+        .expect("tunnel.recv_frame() should succeed");
+    let frame = KnxIpFrame::parse(&data).expect("KnxIpFrame::parse(&data) should succeed");
+    assert_eq!(frame.header.service_type, ServiceType::DisconnectRequest);
+    assert_eq!(server.client_count().await, 0);
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn tcp_frames_ignore_sequence_numbers() {
+    let server = bind_server().await;
+    let mut telegrams = server.subscribe();
+    let tunnel = connected_tcp_client(server.local_addr()).await;
+
+    send_test_request(&tunnel, 1, 11).await;
+
+    let telegram = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("the telegram should arrive")
+        .expect("telegrams.recv() should succeed");
+    assert_eq!(telegram.payload, vec![11]);
+    send_test_request(&tunnel, 0, 10).await;
+    let telegram = time::timeout(Duration::from_secs(1), telegrams.recv())
+        .await
+        .expect("the second telegram should arrive")
+        .expect("telegrams.recv() should succeed");
+    assert_eq!(telegram.payload, vec![10]);
+    assert_eq!(server.client_count().await, 1);
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn a_buffered_feature_request_is_answered_after_the_gap_closes() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+    let channel = tunnel.channel_id();
+
+    let get = TunnellingFeature {
+        communication_channel_id: channel,
+        sequence_counter: 1,
+        feature_id: TunnellingFeature::MAX_APDU_LENGTH,
+        return_code: 0,
+        data: Vec::new(),
+    };
+    tunnel
+        .send_frame(
+            &KnxIpFrame::new(ServiceType::TunnellingFeatureGet, get.serialize()).serialize(),
+        )
+        .await
+        .expect("sending the feature get should succeed");
+    send_test_request(&tunnel, 0, 10).await;
+
+    let response = time::timeout(Duration::from_secs(1), async {
+        loop {
+            let frame = recv_service(&tunnel).await;
+            if frame.header.service_type == ServiceType::TunnellingFeatureResponse {
+                break frame;
+            }
+            if frame.header.service_type == ServiceType::TunnellingRequest {
+                let request = TunnellingRequest::parse(&frame.body)
+                    .expect("TunnellingRequest::parse should succeed");
+                let ack = TunnellingAck::new_with_ok_status(
+                    request.communication_channel_id,
+                    request.sequence_counter,
+                );
+                tunnel
+                    .send_frame(
+                        &KnxIpFrame::new(ServiceType::TunnellingAck, ack.serialize()).serialize(),
+                    )
+                    .await
+                    .expect("acknowledging the server request should succeed");
+            }
+        }
+    })
+    .await
+    .expect("the buffered feature request should be answered");
+    let response =
+        TunnellingFeature::parse(&response.body).expect("TunnellingFeature::parse should succeed");
+    assert_eq!(response.return_code, TunnellingFeature::RETURN_SUCCESS);
+    assert_eq!(
+        response.data,
+        u16::from(DEFAULT_MAX_APDU_LENGTH).to_be_bytes()
+    );
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn disconnect_clients_notifies_udp_and_tcp_clients() {
+    let server = bind_server().await;
+    let udp = connected_client(server.local_addr()).await;
+    let tcp = connected_tcp_client(server.local_addr()).await;
+    assert_eq!(server.client_count().await, 2);
+
+    server.disconnect_clients().await;
+
+    assert_eq!(server.client_count().await, 0);
+    for tunnel in [&udp, &tcp] {
+        let data = time::timeout(Duration::from_secs(1), tunnel.recv_frame())
+            .await
+            .expect("the server should send DisconnectRequest")
+            .expect("tunnel.recv_frame() should succeed");
+        let frame = KnxIpFrame::parse(&data).expect("KnxIpFrame::parse should succeed");
+        assert_eq!(frame.header.service_type, ServiceType::DisconnectRequest);
+    }
+
+    server.shutdown();
+}
+
+#[tokio::test]
+async fn disconnect_clients_preserves_device_management_connections() {
+    use crate::protocol::cemi::CemiPropertyInfo;
+    use crate::transport::DeviceManagementConnection;
+
+    struct Handler;
+    impl DeviceManagementHandler for Handler {
+        fn read_property(&self, _: CemiPropertyInfo) -> std::result::Result<Vec<u8>, u8> {
+            Err(1)
+        }
+
+        fn write_property(&self, _: CemiPropertyInfo, _: &[u8]) -> std::result::Result<(), u8> {
+            Err(1)
+        }
+    }
+
+    let server = bind_server().await;
+    server
+        .set_device_management_handler(Arc::new(Handler))
+        .await;
+    let _tunnel = connected_client(server.local_addr()).await;
+    let mut management =
+        DeviceManagementConnection::connect_tcp(server.local_addr(), Duration::from_secs(2))
+            .await
+            .expect("device management should connect");
+    assert_eq!(server.client_count().await, 2);
+
+    server.disconnect_clients().await;
+
+    assert_eq!(server.client_count().await, 1);
+    management
+        .heartbeat(Duration::from_secs(2))
+        .await
+        .expect("device management should stay connected");
+    server.shutdown();
 }
