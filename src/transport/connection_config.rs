@@ -190,3 +190,31 @@ pub enum ConnectionType {
     /// Secure routing connection
     SecureRouting,
 }
+
+#[cfg(test)]
+mod bind_device_tests {
+    use super::*;
+
+    fn bound(connection_type: ConnectionType, device: &str) -> Result<()> {
+        ConnectionConfig {
+            connection_type,
+            gateway: Some("192.168.1.10:3671".parse().expect("valid address")),
+            bind_device: Some(device.to_owned()),
+            ..ConnectionConfig::default()
+        }
+        .validate()
+    }
+
+    #[test]
+    fn a_tunnel_accepts_an_interface_name() {
+        bound(ConnectionType::Tunneling, "wg-site1").expect("a valid name");
+        bound(ConnectionType::TcpTunneling, "abcdefghij12345").expect("15 bytes fit");
+    }
+
+    #[test]
+    fn a_bad_interface_name_or_mode_is_refused() {
+        assert!(bound(ConnectionType::Tunneling, "").is_err());
+        assert!(bound(ConnectionType::Tunneling, "abcdefghij123456").is_err());
+        assert!(bound(ConnectionType::Routing, "eth0").is_err());
+    }
+}

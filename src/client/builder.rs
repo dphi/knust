@@ -357,3 +357,14 @@ mod debug_tests {
         assert!(!output.contains(&user_password));
     }
 }
+
+#[cfg(test)]
+mod bind_device_tests {
+    use super::*;
+
+    #[test]
+    fn the_builder_sets_the_interface() {
+        let builder = KnxBuilder::new().bind_device("wg-site1");
+        assert_eq!(builder.config.bind_device.as_deref(), Some("wg-site1"));
+    }
+}
