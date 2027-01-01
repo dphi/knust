@@ -880,6 +880,49 @@ async fn secure_connect_rejects_wrong_user_password() {
 
 #[cfg(feature = "secure")]
 #[tokio::test]
+async fn secure_connect_makes_a_guesser_wait() {
+    let password = crate::security::generate_password();
+    let (server_config, client_security) =
+        matching_security_configs(crate::security::generate_password(), password);
+    let wrong_security = SecurityConfig::new(
+        server_config
+            .device_auth_password
+            .clone()
+            .expect("device authentication password"),
+        crate::security::generate_password(),
+    );
+    let server = TunnelServer::bind_secure(
+        "127.0.0.1:0".parse().expect("socket address"),
+        Ia::new(1, 1, 240),
+        server_config,
+    )
+    .await
+    .expect("bind secure server");
+
+    for _ in 0..3 {
+        let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+        assert!(tunnel.connect_secure(&wrong_security).await.is_err());
+    }
+    // A handshake can take longer than the one second the third failure costs,
+    // so count the next attempt later on and get a wait that cannot run out
+    // before the right password is tried.
+    let later = std::time::Instant::now() + Duration::from_secs(5);
+    let loopback = std::net::Ipv4Addr::LOCALHOST.into();
+    assert!(server.auth_limiter.try_attempt(loopback, 1, later));
+    let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+    assert!(tunnel.connect_secure(&client_security).await.is_err());
+
+    // The fourth attempt costs two seconds.
+    time::sleep_until(time::Instant::from_std(later + Duration::from_millis(2100))).await;
+    let mut tunnel = Tunnel::new_with_udp(server.local_addr());
+    tunnel
+        .connect_secure(&client_security)
+        .await
+        .expect("connect after the wait");
+}
+
+#[cfg(feature = "secure")]
+#[tokio::test]
 async fn plaintext_connect_rejected_when_secure_required() {
     let (server_config, _) = matching_security_configs(
         crate::security::generate_password(),
@@ -1109,11 +1152,21 @@ async fn the_application_decides_users_and_tunnels() {
     let mut wrong = Tunnel::new_with_udp(server.local_addr());
     assert!(wrong.connect_secure(&client(3, &password_2)).await.is_err());
 
-    third.send_disconnect().await.expect("disconnect");
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Cutting user 3 off leaves user 2 connected.
+    assert_eq!(server.disconnect_user(3).await, 1);
+    assert_eq!(server.disconnect_user(3).await, 0);
+    assert_eq!(server.client_count().await, 1);
     assert_eq!(
         *access.taken.lock().unwrap(),
         vec![tunnel_2],
         "the tunnel is given back"
     );
+    let told = time::timeout(Duration::from_secs(1), third.recv_frame())
+        .await
+        .expect("user 3 is told")
+        .expect("a frame");
+    let told = KnxIpFrame::parse(&told).expect("a KNXnet/IP frame");
+    assert_eq!(told.header.service_type, ServiceType::DisconnectRequest);
+    second.send_disconnect().await.expect("user 2 still works");
+    assert_eq!(server.client_count().await, 0);
 }

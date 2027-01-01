@@ -48,6 +48,8 @@ use crate::security::SessionConfig;
 
 mod access;
 mod addresses;
+#[cfg(feature = "secure")]
+mod auth_limiter;
 mod device_management;
 mod discovery;
 #[cfg(feature = "secure")]
@@ -61,6 +63,8 @@ use super::frame_transport::TransportKind;
 use super::frame_transport::{FrameTransport, TcpFrameTransport};
 use super::tunnel::SequenceValidationResult;
 
+#[cfg(feature = "secure")]
+use auth_limiter::AuthLimiter;
 #[cfg(feature = "secure")]
 use secure::SecureSessionEntry;
 
@@ -243,6 +247,9 @@ pub struct TunnelServer {
         RwLock<HashMap<(TransportKind, SocketAddr), Arc<SecureSessionEntry>>>,
     #[cfg(feature = "secure")]
     pub(super) next_secure_session_id: AtomicU16,
+    /// Failed `SessionAuthenticate` attempts, to slow down guessing.
+    #[cfg(feature = "secure")]
+    auth_limiter: AuthLimiter,
     telegram_tx: broadcast::Sender<Telegram>,
     pub(super) shutdown: watch::Sender<bool>,
     pub(super) discovery_handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
@@ -325,6 +332,8 @@ impl TunnelServer {
             secure_sessions: RwLock::new(HashMap::new()),
             #[cfg(feature = "secure")]
             next_secure_session_id: AtomicU16::new(1),
+            #[cfg(feature = "secure")]
+            auth_limiter: AuthLimiter::default(),
             telegram_tx,
             shutdown: watch::Sender::new(false),
             discovery_handle: std::sync::Mutex::new(None),
