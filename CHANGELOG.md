@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `TunnelServer` gives every telegram of a client that client's tunnel
+  address as its source, whatever the client wrote there.
+
 ## [0.7.0]
 
 ### Added

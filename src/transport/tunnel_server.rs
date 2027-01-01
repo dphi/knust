@@ -906,7 +906,12 @@ impl TunnelServer {
         );
         self.send_tunnel_ack(ack, &session.link).await?;
         match parse_cemi_to_telegram(&request.raw_cemi) {
-            Ok(telegram) => {
+            Ok(mut telegram) => {
+                // Who a client is on the bus is the server's decision: its
+                // tunnel address, whatever source it wrote.
+                if let Some(lease) = &session.tunnel {
+                    telegram.source = lease.address;
+                }
                 let _ = self.telegram_tx.send(telegram);
                 let server = self.clone();
                 let raw_cemi = request.raw_cemi;
