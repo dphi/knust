@@ -5,10 +5,10 @@ use super::{
     ControlChanges, ControlUpdateSource, GroupAddress, GroupControl, Knx, ReadCallbackGuard,
 };
 use crate::error::{ProtocolError, Result};
-use crate::protocol::dpt::DPTSwitch;
-use crate::protocol::{RawGroupAddress, Telegram, TelegramType};
-use std::sync::{Arc, Weak};
-use std::time::Duration;
+use crate::protocol::dpt::{DPTSwitch, DptValue};
+use crate::protocol::{Address, RawGroupAddress, Telegram, TelegramType};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -110,31 +110,69 @@ impl Switch {
         })
     }
 
-    /// Answer incoming reads on the command address with cached feedback.
+    /// Answer incoming reads on the command address with the last known value.
     ///
-    /// No response is sent until feedback is available. The returned guard
-    /// controls the registration; dropping it disables future responses.
-    /// A callback already in progress may still queue a response.
+    /// Command and feedback writes and responses update the value. No response
+    /// is sent before a valid value is known. The returned guard controls the
+    /// registration; a callback already in progress may still queue a response.
+    /// Local writes are observed only if received back from the bus.
+    ///
+    /// # Panics
+    /// Panics if a group-address registry or responder lock was poisoned.
     pub async fn enable_read_responses(&self) -> SwitchReadResponder {
-        let switch = Arc::new(self.clone());
-        let client = self.control.command().client();
-        let callback = SwitchReadCallback {
-            switch: Arc::downgrade(&switch),
-        };
-        let handle = client
-            .register_telegram_callback_filtered(
-                callback,
-                TelegramFilter::GroupAddresses(vec![self.control.command().address()]),
-                OutgoingTelegrams::Exclude,
-            )
-            .await;
-        SwitchReadResponder {
-            switch,
-            guard: ReadCallbackGuard {
-                handler: client.event_handler.clone(),
+        self.enable_read_responses_with_passive([]).await
+    }
+
+    /// Answer reads using command, feedback, and passive address updates.
+    ///
+    /// Passive addresses may use different clients. Invalid updates leave the
+    /// last valid value unchanged. Repeated bindings are observed once.
+    ///
+    /// # Panics
+    /// Panics if a group-address registry or responder lock was poisoned.
+    pub async fn enable_read_responses_with_passive(
+        &self,
+        passive: impl IntoIterator<Item = GroupAddress<DPTSwitch>>,
+    ) -> SwitchReadResponder {
+        let groups = [self.control.command().clone(), self.control.state().clone()]
+            .into_iter()
+            .chain(passive)
+            .collect::<Vec<_>>();
+        let state = Arc::new(SwitchResponderState {
+            switch: self.clone(),
+            groups,
+            current: Mutex::new(None),
+        });
+        let mut guards = Vec::new();
+        for entry in group_clients(&state.groups) {
+            let reads = entry.indices.contains(&0);
+            let handle = entry
+                .client
+                .register_telegram_callback_filtered(
+                    SwitchReadCallback {
+                        state: Arc::downgrade(&state),
+                        indices: entry.indices,
+                        reads,
+                    },
+                    TelegramFilter::GroupAddresses(entry.addresses),
+                    OutgoingTelegrams::Exclude,
+                )
+                .await;
+            guards.push(ReadCallbackGuard {
+                handler: entry.client.event_handler.clone(),
                 handle: Some(handle),
-            },
+            });
         }
+        for group in &state.groups {
+            if let Some(snapshot) = group.client().group_address_state(group.address())
+                && snapshot.dpt == group.dpt()
+                && let (Some(seen), Some(payload)) = (snapshot.last_seen, snapshot.last_seen_value)
+                && let Ok(value) = DPTSwitch::decode(&payload)
+            {
+                state.record(seen, value);
+            }
+        }
+        SwitchReadResponder { state, guards }
     }
 
     /// Turn the switch off after an on-write has remained active for `delay`.
@@ -179,27 +217,8 @@ impl Switch {
                 .chain(passive)
                 .collect::<Vec<_>>(),
         );
-        let mut clients: Vec<AutoOffClient> = Vec::new();
-        for (index, group) in groups.iter().enumerate() {
-            let client = group.client();
-            if let Some(entry) = clients
-                .iter_mut()
-                .find(|entry| Arc::ptr_eq(&entry.client.event_handler, &client.event_handler))
-            {
-                if !entry.addresses.contains(&group.address()) {
-                    entry.addresses.push(group.address());
-                    entry.indices.push(index);
-                }
-            } else {
-                clients.push(AutoOffClient {
-                    client: client.clone(),
-                    addresses: vec![group.address()],
-                    indices: vec![index],
-                });
-            }
-        }
         let mut guards = Vec::new();
-        for entry in clients {
+        for entry in group_clients(&groups) {
             guards.push(register_auto_off_callback(&switch, &groups, entry).await);
         }
         let task = tokio::spawn(run_auto_off(activity, Arc::downgrade(&switch), delay));
@@ -218,10 +237,33 @@ struct SwitchAutoOffCallback {
     indices: Vec<usize>,
 }
 
-struct AutoOffClient {
+struct SwitchClientGroups {
     client: Knx,
     addresses: Vec<RawGroupAddress>,
     indices: Vec<usize>,
+}
+
+fn group_clients(groups: &[GroupAddress<DPTSwitch>]) -> Vec<SwitchClientGroups> {
+    let mut clients: Vec<SwitchClientGroups> = Vec::new();
+    for (index, group) in groups.iter().enumerate() {
+        let client = group.client();
+        if let Some(entry) = clients
+            .iter_mut()
+            .find(|entry| Arc::ptr_eq(&entry.client.event_handler, &client.event_handler))
+        {
+            if !entry.addresses.contains(&group.address()) {
+                entry.addresses.push(group.address());
+                entry.indices.push(index);
+            }
+        } else {
+            clients.push(SwitchClientGroups {
+                client: client.clone(),
+                addresses: vec![group.address()],
+                indices: vec![index],
+            });
+        }
+    }
+    clients
 }
 
 #[async_trait::async_trait]
@@ -256,7 +298,7 @@ impl TelegramCallbackFn for SwitchAutoOffCallback {
 async fn register_auto_off_callback(
     switch: &Arc<Switch>,
     groups: &Arc<Vec<GroupAddress<DPTSwitch>>>,
-    entry: AutoOffClient,
+    entry: SwitchClientGroups,
 ) -> ReadCallbackGuard {
     let handle = entry
         .client
@@ -361,31 +403,67 @@ impl std::fmt::Debug for SwitchAutoOff {
 }
 
 struct SwitchReadCallback {
-    switch: Weak<Switch>,
+    state: Weak<SwitchResponderState>,
+    indices: Vec<usize>,
+    reads: bool,
+}
+
+struct SwitchResponderState {
+    switch: Switch,
+    groups: Vec<GroupAddress<DPTSwitch>>,
+    current: Mutex<Option<(Instant, DPTSwitch)>>,
+}
+
+impl SwitchResponderState {
+    fn record(&self, seen: Instant, value: DPTSwitch) {
+        let mut current = self.current.lock().expect("switch responder lock poisoned");
+        if current
+            .as_ref()
+            .is_none_or(|(previous, _)| seen >= *previous)
+        {
+            *current = Some((seen, value));
+        }
+    }
 }
 
 #[async_trait::async_trait]
 impl TelegramCallbackFn for SwitchReadCallback {
     async fn call(&self, telegram: &Telegram) {
-        if telegram.telegram_type != TelegramType::GroupValueRead {
-            return;
-        }
-        let Some(switch) = self.switch.upgrade() else {
+        let Some(state) = self.state.upgrade() else {
             return;
         };
-        match switch.state() {
-            Ok(Some(on)) => {
-                if let Err(error) = switch
-                    .control
-                    .command()
-                    .enqueue_response(on ^ switch.inverted)
-                    .await
-                {
-                    log::warn!("Could not queue switch read response: {error}");
-                }
+        if matches!(
+            telegram.telegram_type,
+            TelegramType::GroupValueWrite | TelegramType::GroupValueResponse
+        ) {
+            let value = self
+                .indices
+                .iter()
+                .filter_map(|index| state.groups.get(*index))
+                .find_map(|group| group.decode(telegram));
+            match value {
+                Some(Ok(value)) => state.record(Instant::now(), value),
+                Some(Err(error)) => log::warn!("Could not decode switch update: {error}"),
+                None => {}
             }
-            Ok(None) => {}
-            Err(error) => log::warn!("Could not read switch feedback: {error}"),
+            return;
+        }
+        if !self.reads
+            || telegram.telegram_type != TelegramType::GroupValueRead
+            || telegram.destination != Address::Group(state.switch.control.command().address())
+        {
+            return;
+        }
+        let value = state
+            .current
+            .lock()
+            .expect("switch responder lock poisoned")
+            .as_ref()
+            .map(|(_, value)| value.clone());
+        if let Some(value) = value
+            && let Err(error) = state.switch.control.command().enqueue_response(value).await
+        {
+            log::warn!("Could not queue switch read response: {error}");
         }
     }
 }
@@ -393,8 +471,8 @@ impl TelegramCallbackFn for SwitchReadCallback {
 /// Keeps a switch read responder registered while it is held.
 #[must_use = "dropping the guard disables the responder"]
 pub struct SwitchReadResponder {
-    switch: Arc<Switch>,
-    guard: ReadCallbackGuard,
+    state: Arc<SwitchResponderState>,
+    guards: Vec<ReadCallbackGuard>,
 }
 
 impl SwitchReadResponder {
@@ -402,11 +480,13 @@ impl SwitchReadResponder {
     ///
     /// A callback already in progress may still queue a response.
     pub async fn close(mut self) -> bool {
-        let Some(handle) = self.guard.handle else {
-            return false;
-        };
-        let removed = self.guard.handler.unregister_callback(handle).await;
-        self.guard.handle = None;
+        let mut removed = true;
+        for guard in &mut self.guards {
+            if let Some(handle) = guard.handle {
+                removed &= guard.handler.unregister_callback(handle).await;
+                guard.handle = None;
+            }
+        }
         removed
     }
 }
@@ -415,7 +495,7 @@ impl std::fmt::Debug for SwitchReadResponder {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("SwitchReadResponder")
-            .field("switch", &self.switch)
+            .field("switch", &self.state.switch)
             .finish_non_exhaustive()
     }
 }
@@ -560,6 +640,13 @@ mod tests {
         knx.test_notify_telegram_received(&Telegram::received(
             source,
             feedback,
+            TelegramType::GroupValueWrite,
+            vec![1],
+        ))
+        .await;
+        knx.test_notify_telegram_received(&Telegram::received(
+            source,
+            feedback,
             TelegramType::GroupValueRead,
             Vec::new(),
         ))
@@ -568,7 +655,7 @@ mod tests {
             source,
             command,
             TelegramType::GroupValueWrite,
-            vec![0],
+            vec![1],
         ))
         .await;
         assert!(knx.telegram_queue.is_empty().await);
@@ -589,8 +676,23 @@ mod tests {
             .await;
         assert!(knx.telegram_queue.is_empty().await);
         knx.group_registry.record_seen(feedback, &[2]);
+        knx.test_notify_telegram_received(&Telegram::received(
+            source,
+            feedback,
+            TelegramType::GroupValueWrite,
+            vec![2],
+        ))
+        .await;
         knx.test_notify_telegram_received(&read).await;
-        assert!(knx.telegram_queue.is_empty().await);
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(2),
+            knx.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("response timeout")
+        .expect("response");
+        assert_eq!(job.telegram.encode_apdu(), [0x41]);
+        drop(job);
         knx.group_registry.record_seen(feedback, &[1]);
 
         assert!(responder.close().await);
@@ -600,6 +702,92 @@ mod tests {
         drop(responder);
         knx.test_notify_telegram_received(&read).await;
         assert!(knx.telegram_queue.is_empty().await);
+    }
+
+    #[tokio::test]
+    async fn switch_read_responder_tracks_valid_passive_updates_across_clients() {
+        let command_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("command client");
+        let passive_client = Knx::builder()
+            .connection_type(ConnectionType::Routing)
+            .build()
+            .await
+            .expect("passive client");
+        let command = "1/2/1".parse().expect("command address");
+        let feedback = "1/2/2".parse().expect("feedback address");
+        let passive = "1/2/3".parse().expect("passive address");
+        let switch = Switch::new(
+            GroupControl::new(
+                command_client
+                    .group_address::<DPTSwitch>(command)
+                    .expect("command"),
+                command_client
+                    .group_address::<DPTSwitch>(feedback)
+                    .expect("feedback"),
+            ),
+            true,
+        );
+        let passive_group = passive_client
+            .group_address::<DPTSwitch>(passive)
+            .expect("passive");
+        passive_client.group_registry.record_seen(passive, &[0]);
+        let responder = switch
+            .enable_read_responses_with_passive([passive_group.clone(), passive_group])
+            .await;
+        assert_eq!(command_client.total_callback_count().await, 1);
+        assert_eq!(passive_client.total_callback_count().await, 1);
+        let source = IndividualAddress::new(1, 1, 1);
+        let read = Telegram::received(source, command, TelegramType::GroupValueRead, Vec::new());
+        command_client.test_notify_telegram_received(&read).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(2),
+            command_client.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("response timeout")
+        .expect("response");
+        assert_eq!(job.telegram.encode_apdu(), [0x40]);
+        drop(job);
+
+        let feedback_update =
+            Telegram::received(source, feedback, TelegramType::GroupValueWrite, vec![1]);
+        command_client
+            .test_notify_telegram_received(&feedback_update)
+            .await;
+        command_client.test_notify_telegram_received(&read).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(2),
+            command_client.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("response timeout")
+        .expect("response");
+        assert_eq!(job.telegram.encode_apdu(), [0x41]);
+        drop(job);
+
+        let passive_update =
+            Telegram::received(source, passive, TelegramType::GroupValueResponse, vec![0]);
+        passive_client
+            .test_notify_telegram_received(&passive_update)
+            .await;
+        let invalid = Telegram::received(source, passive, TelegramType::GroupValueWrite, vec![2]);
+        passive_client.test_notify_telegram_received(&invalid).await;
+        command_client.test_notify_telegram_received(&read).await;
+        let (job, _) = tokio::time::timeout(
+            Duration::from_secs(2),
+            command_client.telegram_queue.dequeue_outgoing_job(),
+        )
+        .await
+        .expect("response timeout")
+        .expect("response");
+        assert_eq!(job.telegram.encode_apdu(), [0x40]);
+        drop(job);
+        assert!(responder.close().await);
+        assert_eq!(command_client.total_callback_count().await, 0);
+        assert_eq!(passive_client.total_callback_count().await, 0);
     }
 
     #[tokio::test(start_paused = true)]
