@@ -907,11 +907,9 @@ impl TunnelServer {
         self.send_tunnel_ack(ack, &session.link).await?;
         match parse_cemi_to_telegram(&request.raw_cemi) {
             Ok(mut telegram) => {
-                // A client may leave its source empty; the server fills in the
-                // tunnel address, so that replies find their way back.
-                if telegram.source == IndividualAddress::default()
-                    && let Some(lease) = &session.tunnel
-                {
+                // Who a client is on the bus is the server's decision: its
+                // tunnel address, whatever source it wrote.
+                if let Some(lease) = &session.tunnel {
                     telegram.source = lease.address;
                 }
                 let _ = self.telegram_tx.send(telegram);

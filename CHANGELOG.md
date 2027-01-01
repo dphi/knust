@@ -6,8 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- `TunnelServer` fills in a client's tunnel address when a telegram has no
-  source.
+- `TunnelServer` gives every telegram of a client that client's tunnel
+  address as its source, whatever the client wrote there.
 
 ## [0.7.0]
 

@@ -1635,12 +1635,12 @@ async fn disconnect_clients_preserves_device_management_connections() {
 }
 
 #[tokio::test]
-async fn an_empty_source_becomes_the_clients_tunnel_address() {
+async fn a_clients_telegrams_carry_its_tunnel_address() {
     let server = bind_server().await;
     let tunnel = connected_client(server.local_addr()).await;
     let mut rx = server.subscribe();
     let mut telegram = test_telegram(1);
-    telegram.source = Ia::default();
+    telegram.source = Ia::new(1, 1, 9);
 
     let frame = build_tunnelling_frame(&telegram, tunnel.channel_id(), tunnel.next_sequence())
         .expect("frame");
