@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `TunnelServer` fills in a client's tunnel address when a telegram has no
+  source.
+
 ## [0.7.0]
 
 ### Added

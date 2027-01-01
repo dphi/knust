@@ -906,7 +906,14 @@ impl TunnelServer {
         );
         self.send_tunnel_ack(ack, &session.link).await?;
         match parse_cemi_to_telegram(&request.raw_cemi) {
-            Ok(telegram) => {
+            Ok(mut telegram) => {
+                // A client may leave its source empty; the server fills in the
+                // tunnel address, so that replies find their way back.
+                if telegram.source == IndividualAddress::default()
+                    && let Some(lease) = &session.tunnel
+                {
+                    telegram.source = lease.address;
+                }
                 let _ = self.telegram_tx.send(telegram);
                 let server = self.clone();
                 let raw_cemi = request.raw_cemi;

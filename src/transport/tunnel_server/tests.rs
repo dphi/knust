@@ -1633,3 +1633,22 @@ async fn disconnect_clients_preserves_device_management_connections() {
         .expect("device management should stay connected");
     server.shutdown();
 }
+
+#[tokio::test]
+async fn an_empty_source_becomes_the_clients_tunnel_address() {
+    let server = bind_server().await;
+    let tunnel = connected_client(server.local_addr()).await;
+    let mut rx = server.subscribe();
+    let mut telegram = test_telegram(1);
+    telegram.source = Ia::default();
+
+    let frame = build_tunnelling_frame(&telegram, tunnel.channel_id(), tunnel.next_sequence())
+        .expect("frame");
+    tunnel.send_frame(&frame).await.expect("send");
+
+    let received = time::timeout(Duration::from_secs(1), rx.recv())
+        .await
+        .expect("no timeout")
+        .expect("telegram");
+    assert_eq!(Some(received.source), tunnel.individual_address());
+}
