@@ -47,9 +47,9 @@ secure = ["dep:aes", "dep:base64", "dep:ctr", "dep:sha2", "dep:pbkdf2", "dep:sub
 # process are test/example-only and live in dev-dependencies (feature-unified).
 tokio = { version = "1.55.1", default-features = false, features = ["rt", "macros", "sync", "time", "net", "io-util"] }
 socket2 = "0.6.7"
-thiserror = "2.0.27"
+thiserror = "2.0.30"
 log = "0.4.35"
-async-trait = "0.1.95"
+async-trait = "0.1.96"
 rand = { version = "0.10.5", default-features = false, features = ["thread_rng"] }
 hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
 strum = { version = "0.28.0", default-features = false, features = ["derive"], optional = true }
