@@ -18,6 +18,11 @@ pub struct ConnectionConfig {
     /// Local IP address to bind to
     pub local_ip: Option<IpAddr>,
 
+    /// Network interface a tunnel must use (`SO_BINDTODEVICE`), for gateways
+    /// that share an IP address behind different interfaces. Linux only; the
+    /// connection fails elsewhere.
+    pub bind_device: Option<String>,
+
     /// Source address for routing and for tunnels that return no assigned address.
     pub individual_address: IndividualAddress,
 
@@ -40,6 +45,7 @@ impl Default for ConnectionConfig {
             connection_type: ConnectionType::Tunneling,
             gateway: None,
             local_ip: None,
+            bind_device: None,
             individual_address: IndividualAddress::new(1, 1, 240), // Default client address
             security: None,
             timeout: Duration::from_secs(5),
@@ -61,6 +67,23 @@ impl ConnectionConfig {
                 details: "Security settings require SecureTunneling".to_owned(),
             }
             .into());
+        }
+        if let Some(device) = &self.bind_device {
+            // Linux keeps at most 15 bytes of an interface name.
+            if device.is_empty() || device.len() > 15 {
+                return Err(ConfigurationError::InvalidValue {
+                    parameter: "bind_device".to_owned(),
+                    value: device.clone(),
+                    reason: "Expected an interface name of 1 to 15 bytes".to_owned(),
+                }
+                .into());
+            }
+            if self.connection_type == ConnectionType::Routing {
+                return Err(ConfigurationError::ValidationError {
+                    details: "Routing does not support bind_device".to_owned(),
+                }
+                .into());
+            }
         }
         match self.connection_type {
             ConnectionType::Tunneling

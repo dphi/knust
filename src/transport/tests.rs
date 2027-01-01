@@ -48,6 +48,7 @@ fn arb_connection_config() -> impl Strategy<Value = ConnectionConfig> {
                 auto_reconnect,
             )| {
                 ConnectionConfig {
+                    bind_device: None,
                     connection_type,
                     gateway: gateway_ip.map(|ip| SocketAddr::new(ip, gateway_port.unwrap_or(3671))),
                     local_ip,

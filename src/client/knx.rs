@@ -451,7 +451,7 @@ impl Knx {
                 } else {
                     Tunnel::new_with_tcp_and_timeout(gateway_addr, timeout)
                 }
-                .bind_to(config.local_ip);
+                .bind_to(config.local_ip, config.bind_device.clone());
 
                 if config.connection_type == ConnectionType::SecureTunneling {
                     #[cfg(feature = "secure")]

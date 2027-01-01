@@ -122,6 +122,13 @@ impl KnxBuilder {
         self
     }
 
+    /// Use only this network interface for a tunnel (Linux only).
+    #[must_use]
+    pub fn bind_device(mut self, interface: impl Into<String>) -> Self {
+        self.config.bind_device = Some(interface.into());
+        self
+    }
+
     /// Set the source address for routing or a tunnel without an assigned address.
     #[must_use]
     pub fn individual_address(mut self, address: IndividualAddress) -> Self {

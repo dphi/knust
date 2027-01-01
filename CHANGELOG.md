@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `ConnectionConfig::bind_device` restricts a tunnel to one network interface,
+  for gateways that share an IP address behind different interfaces (Linux).
+
 ## [0.6.1]
 
 ### Added

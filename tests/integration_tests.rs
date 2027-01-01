@@ -249,6 +249,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
                 .parse()
                 .expect("\"127.0.0.1:3671\".parse() should succeed"),
         ),
+        bind_device: None,
         local_ip: Some(
             "127.0.0.1"
                 .parse()
