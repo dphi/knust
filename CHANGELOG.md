@@ -2,14 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.7.0]
 
 ### Added
 
 - Typed switch control with feedback, inversion, change subscriptions, optional read responses, and automatic off with passive addresses.
 - Typed group controls with separate command, state, and passive addresses, and change tracking.
 - Optional response-echo checks and response data for chunked property writes.
-
 - Typed access to the latest cached group-address value.
 - Typed group-address responses for applications that answer group reads.
 - `TunnelServer::set_max_apdu_length` sets the advertised APDU limit.
@@ -28,7 +27,8 @@ All notable changes to this project are documented in this file.
 - Tunnel servers advertise a 15-byte APDU limit by default.
 - Tunnel servers report unknown bus status until the application supplies it.
 - **Breaking:** `DptType::sub` returns an optional subtype number.
-- **Breaking:** `ConnectionConfig` has a new `routing_multicast` field.
+- **Breaking:** `ConnectionConfig` has new `routing_multicast` and
+  `bind_device` fields.
 
 ### Fixed
 
