@@ -772,7 +772,10 @@ async fn p2p_ack_deadline_starts_after_transmission() {
         .await
         .expect("time::timeout(Duration::from_secs(1), sent.recv... should succeed")
         .expect("time::timeout(Duration::from_secs(1), sent.recv... should succeed");
-    let mut ack = Telegram::individual_data(knx.config.individual_address, Vec::new());
+    let mut ack = Telegram::individual_data(
+        knx.individual_address().expect("source address"),
+        Vec::new(),
+    );
     ack.telegram_type = TelegramType::IndividualControl;
     ack.tpci = crate::protocol::TpciFrame::Ack { sequence: 0 }.encode();
     events

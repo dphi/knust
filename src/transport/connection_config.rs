@@ -6,6 +6,10 @@ use crate::protocol::address::IndividualAddress;
 use std::net::{IpAddr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 
+/// The address a routing client sends from when none is set, as in xknx. It is
+/// on no ordinary line, so couplers pass replies on to the IP side.
+pub const DEFAULT_ROUTING_ADDRESS: IndividualAddress = IndividualAddress::new(15, 15, 250);
+
 /// Configuration for KNX/IP connections
 #[derive(Debug, Clone)]
 pub struct ConnectionConfig {
@@ -25,8 +29,11 @@ pub struct ConnectionConfig {
     /// Multicast group and port for routing connections.
     pub routing_multicast: SocketAddrV4,
 
-    /// Source address for routing and for tunnels that return no assigned address.
-    pub individual_address: IndividualAddress,
+    /// Individual address to use. `None` is automatic: a tunnel uses the one the
+    /// interface assigns, routing uses [`DEFAULT_ROUTING_ADDRESS`]. For a tunnel a
+    /// set address is only the fallback for interfaces that assign none; it is
+    /// never requested.
+    pub individual_address: Option<IndividualAddress>,
 
     /// Security configuration
     pub security: Option<SecurityConfig>,
@@ -52,7 +59,7 @@ impl Default for ConnectionConfig {
                 RoutingConnection::MULTICAST_ADDR,
                 RoutingConnection::MULTICAST_PORT,
             ),
-            individual_address: IndividualAddress::new(1, 1, 240), // Default client address
+            individual_address: None,
             security: None,
             timeout: Duration::from_secs(5),
             auto_reconnect: true,

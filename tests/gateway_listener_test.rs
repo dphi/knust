@@ -151,7 +151,7 @@ async fn listen_for_packets(config: TestConfig) -> Result<(), Box<dyn std::error
             }),
             3671,
         )),
-        individual_address: config.individual_address,
+        individual_address: Some(config.individual_address),
         timeout: std::time::Duration::from_millis(10000), // 10 second timeout
         auto_reconnect: true,
         ..Default::default()

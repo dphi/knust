@@ -1,4 +1,5 @@
-//! Writing signed, ETS-compatible keyring files for tunnel interfaces.
+//! Writing and reading the tunnel interfaces of signed, ETS-compatible keyring
+//! files.
 //!
 //! The output follows the `.knxkeys` XML format ETS exports: passwords are
 //! AES-128-CBC encrypted with a key derived from the keyring password, and
@@ -7,7 +8,7 @@
 use std::fmt::Write as _;
 
 use aes::Aes128;
-use aes::cipher::{BlockCipherEncrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use zeroize::Zeroizing;
@@ -166,6 +167,107 @@ impl KeyringExport {
     }
 }
 
+/// The secure tunnels of a `.knxkeys` file, with their passwords decrypted.
+/// Tunnels without a password or a device authentication code are left out.
+///
+/// # Errors
+///
+/// Returns [`ConfigurationError::ParseError`] if `data` is not a keyring,
+/// `password` is not its password, or an encrypted value is damaged.
+pub fn read_keyring_tunnels(data: &[u8], password: &str) -> Result<Vec<KeyringTunnel>> {
+    let xml = std::str::from_utf8(data).map_err(|_| unreadable("not UTF-8"))?;
+    let password_hash = KeyringParser::verify_signature(xml, password)?;
+    let created = KeyringParser::extract_xml_attribute(xml, "Created")
+        .ok_or_else(|| unreadable("no creation time"))?;
+    let digest = primitives::sha256_hash(created.as_bytes());
+    let iv: [u8; 16] = std::array::from_fn(|index| digest[index]);
+    let decrypt = |value: &str| decrypt_password(value, &password_hash, &iv);
+
+    // A device's authentication code stands for all of its tunnels.
+    let mut devices = Vec::new();
+    for tag in tags(xml, "<Device ")? {
+        if let (Some(address), Some(code)) = (
+            KeyringParser::extract_xml_attribute(tag, "IndividualAddress"),
+            KeyringParser::extract_xml_attribute(tag, "Authentication"),
+        ) {
+            devices.push((address, code));
+        }
+    }
+
+    let mut tunnels = Vec::new();
+    for tag in tags(xml, "<Interface ")? {
+        let attribute = |name| KeyringParser::extract_xml_attribute(tag, name);
+        if attribute("Type").as_deref() != Some("Tunneling") {
+            continue;
+        }
+        let host = attribute("Host");
+        let code = attribute("Authentication").or_else(|| {
+            devices
+                .iter()
+                .find(|(address, _)| Some(address) == host.as_ref())
+                .map(|(_, code)| code.clone())
+        });
+        let (Some(address), Some(user_id), Some(password), Some(code)) = (
+            attribute("IndividualAddress").and_then(|value| value.parse().ok()),
+            attribute("UserID").and_then(|value| value.parse().ok()),
+            attribute("Password"),
+            code,
+        ) else {
+            continue;
+        };
+        tunnels.push(KeyringTunnel {
+            individual_address: address,
+            host: host.and_then(|value| value.parse().ok()),
+            user_id,
+            user_password: decrypt(&password)?,
+            device_authentication: decrypt(&code)?,
+        });
+    }
+    Ok(tunnels)
+}
+
+/// Every opening tag that starts with `name`.
+fn tags<'a>(xml: &'a str, name: &str) -> Result<Vec<&'a str>> {
+    xml.match_indices(name)
+        .map(|(start, _)| Ok(&xml[start..=KeyringParser::find_xml_tag_end(xml, start)?]))
+        .collect()
+}
+
+/// The reverse of [`encrypt_password`].
+fn decrypt_password(encrypted: &str, key: &[u8; 16], iv: &[u8; 16]) -> Result<Zeroizing<String>> {
+    let damaged = || unreadable("damaged password");
+    let data = BASE64.decode(encrypted).map_err(|_| damaged())?;
+    let (blocks, rest) = data.as_chunks::<16>();
+    if blocks.is_empty() || !rest.is_empty() {
+        return Err(damaged());
+    }
+    let cipher = Aes128::new_from_slice(key).expect("AES-128 key has 16 bytes");
+    let mut previous = *iv;
+    let mut plain = Zeroizing::new(Vec::with_capacity(data.len()));
+    for chunk in blocks {
+        let mut block = aes::cipher::Block::<Aes128>::from(*chunk);
+        cipher.decrypt_block(&mut block);
+        for (byte, chained) in block.iter_mut().zip(&previous) {
+            *byte ^= chained;
+        }
+        previous = *chunk;
+        plain.extend_from_slice(&block);
+    }
+    let padding = usize::from(plain[plain.len() - 1]);
+    let end = plain.len().checked_sub(padding).ok_or_else(damaged)?;
+    let text = plain.get(8..end).ok_or_else(damaged)?;
+    let text = std::str::from_utf8(text).map_err(|_| damaged())?;
+    Ok(Zeroizing::new(text.to_string()))
+}
+
+fn unreadable(reason: &str) -> crate::error::KnxError {
+    ConfigurationError::ParseError {
+        file: "keyring XML".to_string(),
+        reason: reason.to_string(),
+    }
+    .into()
+}
+
 /// `time` as `YYYY-MM-DDTHH:MM:SSZ` in UTC; times before 1970 become 1970.
 fn utc_timestamp(time: std::time::SystemTime) -> String {
     let secs = time
@@ -234,27 +336,7 @@ fn encrypt_password(plain: &str, key: &[u8; 16], iv: &[u8; 16]) -> Result<String
 
 #[cfg(test)]
 mod tests {
-    use aes::cipher::BlockCipherDecrypt;
-
     use super::*;
-
-    fn decrypt_password(encrypted: &str, key: &[u8; 16], iv: &[u8; 16]) -> String {
-        let data = BASE64.decode(encrypted).expect("base64");
-        let cipher = Aes128::new_from_slice(key).expect("key");
-        let mut previous = *iv;
-        let mut plain = Vec::new();
-        for chunk in data.as_chunks::<16>().0 {
-            let mut block = aes::cipher::Block::<Aes128>::from(*chunk);
-            cipher.decrypt_block(&mut block);
-            for (byte, chained) in block.iter_mut().zip(&previous) {
-                *byte ^= chained;
-            }
-            previous.copy_from_slice(chunk);
-            plain.extend_from_slice(&block);
-        }
-        let padding = usize::from(*plain.last().expect("not empty"));
-        String::from_utf8(plain[8..plain.len() - padding].to_vec()).expect("utf-8")
-    }
 
     fn attribute<'a>(xml: &'a str, name: &str) -> &'a str {
         let start = xml.find(&format!(" {name}=\"")).expect("attribute") + name.len() + 3;
@@ -295,22 +377,52 @@ mod tests {
         let digest = primitives::sha256_hash(attribute(&xml, "Created").as_bytes());
         let iv: [u8; 16] = std::array::from_fn(|index| digest[index]);
         assert_eq!(
-            decrypt_password(attribute(&xml, "Password"), &key, &iv),
+            *decrypt_password(attribute(&xml, "Password"), &key, &iv).expect("decrypts"),
             user_password
         );
         assert_eq!(
-            decrypt_password(attribute(&xml, "Authentication"), &key, &iv),
+            *decrypt_password(attribute(&xml, "Authentication"), &key, &iv).expect("decrypts"),
             device_authentication
         );
         assert_eq!(attribute(&xml, "Host"), "1.0.250");
         let device = &xml[xml.find("<Device ").expect("device entry")..];
         assert_eq!(attribute(device, "IndividualAddress"), "1.0.250");
         assert_eq!(
-            decrypt_password(attribute(device, "Authentication"), &key, &iv),
+            *decrypt_password(attribute(device, "Authentication"), &key, &iv).expect("decrypts"),
             device_authentication
         );
         assert_eq!(parsed.devices.len(), 1);
         assert_eq!(attribute(&xml, "UserID"), "2");
+    }
+
+    #[test]
+    fn tunnels_are_read_back_only_with_the_right_password() {
+        let keyring_password = primitives::generate_password();
+        let user_password = primitives::generate_password();
+        let code = primitives::generate_password();
+        let host: IndividualAddress = "1.0.250".parse().expect("address");
+        let xml = KeyringExport::new("test")
+            .with_tunnel(
+                KeyringTunnel::new(
+                    "1.0.251".parse().expect("address"),
+                    2,
+                    user_password.as_str(),
+                    code.as_str(),
+                )
+                .with_host(host),
+            )
+            .write(&keyring_password)
+            .expect("write");
+
+        let tunnels = read_keyring_tunnels(xml.as_bytes(), &keyring_password).expect("reads");
+        assert_eq!(tunnels.len(), 1);
+        assert_eq!(tunnels[0].host, Some(host));
+        assert_eq!(tunnels[0].user_id, 2);
+        assert_eq!(*tunnels[0].user_password, user_password);
+        assert_eq!(*tunnels[0].device_authentication, code);
+
+        let wrong = primitives::generate_password();
+        assert!(read_keyring_tunnels(xml.as_bytes(), &wrong).is_err());
     }
 
     #[test]

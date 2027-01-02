@@ -466,12 +466,12 @@ impl Tunnel {
         // configured. Determine the final address, claim it, and store it.
         let mut final_addr = assigned_address;
         if let Some(registry) = &self.address_registry {
-            let addr = if let Some(cfg) = self.configured_address {
-                // (a) Explicit configured address takes priority.
-                cfg
-            } else if let Some(assigned) = assigned_address {
-                // (b) Gateway-assigned address from the CRD.
+            let addr = if let Some(assigned) = assigned_address {
+                // (a) What the gateway says is in use, also if another was asked.
                 assigned
+            } else if let Some(cfg) = self.configured_address {
+                // (b) It named none: the configured one.
+                cfg
             } else {
                 // (c) Legacy gateway assigned nothing: probe-select one.
                 // area/line are derived from the configured address if

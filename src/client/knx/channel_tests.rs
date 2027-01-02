@@ -935,6 +935,16 @@ async fn shutdown_keeps_receiver_alive_until_queued_send_is_acknowledged() {
         receive(&peer).await.header.service_type,
         ServiceType::TunnellingAck
     );
+    // Only then the tunnel is closed.
+    let closing = receive(&peer).await;
+    assert_eq!(closing.header.service_type, ServiceType::DisconnectRequest);
+    // Status 0 on channel 7.
+    peer.send_to(
+        &KnxIpFrame::new(ServiceType::DisconnectResponse, vec![7, 0]).serialize(),
+        destination,
+    )
+    .await
+    .expect("answer to the disconnect");
     time::timeout(Duration::from_millis(500), stopping)
         .await
         .expect("receiver exited before ACK was delivered")

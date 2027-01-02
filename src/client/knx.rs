@@ -18,8 +18,8 @@ use crate::security::KeyRing;
 use crate::transport::telegram_queue::{OutgoingTelegram, QueueStats, TelegramQueue};
 use crate::transport::{
     Connection, ConnectionConfig, ConnectionHealth, ConnectionStats, ConnectionType,
-    ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter, ReceiveStats, RoutingConnection,
-    Tunnel,
+    DEFAULT_ROUTING_ADDRESS, ReceiveLimitConfig, ReceiveLimiterChannel, ReceiveRateLimiter,
+    ReceiveStats, RoutingConnection, Tunnel,
 };
 use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
@@ -607,6 +607,13 @@ impl Knx {
             if lifecycle.state == ConnectionState::Disconnecting {
                 return Err(TransportError::ConnectionTransitionInProgress.into());
             }
+            // Nothing to close: tell callbacks nothing twice.
+            if lifecycle.state == ConnectionState::Disconnected
+                && self.connection.borrow().is_none()
+            {
+                drop(self.reconnect_task.take());
+                return Ok(());
+            }
             let transition =
                 self.begin_connection_transition(&mut lifecycle, ConnectionState::Disconnecting);
             (transition, self.connection.send_replace(None))
@@ -813,6 +820,7 @@ impl Knx {
     /// Stop processing, allowing queued work to finish within bounded deadlines.
     ///
     /// Tasks still blocked at their deadline are cancelled and joined before returning.
+    /// The connection is closed, for tunnels and routing alike.
     /// This permanently closes the queue; create a new client to resume processing.
     pub async fn stop(&self) {
         let _lifecycle = self.lifecycle_lock.lock().await;
@@ -835,6 +843,11 @@ impl Knx {
 
         // Release queued read receipts after the sender has finished or been cancelled.
         self.telegram_queue.clear().await;
+        // After the queued telegrams went out. An open tunnel would stay taken,
+        // and interfaces have only a few.
+        if let Err(error) = self.disconnect().await {
+            log_application!(LogLevel::Warn, "Closing the connection failed: {error}");
+        }
         self.shutdown_flag.store(false, Ordering::SeqCst);
         self.shutdown_notify.notify_waiters();
         log_application!(LogLevel::Info, "Knx telegram processing stopped");
@@ -933,23 +946,31 @@ impl Knx {
         matches!(self.state(), ConnectionState::Connected)
     }
 
-    /// The source address the active tunnel was assigned, or the configured address.
+    /// The individual address in use: what the interface assigned to the tunnel
+    /// (else the configured one), or the routing address. `None` while not
+    /// connected, or if a tunnel has none.
     #[must_use]
-    pub fn individual_address(&self) -> IndividualAddress {
-        Self::active_individual_address(
-            self.connection.borrow().as_deref(),
-            self.config.individual_address,
-        )
+    pub fn individual_address(&self) -> Option<IndividualAddress> {
+        let connection = self.connection.borrow();
+        connection.as_deref()?;
+        let address =
+            Self::active_individual_address(connection.as_deref(), self.config.individual_address);
+        (address.raw() != 0).then_some(address)
     }
 
+    /// The source address for outgoing frames. `0.0.0` leaves it to the
+    /// interface.
     pub(super) fn active_individual_address(
         connection: Option<&dyn Connection>,
-        fallback: IndividualAddress,
+        configured: Option<IndividualAddress>,
     ) -> IndividualAddress {
-        connection
-            .and_then(|connection| connection.as_any().downcast_ref::<Tunnel>())
-            .and_then(Tunnel::individual_address)
-            .unwrap_or(fallback)
+        match connection.and_then(|connection| connection.as_any().downcast_ref::<Tunnel>()) {
+            Some(tunnel) => tunnel
+                .individual_address()
+                .or(configured)
+                .unwrap_or_else(|| IndividualAddress::from_raw(0)),
+            None => configured.unwrap_or(DEFAULT_ROUTING_ADDRESS),
+        }
     }
 
     /// Get connection statistics

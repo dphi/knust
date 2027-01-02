@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .parse()
                 .expect("example gateway address is valid"),
         ),
-        individual_address: "1.1.240".parse()?,
+        individual_address: Some("1.1.240".parse()?),
         security: Some(security_config),
         timeout: std::time::Duration::from_secs(10),
         auto_reconnect: true,

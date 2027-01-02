@@ -224,7 +224,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gateway: config
             .gateway_ip
             .map(|ip| std::net::SocketAddr::new(ip, 3671)),
-        individual_address: config.individual_address,
+        individual_address: Some(config.individual_address),
         timeout: std::time::Duration::from_millis(10000), // 10 second timeout
         auto_reconnect: true,
         ..Default::default()

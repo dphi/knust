@@ -208,23 +208,7 @@ impl KeyringParser {
             reason: format!("Invalid UTF-8 in keyring XML: {e}"),
         })?;
         let config = Self::parse_xml_keyring(data)?;
-        let password_hash = Self::derive_password_hash(password);
-
-        let signature = Self::extract_xml_attribute(xml, "Signature")
-            .and_then(|signature| BASE64.decode(signature).ok())
-            .ok_or_else(|| ConfigurationError::ParseError {
-                file: "keyring XML".to_string(),
-                reason: "Missing or invalid keyring signature".to_string(),
-            })?;
-        let signature_data = Zeroizing::new(Self::keyring_signature_data(xml, &password_hash)?);
-        let digest = primitives::sha256_hash(&signature_data);
-        if signature.as_slice() != &digest[..16] {
-            return Err(ConfigurationError::ParseError {
-                file: "keyring XML".to_string(),
-                reason: "Keyring signature validation failed".to_string(),
-            }
-            .into());
-        }
+        let password_hash = Self::verify_signature(xml, password)?;
 
         let created =
             config
@@ -243,6 +227,27 @@ impl KeyringParser {
             group_addresses,
             ..config
         })
+    }
+
+    /// Check that `password` signed `xml` and return the key derived from it.
+    pub(super) fn verify_signature(xml: &str, password: &str) -> Result<Zeroizing<[u8; 16]>> {
+        let password_hash = Self::derive_password_hash(password);
+        let signature = Self::extract_xml_attribute(xml, "Signature")
+            .and_then(|signature| BASE64.decode(signature).ok())
+            .ok_or_else(|| ConfigurationError::ParseError {
+                file: "keyring XML".to_string(),
+                reason: "Missing or invalid keyring signature".to_string(),
+            })?;
+        let signature_data = Zeroizing::new(Self::keyring_signature_data(xml, &password_hash)?);
+        let digest = primitives::sha256_hash(&signature_data);
+        if signature.as_slice() != &digest[..16] {
+            return Err(ConfigurationError::ParseError {
+                file: "keyring XML".to_string(),
+                reason: "Keyring signature validation failed".to_string(),
+            }
+            .into());
+        }
+        Ok(password_hash)
     }
 
     /// Parse keyring data from bytes.
@@ -362,7 +367,7 @@ impl KeyringParser {
     }
 
     /// Extract XML attribute value (simplified).
-    fn extract_xml_attribute(xml: &str, attr_name: &str) -> Option<String> {
+    pub(super) fn extract_xml_attribute(xml: &str, attr_name: &str) -> Option<String> {
         let pattern = format!("{attr_name}=\"");
         if let Some(start) = xml.find(&pattern) {
             let start = start + pattern.len();
@@ -640,7 +645,7 @@ impl KeyringParser {
         Ok(output)
     }
 
-    fn parse_xml_attributes(mut text: &str) -> Result<Vec<(String, String)>> {
+    pub(super) fn parse_xml_attributes(mut text: &str) -> Result<Vec<(String, String)>> {
         let mut attributes = Vec::new();
         loop {
             text = text.trim_start();
@@ -722,7 +727,7 @@ impl KeyringParser {
         Ok(())
     }
 
-    fn find_xml_tag_end(xml: &str, start: usize) -> Result<usize> {
+    pub(super) fn find_xml_tag_end(xml: &str, start: usize) -> Result<usize> {
         let mut quote = None;
         for (offset, character) in xml[start + 1..].char_indices() {
             if Some(character) == quote {

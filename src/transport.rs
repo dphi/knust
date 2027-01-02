@@ -16,6 +16,7 @@ pub mod connection_health;
 pub mod device_management_connection;
 pub mod frame_router;
 pub mod frame_transport;
+mod gateway_probe;
 pub mod gateway_scanner;
 pub mod heartbeat_monitor;
 pub mod jittered_backoff;
@@ -40,13 +41,14 @@ pub use address_probe::{auto_select_address, probe_address};
 pub use address_registry::AddressRegistry;
 pub use backoff_config::BackoffConfig;
 pub use connection::{Connection, ConnectionStats, TransportState};
-pub use connection_config::{ConnectionConfig, ConnectionType};
+pub use connection_config::{ConnectionConfig, ConnectionType, DEFAULT_ROUTING_ADDRESS};
 pub use connection_health::ConnectionHealth;
 pub use device_management_connection::DeviceManagementConnection;
 pub use frame_router::FrameRouter;
 pub use frame_transport::{
     ConnectedFrameTransport, FrameTransport, TcpFrameTransport, TransportKind, UdpFrameTransport,
 };
+pub use gateway_probe::{GatewayProbe, probe_gateway};
 pub use gateway_scanner::{
     GatewayCapabilities, GatewayInfo, GatewayScanner, GatewayTunnelingInfo, ServiceFamily,
     TunnelingSlotStatus,

@@ -34,7 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = ConnectionConfig {
         connection_type: ConnectionType::Tunneling,
         gateway: Some("192.168.1.100:3671".parse()?),
-        individual_address: "1.1.240".parse()?,
+        individual_address: Some("1.1.240".parse()?),
         auto_reconnect: true,
         ..Default::default()
     };
