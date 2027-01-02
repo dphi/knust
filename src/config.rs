@@ -28,7 +28,7 @@ pub use keyring::{
     KeyringConfig, KeyringDevice, KeyringGroupAssignment, KeyringInterface, KeyringParser,
 };
 #[cfg(feature = "secure")]
-pub use keyring_export::{KeyringExport, KeyringTunnel};
+pub use keyring_export::{KeyringExport, KeyringTunnel, read_keyring_tunnels};
 #[cfg(feature = "secure")]
 pub use validation::{ConfigValidator, ValidationError, ValidationResult};
 
