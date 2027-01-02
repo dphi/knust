@@ -7,7 +7,8 @@ All notable changes to this project are documented in this file.
 ### Added
 
 - `probe_gateway` describes a KNX IP interface and tries a UDP and a TCP tunnel
-  to it.
+  to it, and a secure one if credentials are given.
+  `GatewayProbe::connection_config` gives the configuration to connect with.
 
 ### Changed
 
