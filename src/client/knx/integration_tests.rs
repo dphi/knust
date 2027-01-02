@@ -4401,7 +4401,7 @@ async fn incoming_group_value_clears_staleness_and_caches_value() {
 
     // A GroupValueRead carries no value and must not clear staleness.
     let read_telegram = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueRead,
         Vec::new(),
@@ -4416,7 +4416,7 @@ async fn incoming_group_value_clears_staleness_and_caches_value() {
 
     // A real write does clear it and caches the payload.
     let write_telegram = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueWrite,
         vec![0x01],
@@ -4494,7 +4494,7 @@ async fn read_responder_answers_reads_only_once_it_has_a_value() {
 
     // A write must not trigger a response.
     let write = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueWrite,
         vec![0x01],
@@ -4504,7 +4504,7 @@ async fn read_responder_answers_reads_only_once_it_has_a_value() {
 
     // A read does — exactly one response, carrying the DPT-encoded value.
     let read = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueRead,
         Vec::new(),
@@ -4569,7 +4569,7 @@ async fn read_responder_ignores_reads_that_arrived_too_late() {
 
     // A stale read (arrived well past the delay budget) is ignored.
     let mut stale_read = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueRead,
         Vec::new(),
@@ -4580,7 +4580,7 @@ async fn read_responder_ignores_reads_that_arrived_too_late() {
 
     // A fresh read for the same address still gets answered.
     let fresh_read = Telegram::received(
-        knx.config.individual_address,
+        IndividualAddress::new(1, 1, 240),
         address,
         TelegramType::GroupValueRead,
         Vec::new(),

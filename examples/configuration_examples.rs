@@ -30,7 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         local_ip: None, // Auto-detect
         bind_device: None,
-        individual_address: "1.1.240".parse()?,
+        individual_address: Some("1.1.240".parse()?),
         security: None,
         timeout: std::time::Duration::from_millis(5000),
         auto_reconnect: true,
@@ -41,7 +41,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("📋 Basic Tunneling Configuration:");
     println!("   Connection type: {:?}", basic_config.connection_type);
     println!("   Gateway: {:?}", basic_config.gateway);
-    println!("   Individual address: {}", basic_config.individual_address);
+    println!(
+        "   Individual address: {}",
+        basic_config
+            .individual_address
+            .map_or_else(|| "automatic".to_string(), |address| address.to_string())
+    );
     println!("   Timeout: {:?}", basic_config.timeout);
     println!("   Auto-reconnect: {}", basic_config.auto_reconnect);
 
@@ -61,7 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .parse()
                 .expect("example interface address is valid"),
         ), // Specify interface
-        individual_address: "1.1.241".parse()?,
+        individual_address: Some("1.1.241".parse()?),
         security: None,
         timeout: std::time::Duration::from_millis(3000),
         auto_reconnect: false, // Routing doesn't need reconnection
@@ -74,7 +79,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Local IP: {:?}", routing_config.local_ip);
     println!(
         "   Individual address: {}",
-        routing_config.individual_address
+        routing_config
+            .individual_address
+            .map_or_else(|| "automatic".to_string(), |address| address.to_string())
     );
     println!("   Auto-reconnect: {}", routing_config.auto_reconnect);
 
@@ -105,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .parse()
                 .expect("example interface address is valid"),
         ),
-        individual_address: "1.1.242".parse()?,
+        individual_address: Some("1.1.242".parse()?),
         security: None,
         timeout: std::time::Duration::from_millis(8000),
         auto_reconnect: true,
@@ -151,7 +158,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         local_ip: None,
         bind_device: None,
-        individual_address: "1.1.243".parse()?,
+        individual_address: Some("1.1.243".parse()?),
         security: Some(security_config),
         timeout: std::time::Duration::from_secs(15),
         auto_reconnect: true,

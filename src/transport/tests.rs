@@ -52,7 +52,7 @@ fn arb_connection_config() -> impl Strategy<Value = ConnectionConfig> {
                     connection_type,
                     gateway: gateway_ip.map(|ip| SocketAddr::new(ip, gateway_port.unwrap_or(3671))),
                     local_ip,
-                    individual_address: IndividualAddress::new(area, line, device),
+                    individual_address: Some(IndividualAddress::new(area, line, device)),
                     security: None,
                     timeout: std::time::Duration::from_millis(timeout_ms),
                     auto_reconnect,
@@ -299,7 +299,7 @@ mod unit_tests {
         assert_eq!(config.gateway, None);
         assert_eq!(config.timeout, std::time::Duration::from_secs(5));
         assert!(config.auto_reconnect);
-        assert_eq!(config.individual_address, IndividualAddress::new(1, 1, 240));
+        assert_eq!(config.individual_address, None);
     }
 
     #[test]

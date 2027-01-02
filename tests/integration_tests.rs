@@ -181,7 +181,10 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
         .await?;
 
     assert_eq!(knx.state(), ConnectionState::Connected);
-    assert_eq!(knx.individual_address(), IndividualAddress::new(1, 1, 240));
+    assert_eq!(
+        knx.individual_address(),
+        Some(IndividualAddress::new(1, 1, 240))
+    );
     knx.connect().await?;
     assert_eq!(server.client_count().await, 1);
     let address: RawGroupAddress = "1/2/3".parse()?;
@@ -196,7 +199,7 @@ async fn connection_state_and_callbacks_share_the_public_type() -> Result<(), Kn
         .await
         .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed")
         .expect("time::timeout(Duration::from_secs(1), incoming.... should succeed");
-    assert_eq!(received.source, knx.individual_address());
+    assert_eq!(Some(received.source), knx.individual_address());
     assert_eq!(
         received.destination,
         knust::protocol::Address::Group(address)
@@ -255,7 +258,7 @@ async fn test_end_to_end_group_communication() -> Result<(), KnxError> {
                 .parse()
                 .expect("\"127.0.0.1\".parse() should succeed"),
         ),
-        individual_address: IndividualAddress::new(1, 1, 1),
+        individual_address: Some(IndividualAddress::new(1, 1, 1)),
         security: None,
         timeout: Duration::from_millis(5000),
         auto_reconnect: false,
@@ -592,5 +595,26 @@ async fn test_resource_cleanup() -> Result<(), KnxError> {
     }
 
     println!("✓ Resource cleanup test completed");
+    Ok(())
+}
+
+#[cfg(feature = "server")]
+#[tokio::test]
+async fn stop_gives_the_tunnel_back() -> knust::error::Result<()> {
+    let server = knust::transport::TunnelServer::bind(
+        "127.0.0.1:0".parse().expect("address"),
+        IndividualAddress::new(1, 1, 200),
+    )
+    .await?;
+    let knx = Knx::builder().tunnel(server.local_addr()).connect().await?;
+    assert_eq!(
+        knx.individual_address(),
+        Some(IndividualAddress::new(1, 1, 200))
+    );
+
+    knx.stop().await;
+
+    assert_eq!(knx.individual_address(), None);
+    assert_eq!(server.client_count().await, 0);
     Ok(())
 }

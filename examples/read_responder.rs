@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = ConnectionConfig {
         connection_type: ConnectionType::Routing,
-        individual_address: "1.1.240".parse()?,
+        individual_address: Some("1.1.240".parse()?),
         ..Default::default()
     };
     let knx = Knx::try_new(config).await?;
