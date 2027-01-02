@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `probe_gateway` describes a KNX IP interface and tries a UDP and a TCP tunnel
+  to it.
+
+### Changed
+
+- **Breaking:** `ConnectionConfig::individual_address` is optional. Unset, a
+  tunnel uses the address the interface assigns and routing uses 15.15.250.
+  A tunnel never requests a set address; it is only the fallback.
+- **Breaking:** `Knx::individual_address` returns `None` while not connected.
+- `Knx::stop` also closes the connection.
+- With address management, the address the gateway assigned wins over the
+  configured one.
+
 ## [0.7.1]
 
 ### Fixed
